@@ -287,6 +287,25 @@ no per-atom temperature in this dump.
 Diagnostics of the model's behaviour (heading dynamics, speed, MSD) are in
 [`docs/active_liquid_diagnostics.md`](docs/active_liquid_diagnostics.md).
 
+### 9. Native Linux app
+
+The assistant also runs as a desktop application (GTK 4 + WebKitGTK), with **exactly the same
+interface** as the browser version: the window renders the same `app/ui/static` pages, served by
+the same request handler on a private `127.0.0.1` port inside the app (random free port, session
+token and Origin checks unchanged). No browser opens; links to outside sites (LAMMPS docs, GitHub)
+open in your default browser; file pickers are the native GTK dialogs. Trajectories and the 3D
+views are drawn with WebGL on the GPU.
+
+```bash
+sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0   # once
+python3 run_desktop.py                      # start (use the system Python)
+scripts/install_desktop.sh                  # add it to the app launcher (--uninstall to remove)
+```
+
+Set `LAMMPS_POTENTIALS` before running the install script if your metal potentials live outside the
+standard folders; it is written into the launcher. `python3 run_desktop.py --inspect` enables the
+WebKit inspector, and `--screenshot DIR` saves every tab as a PNG and quits.
+
 ---
 
 ## 🚀 Getting Started
