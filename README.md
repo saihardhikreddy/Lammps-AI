@@ -200,6 +200,21 @@ The server binds to `127.0.0.1` by default and is meant for local, single-user u
 > `simulations/param_scripts/active-liquid/` before using parameter runs or running the
 > parameter-run tests.
 
+### 7. Lecturer assets
+
+`app/assets/lecturer/` holds the lecturer's active-liquid files exactly as received:
+
+| File | What it is |
+|---|---|
+| `in.activeliquid` | LAMMPS input: 2D, `units lj`, `atom_style hybrid dipole sphere`, WCA discs, `fix nve/sphere disc` + `fix langevin 0.0 0.0 ${damp}` + `fix propel/self dipole ${a_force}` |
+| `mips.ss.1000.2026` | Data file: 1000 discs, one type, box 0–48.3537 in x and y |
+| `xlog.dt`, `xl2` | Log-spaced integer lists the script opens with `variable … file` (not otherwise used, but they must exist in the run folder) |
+
+These files are used **unmodified**. `MANIFEST.json` records each file's SHA-256 and size, and
+`tests/test_lecturer_assets.py` fails if any of them changes. The app never writes into this
+folder: for every run it derives a run copy (`in.activeliquid.app`, see
+[Lecturer active-liquid mode](#lecturer-active-liquid-mode)) inside that run's own sandbox folder.
+
 ---
 
 ## 🚀 Getting Started

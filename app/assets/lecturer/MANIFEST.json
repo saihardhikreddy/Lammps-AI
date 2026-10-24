@@ -1,0 +1,21 @@
+{
+  "description": "Lecturer's active-liquid LAMMPS assets. Used unmodified; the app derives run copies inside each run sandbox and never writes here.",
+  "files": {
+    "in.activeliquid": {
+      "sha256": "0ac5125ab8da0b1cf2a740cc197878d9d9b2c7469af42124428fd0a197b07202",
+      "size": 3889
+    },
+    "mips.ss.1000.2026": {
+      "sha256": "b511045fe3776a2ce3bb33e5723c1e187ba601958b9b161fb3b346b56a99aaee",
+      "size": 172395
+    },
+    "xlog.dt": {
+      "sha256": "35efcc30c7f7fca9d931ddf97f21bd92688ec7513eba7029b5fcfe06b81f6aa7",
+      "size": 3081
+    },
+    "xl2": {
+      "sha256": "35efcc30c7f7fca9d931ddf97f21bd92688ec7513eba7029b5fcfe06b81f6aa7",
+      "size": 3081
+    }
+  }
+}
