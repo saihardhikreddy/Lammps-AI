@@ -271,28 +271,22 @@ def render_final_frame(
     if not isolate_process or os.environ.get("OVITO_ISOLATED_WORKER") == "1":
         return _render_direct(dump_path, output_png, coordination_cutoff, units)
 
-    # Spawn isolated worker process
-    cutoff_param = repr(coordination_cutoff)
-    units_param = repr(units)
-    worker_script = f"""
-import os, sys, json
-from pathlib import Path
-os.environ['OVITO_ISOLATED_WORKER'] = '1'
-from app.lammps.ovito_renderer import _render_direct
-res = _render_direct(Path({repr(str(dump_path.resolve()))}), Path({repr(str(output_png.resolve()))}), coordination_cutoff={cutoff_param}, units={units_param})
-print("__OVITO_RESULT__" + json.dumps(res))
-"""
+    # Spawn the isolated worker process (app/lammps/ovito_render_worker.py)
+    from app.lammps.ovito_render_worker import RESULT_MARKER
+    args = json.dumps({"dump_path": str(dump_path.resolve()), "output_png": str(output_png.resolve()),
+                       "coordination_cutoff": coordination_cutoff, "units": units})
     try:
         proc = subprocess.run(
-            [sys.executable, "-c", worker_script],
+            [sys.executable, "-m", "app.lammps.ovito_render_worker", args],
             capture_output=True,
             text=True,
             timeout=40,
-            env={**os.environ, "OVITO_ISOLATED_WORKER": "1"}
+            cwd=str(Path(__file__).resolve().parent.parent.parent),  # repo root, so `app` is importable
+            env={**os.environ, "OVITO_ISOLATED_WORKER": "1", "QT_QPA_PLATFORM": "offscreen"}
         )
         for line in proc.stdout.splitlines():
-            if line.startswith("__OVITO_RESULT__"):
-                return json.loads(line[len("__OVITO_RESULT__"):])
+            if line.startswith(RESULT_MARKER):
+                return json.loads(line[len(RESULT_MARKER):])
 
         if proc.returncode != 0:
             return {
