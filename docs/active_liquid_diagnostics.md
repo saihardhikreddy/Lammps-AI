@@ -75,6 +75,42 @@ The two values scale almost as t² (2223.5 × (3000.2/125.2)² ≈ 1.28 × 10⁶
 **ballistic** up to t ≈ 3000 τ. An effective drift speed of √MSD / t ≈ 0.34 σ/τ is consistent with
 headings that never decorrelate (with rotational diffusion the MSD would cross over to ∝ t).
 
+## 4. Two output columns that do not measure what their names suggest
+
+Found while building parameter sweeps (dev run above, last frame). Report only: the script is unchanged.
+
+**Hexatic order `f_f5[1]`, `f_f5[2]` is zero for every disc in every frame.** `compute ord all
+hexorder/atom` uses its default cutoff, the force cutoff of the single `pair_coeff` (1.1224 σ), and
+its default `nnn 6`, which sets q6 = 0 unless a disc has 6 neighbours inside that cutoff. Counting
+neighbours in the last frame with periodic images:
+
+| Cutoff | Max neighbours of any disc | Discs with ≥ 6 neighbours |
+|---|---|---|
+| 1.1224 σ (what the compute uses) | 5 | **0** |
+| 1.5 σ | 7 | 93 |
+
+A cutoff between the first and second neighbour shells (for example `compute ord all hexorder/atom
+cutoff 1.5`, or one taken from the first g(r) minimum, 1.56–1.69 σ here) would give a meaningful
+|ψ6|. This needs the lecturer's decision.
+
+**Per-atom virial `c_lstress[*]` (and the thermo `Press`) are dominated by the self-propulsion
+force acting at unwrapped positions.** `compute lstress all stress/atom NULL virial` includes the
+virial contribution of `fix propel/self`, −r·F with the *unwrapped* position r. Example, disc 3 in
+the last frame: xu = 1088.68, F = a_force·μ = (0.99938, −0.03521):
+
+| Column | Dump value | −xu·Fx, −yu·Fy, −yu·Fx |
+|---|---|---|
+| c_lstress[1] (xx) | −1088.0 | −1088.0 |
+| c_lstress[2] (yy) | −3.497 | −3.497 |
+| c_lstress[4] (xy) | 99.24 | 99.24 |
+
+These values grow as discs travel (headings are frozen, so the motion is ballistic) and depend on
+where the unwrapped coordinates started. The global pressure in the thermo output rises steadily for
+the same reason (215 → 426 over the original-length run). The app's "per-atom virial" colour modes
+show these columns as they are. To exclude the fix contribution the lecturer could, for example,
+switch off the fix's virial (`fix_modify active virial no`, if that fix supports it) or use
+`compute stress/atom NULL pair`; again a script change for the lecturer to decide.
+
 ## Other observations
 
 - **Data file.** LAMMPS 22 Jul 2025 rejects `mips.ss.1000.2026` in 2D because every disc has z = −0.1
