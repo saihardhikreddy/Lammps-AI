@@ -111,6 +111,7 @@
         for (const e of info.schema) $(`lect-e-${e.name}`).textContent = (data.errors || {})[e.name] || "";
         renderEstimates(data);
         $("lect-run-btn").disabled = !data.ok || !info.preflight.ok || !!run;
+        sweepSchedulePlan();
     }
 
     function renderEstimates(data) {
@@ -166,6 +167,7 @@
         buildForm();
         renderScript();
         buildThermoModes();
+        sweepInit();
     }
 
     // ── run, cancel ──────────────────────────────────────────────────────────
@@ -280,6 +282,224 @@
             validateNow();
         }
     };
+
+    // ── parameter sweep ──────────────────────────────────────────────────────
+    const SECONDS_PER_STEP = 1.12e-4;  // measured: 600 000 steps of the 1000-disc script in 67.6 s, one core
+    const VIRIDIS = ["#440154", "#482878", "#3e4a89", "#31688e", "#26828e", "#1f9e89", "#35b779", "#6ece58", "#b5de2b", "#fde725"];
+    let sweep = null;          // last snapshot
+    let sweepTimer = null;
+    let sweepPlanTimer = null;
+
+    function sweepInit() {
+        const s = info.sweep || { cpu_count: 4, default_parallel: 2 };
+        const par = $("sweep-parallel");
+        par.max = s.cpu_count;
+        par.value = s.default_parallel;
+        for (const id of ["sweep-a_force", "sweep-damp", "sweep-parallel"]) $(id).addEventListener("input", sweepSchedulePlan);
+        sweepSchedulePlan();
+    }
+
+    function sweepBase() {
+        const v = values();
+        delete v.a_force;
+        delete v.damp;
+        return v;
+    }
+
+    function parseList(text) {
+        const s = text.trim();
+        const m = s.match(/^([-+.\deE]+)\s*:\s*([-+.\deE]+)\s*:\s*([-+.\deE]+)$/);
+        if (m) {
+            const [a, b, st] = [Number(m[1]), Number(m[2]), Number(m[3])];
+            if (!(st > 0) || !(b >= a)) return null;
+            return Math.floor((b - a) / st + 1e-9) + 1;
+        }
+        const parts = s.split(",").map((x) => x.trim()).filter(Boolean);
+        if (!parts.length || parts.some((x) => !/^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/.test(x))) return null;
+        return new Set(parts.map(Number)).size;
+    }
+
+    function sweepSchedulePlan() {
+        clearTimeout(sweepPlanTimer);
+        sweepPlanTimer = setTimeout(sweepPlan, 150);
+    }
+
+    async function sweepPlan() {
+        const na = parseList($("sweep-a_force").value), nd = parseList($("sweep-damp").value);
+        const par = Math.max(1, parseInt($("sweep-parallel").value || "1", 10));
+        const running = sweep && !sweep.finished;
+        let ok = na && nd && info.preflight.ok && !running;
+        let txt;
+        if (!na || !nd) {
+            txt = "Enter a_force and damp values (comma-separated, or start:stop:step).";
+        } else {
+            const runs = na * nd;
+            const check = await postJSON("/api/lecturer/validate", { params: { ...sweepBase(), a_force: 1, damp: 1 } }).catch(() => null);
+            const steps = check && check.data.estimates ? check.data.estimates.total_steps : null;
+            const waves = Math.ceil(runs / par);
+            txt = `${na} × ${nd} = ${runs} runs, ${par} at a time (${waves} wave${waves > 1 ? "s" : ""})`;
+            if (steps) txt += ` · ${steps.toLocaleString()} steps each · ≈ ${fmtDuration(waves * steps * SECONDS_PER_STEP)} on this machine`;
+            if (runs > (info.sweep ? info.sweep.max_runs : 64)) { txt += " · too many runs"; ok = false; }
+            if (check && check.data.errors) {
+                const other = Object.entries(check.data.errors).filter(([k]) => k !== "a_force" && k !== "damp" && k !== "v0");
+                if (other.length) { txt += ` · fix the form first: ${other.map(([k, v]) => `${k}: ${v}`).join("; ")}`; ok = false; }
+            }
+        }
+        $("sweep-plan").textContent = txt;
+        $("sweep-start-btn").disabled = !ok;
+    }
+
+    function fmtDuration(s) {
+        if (s < 90) return `${Math.round(s)} s`;
+        if (s < 5400) return `${Math.round(s / 60)} min`;
+        return `${(s / 3600).toFixed(1)} h`;
+    }
+
+    window.sweepStart = async function () {
+        $("sweep-error").classList.add("hidden");
+        const body = { params: sweepBase(), a_force: $("sweep-a_force").value, damp: $("sweep-damp").value,
+                       parallel: parseInt($("sweep-parallel").value, 10) };
+        const { res, data } = await postJSON("/api/lecturer/sweep", body);
+        if (!res.ok) {
+            $("sweep-error").textContent = `${data.error}: ` + Object.entries(data.fields || {}).map(([k, v]) => `${k}: ${v}`).join("; ");
+            $("sweep-error").classList.remove("hidden");
+            return;
+        }
+        sweep = { sweep_id: data.sweep_id, finished: false, runs: [] };
+        $("sweep-start-btn").disabled = true;
+        $("sweep-cancel-btn").classList.remove("hidden");
+        $("sweep-csv-btn").classList.add("hidden");
+        $("sweep-results").classList.remove("hidden");
+        sweepPoll();
+    };
+
+    window.sweepCancel = async function () {
+        if (!sweep) return;
+        await postJSON("/api/lecturer/sweep/cancel", { sweep_id: sweep.sweep_id });
+    };
+
+    window.sweepCsv = async function () {
+        if (!sweep) return;
+        const res = await fetch(`/api/lecturer/sweep?id=${encodeURIComponent(sweep.sweep_id)}&format=csv`,
+                                { headers: { "X-Session-Token": token() } });
+        const blob = await res.blob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `${sweep.sweep_id}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    };
+
+    async function sweepPoll() {
+        clearTimeout(sweepTimer);
+        try {
+            const res = await fetch(`/api/lecturer/sweep?id=${encodeURIComponent(sweep.sweep_id)}`,
+                                    { headers: { "X-Session-Token": token() } });
+            if (res.ok) sweep = await res.json();
+        } catch (e) { /* keep the last snapshot and try again */ }
+        sweepRender();
+        if (sweep.finished) {
+            $("sweep-cancel-btn").classList.add("hidden");
+            $("sweep-csv-btn").classList.remove("hidden");
+            sweepPlan();
+        } else {
+            sweepTimer = setTimeout(sweepPoll, 1000);
+        }
+    }
+
+    window.sweepRender = function () {
+        if (!sweep || !sweep.runs) return;
+        const c = sweep.counts || {};
+        $("sweep-progress").textContent = `${sweep.done || 0} / ${sweep.total || 0} done` +
+            (c.running ? ` · ${c.running} running` : "") + (c.pending ? ` · ${c.pending} waiting` : "") +
+            (c.error ? ` · ${c.error} failed` : "") + (c.cancelled ? ` · ${c.cancelled} cancelled` : "") +
+            ` · ${fmtDuration(sweep.elapsed_seconds || 0)} elapsed` + (sweep.finished ? " · finished" : "");
+        const metric = $("sweep-metric").value;
+        const val = (r) => metric === "runtime_seconds" ? r.runtime_seconds : (r.metrics ? r.metrics[metric] : null);
+        $("sweep-table").innerHTML = sweep.runs.map((r, i) => {
+            const m = r.metrics || {};
+            const st = r.status === "completed" ? "text-emerald-300" : r.status === "running" ? "text-accent" :
+                       r.status === "error" ? "text-red-300" : "text-gray-500";
+            return `<tr class="border-t border-white/5 hover:bg-white/5 cursor-pointer" data-i="${i}" title="${escapeHtml(r.error || "Click to load these values into the form")}">
+              <td class="px-2 py-1">${r.a_force}</td><td class="px-2 py-1">${r.damp}</td><td class="px-2 py-1">${fmt(r.v0)}</td>
+              <td class="px-2 py-1 ${st}">${r.status}</td>
+              <td class="px-2 py-1 text-right">${m.speed_ratio != null ? m.speed_ratio.toFixed(3) : ""}</td>
+              <td class="px-2 py-1 text-right">${m.final_msd_total != null ? fmt(m.final_msd_total) : ""}</td>
+              <td class="px-2 py-1 text-right">${r.runtime_seconds != null ? r.runtime_seconds + "s" : ""}</td></tr>`;
+        }).join("");
+        $("sweep-table").querySelectorAll("tr").forEach((tr) => tr.addEventListener("click", () => useRun(sweep.runs[+tr.dataset.i])));
+        drawHeatmap(val);
+    };
+
+    function useRun(r) {
+        const set = (n, v) => { const e = $(`lect-f-${n}`); e.value = v; e.dispatchEvent(new Event("input")); };
+        set("a_force", r.a_force);
+        set("damp", r.damp);
+        showToast(`Loaded a_force = ${r.a_force}, damp = ${r.damp} into the form`);
+    }
+
+    function viridis(t) {
+        t = Math.min(1, Math.max(0, t)) * (VIRIDIS.length - 1);
+        const k = Math.min(VIRIDIS.length - 2, Math.floor(t)), u = t - k;
+        const a = parseInt(VIRIDIS[k].slice(1), 16), b = parseInt(VIRIDIS[k + 1].slice(1), 16);
+        const ch = (s) => Math.round(((a >> s) & 255) * (1 - u) + ((b >> s) & 255) * u);
+        return [ch(16), ch(8), ch(0)];
+    }
+
+    function drawHeatmap(val) {
+        const cv = $("sweep-heatmap");
+        const ctx = cv.getContext("2d");
+        const W = cv.width, H = cv.height;
+        ctx.clearRect(0, 0, W, H);
+        const af = sweep.a_force_values || [], dm = sweep.damp_values || [];
+        if (!af.length || !dm.length) return;
+        const pad = { l: 64, r: 16, t: 16, b: 58 };
+        const cw = (W - pad.l - pad.r) / dm.length, ch = (H - pad.t - pad.b) / af.length;
+        const vals = sweep.runs.map(val).filter((v) => v != null && isFinite(v));
+        const lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
+        ctx.font = "12px 'JetBrains Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        cv._cells = [];
+        for (const r of sweep.runs) {
+            const x = pad.l + dm.indexOf(r.damp) * cw, y = pad.t + (af.length - 1 - af.indexOf(r.a_force)) * ch;
+            const v = val(r);
+            if (v != null && isFinite(v)) {
+                const [R, G, B] = viridis(hi > lo ? (v - lo) / (hi - lo) : 0.5);
+                ctx.fillStyle = `rgb(${R},${G},${B})`;
+                ctx.fillRect(x + 1, y + 1, cw - 2, ch - 2);
+                ctx.fillStyle = (R * 0.299 + G * 0.587 + B * 0.114) > 140 ? "#0b0614" : "#f8fafc";
+                ctx.fillText(fmt(v, 3), x + cw / 2, y + ch / 2);
+            } else {
+                ctx.fillStyle = "rgba(255,255,255,0.06)";
+                ctx.fillRect(x + 1, y + 1, cw - 2, ch - 2);
+                ctx.fillStyle = "#64748b";
+                ctx.fillText(r.status === "running" ? "…" : r.status === "pending" ? "" : r.status, x + cw / 2, y + ch / 2);
+            }
+            cv._cells.push({ x, y, w: cw, h: ch, r });
+        }
+        ctx.fillStyle = "#94a3b8";
+        dm.forEach((d, i) => ctx.fillText(String(d), pad.l + (i + 0.5) * cw, H - pad.b + 14));
+        ctx.fillText("damp (τ)", pad.l + (W - pad.l - pad.r) / 2, H - 14);
+        ctx.textAlign = "right";
+        af.forEach((a, i) => ctx.fillText(String(a), pad.l - 8, pad.t + (af.length - 1 - i + 0.5) * ch));
+        ctx.save();
+        ctx.translate(14, pad.t + (H - pad.t - pad.b) / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = "center";
+        ctx.fillText("a_force", 0, 0);
+        ctx.restore();
+        if (!cv._wired) {
+            cv._wired = true;
+            cv.addEventListener("click", (e) => {
+                const rect = cv.getBoundingClientRect();
+                const x = (e.clientX - rect.left) * cv.width / rect.width, y = (e.clientY - rect.top) * cv.height / rect.height;
+                const cell = (cv._cells || []).find((c) => x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h);
+                if (cell) useRun(cell.r);
+            });
+        }
+    }
 
     // ── live thermo plot ─────────────────────────────────────────────────────
     function buildThermoModes() {

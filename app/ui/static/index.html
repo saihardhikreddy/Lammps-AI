@@ -528,6 +528,55 @@
                 </div>
               </div>
             </div>
+            <!-- Parameter sweep: a_force x damp grid, run in parallel on the CPU cores -->
+            <details id="sweep-section" class="rounded-xl border border-white/10 bg-black/30" open>
+              <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
+                Parameter sweep <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">grid of a_force × damp, run in parallel; other values from the form above</span>
+              </summary>
+              <div class="p-3 space-y-3">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <label class="space-y-1"><span class="font-bold text-gray-200">a_force values</span>
+                    <input id="sweep-a_force" class="input-glass w-full font-mono text-xs" type="text" spellcheck="false" placeholder="0.5, 1, 2  or  0.5:2:0.5"></label>
+                  <label class="space-y-1"><span class="font-bold text-gray-200">damp values</span>
+                    <input id="sweep-damp" class="input-glass w-full font-mono text-xs" type="text" spellcheck="false" placeholder="1, 2  or  0.5:2:0.5"></label>
+                  <label class="space-y-1"><span class="font-bold text-gray-200">Parallel runs (CPU cores)</span>
+                    <input id="sweep-parallel" class="input-glass w-full font-mono text-xs" type="number" min="1" step="1"></label>
+                </div>
+                <div id="sweep-plan" class="text-[11px] font-mono text-gray-400"></div>
+                <div id="sweep-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
+                <div class="flex gap-2 flex-wrap">
+                  <button type="button" id="sweep-start-btn" class="btn btn-primary btn-sm" onclick="sweepStart()" disabled>▶ Start sweep</button>
+                  <button type="button" id="sweep-cancel-btn" class="btn btn-secondary btn-sm hidden" onclick="sweepCancel()">■ Cancel sweep</button>
+                  <button type="button" id="sweep-csv-btn" class="btn btn-secondary btn-sm hidden" onclick="sweepCsv()">⬇ Download CSV</button>
+                </div>
+                <div id="sweep-progress" class="text-[11px] font-mono text-gray-300"></div>
+                <div id="sweep-results" class="hidden grid grid-cols-1 xl:grid-cols-[minmax(320px,1fr)_minmax(320px,1fr)] gap-4">
+                  <div>
+                    <div class="flex items-center justify-between mb-1 gap-2">
+                      <span class="text-xs font-bold text-gray-300 uppercase tracking-widest">Heatmap</span>
+                      <select id="sweep-metric" class="input-glass text-xs py-1 px-2 font-mono" onchange="sweepRender()">
+                        <option value="speed_ratio">mean |v| / v0</option>
+                        <option value="mean_speed">mean |v| (σ/τ)</option>
+                        <option value="fraction_speed_above_0.9_v0">share with |v| &gt; 0.9 v0</option>
+                        <option value="final_msd_total">final MSD (σ²)</option>
+                        <option value="mean_psi6_last_frame">mean |ψ6| (last frame)</option>
+                        <option value="runtime_seconds">runtime (s)</option>
+                      </select>
+                    </div>
+                    <canvas id="sweep-heatmap" width="640" height="420" class="w-full rounded-xl bg-black/40 cursor-pointer" title="Click a cell to load its a_force and damp into the form"></canvas>
+                  </div>
+                  <div class="overflow-auto max-h-[460px] rounded-xl border border-white/10">
+                    <table class="w-full text-[11px] font-mono text-gray-300">
+                      <thead class="sticky top-0 bg-[#0e1322] text-gray-400"><tr>
+                        <th class="px-2 py-1 text-left">a_force</th><th class="px-2 py-1 text-left">damp</th><th class="px-2 py-1 text-left">v0</th>
+                        <th class="px-2 py-1 text-left">status</th><th class="px-2 py-1 text-right">|v|/v0</th><th class="px-2 py-1 text-right">MSD</th><th class="px-2 py-1 text-right">time</th>
+                      </tr></thead>
+                      <tbody id="sweep-table"></tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </details>
             <details class="rounded-xl border border-white/10 bg-black/30">
               <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
                 Derived script <code id="lect-script-name">in.activeliquid.app</code> (read-only)

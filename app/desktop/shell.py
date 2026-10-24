@@ -65,6 +65,7 @@ class ShellWindow(Adw.ApplicationWindow):
         self.view.connect("decide-policy", self._decide_policy)
         self.view.connect("create", self._create_window)
         self.view.connect("load-failed", self._load_failed)
+        self.view.get_network_session().connect("download-started", self._download_started)
         if not inspect:
             self.view.connect("context-menu", lambda *_: True)  # no "Reload / Back" menu: it is an app
         self.view.set_vexpand(True)
@@ -96,6 +97,24 @@ class ShellWindow(Adw.ApplicationWindow):
     def _create_window(self, _view, action):
         self._open_external(action.get_request().get_uri())
         return None
+
+    def _download_started(self, _session, download):
+        """Downloads from the UI (e.g. a sweep's CSV) are saved through the native Save dialog."""
+        download.connect("decide-destination", self._choose_destination)
+
+    def _choose_destination(self, download, suggested):
+        dialog = Gtk.FileDialog(title="Save file", initial_name=suggested or "download")
+
+        def done(d, res):
+            try:
+                f = d.save_finish(res)
+            except GLib.Error:
+                download.cancel()
+                return
+            download.set_allow_overwrite(True)
+            download.set_destination(f.get_path())
+        dialog.save(self, None, done)
+        return True  # destination is set asynchronously
 
     def _load_failed(self, _view, _event, uri, error):
         self.view.load_html(

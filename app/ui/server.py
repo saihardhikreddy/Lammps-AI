@@ -18,6 +18,7 @@ from app.lammps.detector import detect_lammps
 from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, TERMINAL_STATUSES
 from app.lammps import param_scripts
 from app.lammps import lecturer_params
+from app.lammps import sweep as sweeps
 from app.lammps.trajectory_parser import frame_payload
 from app.env_file import update_env_file  # noqa: F401  (re-exported for older imports)
 from app.lammps.lecturer_script import build_app_script, app_edit_lines, APP_SCRIPT_NAME
@@ -25,6 +26,7 @@ from app.lammps.lecturer_script import build_app_script, app_edit_lines, APP_SCR
 # Core singletons
 router = ChatbotRouter()
 runner = SimulationRunner()
+sweep_manager = sweeps.SweepManager(runner)
 STATIC_DIR = Path(__file__).parent / "static"
 
 # Cryptographically secure CSRF session token minted on server startup
@@ -172,6 +174,30 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._handle_lecturer_schema()
             return
 
+        # 5d. Parameter sweep status (and CSV export)
+        if path == "/api/lecturer/sweep":
+            if not self._has_valid_token():
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            sweep_id = qs.get("id", [""])[0]
+            sw = sweep_manager.get(sweep_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", sweep_id or "") else None
+            if not sw:
+                self._send_error_json("Sweep not found", 404)
+                return
+            snap = sw.snapshot()
+            if qs.get("format", [""])[0] == "csv":
+                body = sweeps.results_csv(snap).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{sw.id}.csv"')
+                self._set_cors_headers()
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self._send_json(snap)
+            return
+
         # 6. Static Files
         self._serve_static(path)
 
@@ -242,6 +268,22 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/lecturer/run":
             self._handle_lecturer_run(data)
+            return
+
+        # 2e. Parameter sweeps (grid of a_force x damp, run in parallel)
+        if path == "/api/lecturer/sweep":
+            try:
+                sw = sweep_manager.start(data.get("params") or {}, data.get("a_force"), data.get("damp"),
+                                         data.get("parallel"))
+            except sweeps.SweepError as e:
+                self._send_json({"error": "Invalid sweep", "fields": e.errors}, status=400)
+                return
+            self._send_json({"sweep_id": sw.id, "total": len(sw.runs), "parallel": sw.parallel})
+            return
+        if path == "/api/lecturer/sweep/cancel":
+            sweep_id = data.get("sweep_id")
+            ok = isinstance(sweep_id, str) and sweep_manager.cancel(sweep_id)
+            self._send_json({"success": bool(ok)}, status=200 if ok else 409)
             return
 
         # 2d. Cancel a running simulation
@@ -501,6 +543,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "timestep": lecturer_params.TIMESTEP,
             "frame_warning": lecturer_params.FRAME_WARNING,
             "max_step_displacement": lecturer_params.MAX_STEP_DISPLACEMENT,
+            "sweep": {"cpu_count": sweeps.CPU_COUNT, "default_parallel": sweeps.DEFAULT_PARALLEL,
+                      "max_runs": sweeps.MAX_SWEEP_RUNS, "max_values_per_axis": sweeps.MAX_VALUES_PER_AXIS},
         })
 
     def _handle_lecturer_run(self, data: dict):

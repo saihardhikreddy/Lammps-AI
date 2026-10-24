@@ -384,7 +384,8 @@ class SimulationRunner:
         return {"ok": True, "executable": exe}
 
     def run_lecturer(self, params: Dict[str, Any], run_id: Optional[str] = None,
-                     conversation_id: str = "lecturer", sync: bool = False) -> Dict[str, Any]:
+                     conversation_id: str = "lecturer", sync: bool = False,
+                     stream_frames: bool = True, render: bool = True) -> Dict[str, Any]:
         """Run mode lecturer_active_liquid: validated params -> sandbox -> real LAMMPS only."""
         checked = lecturer_params.validate(params)
         if not checked["ok"]:
@@ -432,7 +433,8 @@ class SimulationRunner:
             "command": cmd[1:], "estimates": checked["estimates"]}) + "\n", encoding="utf-8")
 
         launch = {"mode": LECTURER_MODE, "executable": pre["executable"], "lmp_args": cmd[1:],
-                  "dump_name": lecturer_params.DUMP_FILE, "no_synthetic": True, "columns": VIEWER_COLUMNS_2D}
+                  "dump_name": lecturer_params.DUMP_FILE, "no_synthetic": True, "columns": VIEWER_COLUMNS_2D,
+                  "stream_frames": stream_frames, "render": render}
         extra = {"params": values, "estimates": checked["estimates"], "warnings": checked["warnings"],
                  "total_steps": checked["estimates"].get("total_steps")}
         res = self._launch(run_id, work_dir, script_path, app_text, "lj", ["element"],
@@ -469,6 +471,8 @@ class SimulationRunner:
         executable = launch["executable"] if launch else self._get_executable()
         lmp_args = launch["lmp_args"] if launch else ["-in", "in.run", "-log", "log.lammps"]
         dump_columns = (launch or {}).get("columns")  # None: legacy atom records
+        stream_frames = (launch or {}).get("stream_frames", True)  # sweeps skip in-memory frames
+        do_render = (launch or {}).get("render", True)
 
         if executable:
             is_wsl = executable.startswith("wsl:")
@@ -558,7 +562,7 @@ class SimulationRunner:
                                 _run_states[run_id]["stdout_lines"].append(cleaned)
 
                     # Check for new trajectory frames
-                    if dump_file.exists():
+                    if stream_frames and dump_file.exists():
                         with _run_states_lock:
                             last_off = _run_states[run_id]["last_dump_offset"] if run_id in _run_states else 0
                         new_frames, new_off = parse_dump_frames(dump_file, last_off, columns=dump_columns)
@@ -584,7 +588,7 @@ class SimulationRunner:
                     raise subprocess.TimeoutExpired(cmd, EXECUTION_TIMEOUT_SECONDS)
 
                 # Parse any remaining trajectory frames
-                if dump_file.exists():
+                if stream_frames and dump_file.exists():
                     with _run_states_lock:
                         last_off = _run_states[run_id]["last_dump_offset"] if run_id in _run_states else 0
                     new_frames, new_off = parse_dump_frames(dump_file, last_off, columns=dump_columns)
@@ -598,7 +602,10 @@ class SimulationRunner:
                 thermo_data = self.thermo_parser.parse_log(log_file) if log_file.exists() else {}
 
                 # OVITO rendering
-                render_res = render_final_frame(dump_file, render_file, units=units) if dump_file.exists() else {"available": False, "reason": "No dump file"}
+                if not do_render:
+                    render_res = {"available": False, "reason": "Rendering skipped for this run (parameter sweep)."}
+                else:
+                    render_res = render_final_frame(dump_file, render_file, units=units) if dump_file.exists() else {"available": False, "reason": "No dump file"}
 
                 # Check for errors
                 with _run_states_lock:
