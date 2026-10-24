@@ -18,6 +18,7 @@ from app.lammps.detector import detect_lammps
 from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, TERMINAL_STATUSES
 from app.lammps import param_scripts
 from app.lammps import lecturer_params
+from app.lammps.trajectory_parser import frame_payload
 from app.lammps.lecturer_script import build_app_script, app_edit_lines, APP_SCRIPT_NAME
 
 # Core singletons
@@ -612,7 +613,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                 frames = state.get("frames", [])
                 if frame_idx < len(frames):
                     for fr in frames[frame_idx:]:
-                        send_sse("frame", fr)
+                        send_sse("frame", frame_payload(fr))
                     frame_idx = len(frames)
 
                 # Terminal status check
@@ -626,7 +627,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                     frames = state.get("frames", [])
                     if frame_idx < len(frames):
                         for fr in frames[frame_idx:]:
-                            send_sse("frame", fr)
+                            send_sse("frame", frame_payload(fr))
 
                     render_res = state.get("render_result") or {}
                     render_avail = bool(render_res.get("available"))

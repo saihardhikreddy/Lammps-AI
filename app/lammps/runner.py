@@ -13,7 +13,7 @@ from typing import Dict, Any, Optional, List
 
 from app.config import RUNS_DIR, EXECUTION_TIMEOUT_SECONDS
 from app.lammps.detector import detect_lammps
-from app.lammps.trajectory_parser import parse_dump_frames, AtomRecord
+from app.lammps.trajectory_parser import parse_dump_frames, AtomRecord, VIEWER_COLUMNS_2D
 from app.lammps.ovito_renderer import render_final_frame
 from app.lammps.parser import ThermoParser
 from app.chatbot.memory import ConversationMemory
@@ -432,7 +432,7 @@ class SimulationRunner:
             "command": cmd[1:], "estimates": checked["estimates"]}) + "\n", encoding="utf-8")
 
         launch = {"mode": LECTURER_MODE, "executable": pre["executable"], "lmp_args": cmd[1:],
-                  "dump_name": lecturer_params.DUMP_FILE, "no_synthetic": True}
+                  "dump_name": lecturer_params.DUMP_FILE, "no_synthetic": True, "columns": VIEWER_COLUMNS_2D}
         extra = {"params": values, "estimates": checked["estimates"], "warnings": checked["warnings"],
                  "total_steps": checked["estimates"].get("total_steps")}
         res = self._launch(run_id, work_dir, script_path, app_text, "lj", ["element"],
@@ -468,6 +468,7 @@ class SimulationRunner:
 
         executable = launch["executable"] if launch else self._get_executable()
         lmp_args = launch["lmp_args"] if launch else ["-in", "in.run", "-log", "log.lammps"]
+        dump_columns = (launch or {}).get("columns")  # None: legacy atom records
 
         if executable:
             is_wsl = executable.startswith("wsl:")
@@ -560,7 +561,7 @@ class SimulationRunner:
                     if dump_file.exists():
                         with _run_states_lock:
                             last_off = _run_states[run_id]["last_dump_offset"] if run_id in _run_states else 0
-                        new_frames, new_off = parse_dump_frames(dump_file, last_off)
+                        new_frames, new_off = parse_dump_frames(dump_file, last_off, columns=dump_columns)
                         if new_frames:
                             with _run_states_lock:
                                 if run_id in _run_states:
@@ -586,7 +587,7 @@ class SimulationRunner:
                 if dump_file.exists():
                     with _run_states_lock:
                         last_off = _run_states[run_id]["last_dump_offset"] if run_id in _run_states else 0
-                    new_frames, new_off = parse_dump_frames(dump_file, last_off)
+                    new_frames, new_off = parse_dump_frames(dump_file, last_off, columns=dump_columns)
                     if new_frames:
                         with _run_states_lock:
                             if run_id in _run_states:
