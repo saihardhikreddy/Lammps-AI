@@ -13,8 +13,65 @@ def is_escaping_path(token: str) -> bool:
     return len(parts) > 1 and ".." in parts
 
 
+FORBIDDEN_COMMANDS = ("shell", "python", "system")
+# command -> index of the file-name token it writes (or reads, for include)
+FILE_TOKEN_INDEX = {"dump": 5, "write_data": 1, "write_restart": 1, "write_dump": 3, "write_coeff": 1,
+                    "log": 1, "restart": 2, "include": 1}
+
+
 class ScriptValidator:
     """Performs deep static rule-based & scientific sanity validation of LAMMPS scripts."""
+
+    def validate_lecturer_script(self, script_text: str, allowed_inputs: set,
+                                 variables: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+        """`lecturer_script` mode: security checks only (no liquid-protocol heuristics).
+
+        allowed_inputs: file names copied into the sandbox that read_data / `variable ... file` may open.
+        variables: values passed with -var, used to resolve ${name} in file-name tokens.
+        """
+        variables = variables or {}
+        errors: List[str] = []
+
+        def resolve(tok: str) -> Optional[str]:
+            m = re.fullmatch(r"\$\{(\w+)\}|\$(\w)", tok)
+            if not m:
+                return tok
+            return variables.get(m.group(1) or m.group(2))
+
+        for n, raw in enumerate(script_text.splitlines(), 1):
+            code = raw.split("#", 1)[0].strip()
+            if not code:
+                continue
+            toks = code.split()
+            cmd = toks[0].lower()
+            where = f"line {n}: '{code}'"
+            if cmd in FORBIDDEN_COMMANDS:
+                errors.append(f"'{cmd}' is not allowed ({where})")
+                continue
+            if cmd == "quit" and not (len(toks) == 1 or (len(toks) == 2 and re.fullmatch(r"\d+", toks[1]))):
+                errors.append(f"'quit' with unusual arguments is not allowed ({where})")
+            for tok in toks[1:]:
+                if is_escaping_path(tok):
+                    errors.append(f"file path '{tok}' points outside the run folder ({where})")
+            reads = []
+            if cmd == "read_data" and len(toks) > 1:
+                reads.append(toks[1])
+            if cmd == "variable" and len(toks) > 3 and toks[2].lower() in ("file", "atomfile"):
+                reads.append(toks[3])
+            if cmd == "include" and len(toks) > 1:
+                reads.append(toks[1])
+            for tok in reads:
+                name = resolve(tok)
+                if name is None or name not in allowed_inputs:
+                    errors.append(f"'{cmd}' may only open files copied into the run folder "
+                                  f"({', '.join(sorted(allowed_inputs))}); got '{tok}' ({where})")
+            idx = FILE_TOKEN_INDEX.get(cmd)
+            if idx is not None and cmd != "include" and len(toks) > idx:
+                name = resolve(toks[idx])
+                if name is None or re.search(r"[\\/]", name) or name in (".", ".."):
+                    errors.append(f"'{cmd}' must write a plain file name inside the run folder ({where})")
+        return {"valid": not errors, "executable": not errors, "errors": errors, "warnings": [],
+                "assumptions": [], "mode": "lecturer_script"}
 
     def validate_static(self, script_text: str) -> Dict[str, Any]:
         errors: List[str] = []
