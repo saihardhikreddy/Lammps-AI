@@ -19,6 +19,7 @@ from app.lammps.parser import ThermoParser
 from app.chatbot.memory import ConversationMemory
 from app.lammps.validator import is_escaping_path, ScriptValidator
 from app.lammps import lecturer_params
+from app.lammps import accel
 from app.lammps.lecturer_script import build_app_script, APP_SCRIPT_NAME
 
 SYNTHETIC_ENGINE_NAME = "Local MD Physics Engine (100% Offline)"
@@ -198,9 +199,14 @@ class SimulationRunner:
         run_id: str,
         visual_metadata: Optional[Dict[str, Any]] = None,
         conversation_id: str = "default",
-        sync: bool = False
+        sync: bool = False,
+        accelerator: str = "cpu"
     ) -> Dict[str, Any]:
-        """Validates and executes a LAMMPS input script asynchronously or synchronously."""
+        """Validates and executes a LAMMPS input script asynchronously or synchronously.
+
+        accelerator: "cpu" (default), "gpu" (KOKKOS/CUDA build, see app/lammps/accel.py) or "auto"
+        (GPU only when every per-step style has a GPU version and the system is large enough).
+        """
         # 1. Security validation: run_id regex
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id):
             return {
@@ -279,8 +285,27 @@ class SimulationRunner:
         if has_stress:
             avail.append("von_mises_stress")
 
+        launch = None
+        accel_info: Dict[str, Any] = {"accelerator": "cpu"}
+        if accelerator != "cpu" and self.custom_executable != "builtin":
+            try:
+                choice, readiness = accel.choose(accelerator, script_text)
+            except ValueError as e:
+                return {"success": False, "error": str(e), "stdout": "", "stderr": str(e), "log_file": None,
+                        "runtime_seconds": 0.0}
+            accel_info = {"accelerator": choice, "requested": accelerator,
+                          "gpu_readiness": {k: readiness.get(k) for k in ("recommended", "reason", "cpu_per_step",
+                                                                           "cpu_output_only", "estimated_atoms",
+                                                                           "auto_note", "gpu_name")}}
+            if choice == "gpu":
+                backend = accel.gpu_backend()
+                launch = {"mode": "generated", "executable": backend["executable"], "write_in_run": True,
+                          "lmp_args": ["-in", "in.run", "-log", "log.lammps", *accel.KOKKOS_GPU_ARGS],
+                          "engine_label": f"Local Binary ({Path(backend['executable']).name}, GPU: KOKKOS/CUDA"
+                                          f"{', ' + backend['gpu_name'].split(',')[0] if backend.get('gpu_name') else ''})"}
+
         return self._launch(run_id, work_dir, script_path, script_text, units_val, avail,
-                            visual_metadata, conversation_id, sync)
+                            visual_metadata, conversation_id, sync, launch=launch, extra_state=accel_info)
 
     def _launch(self, run_id: str, work_dir: Path, script_path: Path, script_text: str, units_val: str,
                 avail: List[str], visual_metadata: Optional[Dict[str, Any]], conversation_id: str, sync: bool,
@@ -336,6 +361,7 @@ class SimulationRunner:
                     "status": st.get("status"),
                     "engine": st.get("engine"),
                     "is_synthetic": st.get("is_synthetic"),
+                    "accelerator": st.get("accelerator", "cpu"),
                     "returncode": st.get("returncode", 0),
                     "stdout": "\n".join(st.get("stdout_lines", [])),
                     "stderr": st.get("error") or "",
@@ -477,7 +503,8 @@ class SimulationRunner:
         if executable:
             is_wsl = executable.startswith("wsl:")
             wsl_bin = executable.split(":", 1)[1].replace("\x00", "").strip() if is_wsl else executable
-            engine_name = f"WSL2 Ubuntu ({Path(wsl_bin).name})" if is_wsl else f"Local Binary ({Path(executable).name})"
+            engine_name = f"WSL2 Ubuntu ({Path(wsl_bin).name})" if is_wsl else \
+                (launch or {}).get("engine_label") or f"Local Binary ({Path(executable).name})"
 
             # Native LAMMPS executable available
             with _run_states_lock:
@@ -485,7 +512,7 @@ class SimulationRunner:
                     _run_states[run_id]["engine"] = engine_name
                     _run_states[run_id]["is_synthetic"] = False
 
-            if not launch:
+            if not launch or launch.get("write_in_run"):
                 work_script = work_dir / "in.run"
                 work_script.write_text(script_text.replace("\r\n", "\n"), encoding="utf-8")
 
@@ -511,7 +538,9 @@ class SimulationRunner:
                 proc_cwd = None
                 env = None
             else:
-                potentials_dir = self._find_potentials_dir(executable)
+                # the GPU build ships no potentials: fall back to the CPU install's folder
+                potentials_dir = self._find_potentials_dir(executable) or \
+                    self._find_potentials_dir(self._get_executable() or executable)
                 self._auto_link_potentials(script_text, work_dir, potentials_dir)
 
                 env = os.environ.copy()

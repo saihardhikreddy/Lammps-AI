@@ -38,6 +38,8 @@
         $("lect-panel").classList.toggle("hidden", !lecturer);
         // No free-text script in this mode: the derived script is shown read-only instead
         $("runner-load-script-btn").classList.toggle("hidden", lecturer);
+        const eng = $("runner-engine-wrap");
+        if (eng) eng.classList.toggle("hidden", lecturer);  // the lecturer script always runs on the CPU build
         if (lecturer && !info) load();
     };
 
@@ -160,6 +162,13 @@
             info = null;
             $("lect-fields").innerHTML = `<div class="text-xs text-red-300 font-mono">Could not load the lecturer schema: ${escapeHtml(err.message)}</div>`;
             return;
+        }
+        const g = info.gpu || {};
+        if (g.available) {
+            const note = $("lect-engine-note");
+            note.textContent = `Engine: CPU. The GPU build is not used for this script: ${g.reason} ` +
+                "Measured on this machine: 24× slower at 1000 discs and no faster at 80 000. Parameter sweeps use all CPU cores instead.";
+            note.classList.remove("hidden");
         }
         const pre = $("lect-preflight");
         pre.classList.toggle("hidden", info.preflight.ok);

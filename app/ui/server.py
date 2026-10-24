@@ -19,6 +19,7 @@ from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, TERMI
 from app.lammps import param_scripts
 from app.lammps import lecturer_params
 from app.lammps import sweep as sweeps
+from app.lammps import accel
 from app.lammps.trajectory_parser import frame_payload
 from app.env_file import update_env_file  # noqa: F401  (re-exported for older imports)
 from app.lammps.lecturer_script import build_app_script, app_edit_lines, APP_SCRIPT_NAME
@@ -257,6 +258,22 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._handle_post_run(data)
             return
 
+        # 2a. Which engine (CPU or GPU) a script would use, and why
+        if path == "/api/run/engine":
+            script = data.get("script", "")
+            requested = data.get("accelerator", "auto")
+            if not isinstance(script, str) or requested not in ("auto", "cpu", "gpu"):
+                self._send_error_json("script must be text and accelerator auto, cpu or gpu", 400)
+                return
+            try:
+                choice, readiness = accel.choose(requested, script)
+            except ValueError as e:
+                self._send_json({"choice": None, "error": str(e), "readiness": accel.gpu_readiness(script)})
+                return
+            self._send_json({"choice": choice, "readiness": readiness or accel.gpu_readiness(script),
+                             "estimated_atoms": accel.estimate_atoms(script)})
+            return
+
         # 2b. Parameter run of a lecturer script (validated values -> edited copy in the run folder)
         if path == "/api/param-scripts/run":
             self._handle_param_run(data)
@@ -396,7 +413,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "workspace_active": router.workspace_indexer.is_active(),
             "workspace_name": router.workspace_indexer.workspace_name,
             "workspace_files_count": len(router.workspace_indexer.files_indexed),
-            "status_text": detection["status_text"]
+            "status_text": detection["status_text"],
+            "gpu": {k: v for k, v in accel.gpu_backend().items() if k != "kk_styles"},
         })
 
     def _handle_preset(self, data: dict):
@@ -474,6 +492,11 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                     "box_size": [15.0, 15.0, 15.0]
                 }
 
+        accelerator = data.get("accelerator", "cpu")
+        if accelerator not in ("auto", "cpu", "gpu"):
+            self._send_error_json("accelerator must be auto, cpu or gpu", 400)
+            return
+
         # Start asynchronous execution in background worker thread
         conv_id = data.get("conversation_id", "default")
         exec_start = runner.run_script(
@@ -481,7 +504,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             run_id=run_id,
             visual_metadata=vis_meta,
             conversation_id=conv_id,
-            sync=False
+            sync=False,
+            accelerator=accelerator
         )
 
         if not exec_start.get("success", False):
@@ -543,6 +567,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "timestep": lecturer_params.TIMESTEP,
             "frame_warning": lecturer_params.FRAME_WARNING,
             "max_step_displacement": lecturer_params.MAX_STEP_DISPLACEMENT,
+            "gpu": accel.gpu_readiness(app_text),
             "sweep": {"cpu_count": sweeps.CPU_COUNT, "default_parallel": sweeps.DEFAULT_PARALLEL,
                       "max_runs": sweeps.MAX_SWEEP_RUNS, "max_values_per_axis": sweeps.MAX_VALUES_PER_AXIS},
         })
@@ -632,6 +657,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "available_fields": avail,
             "visual_metadata": state.get("visual_metadata", {}),
             "mode": state.get("mode", "generated"),
+            "accelerator": state.get("accelerator", "cpu"),
+            "gpu_readiness": state.get("gpu_readiness"),
             "params": state.get("params"),
             "total_steps": state.get("total_steps"),
             "estimates": state.get("estimates"),
@@ -682,6 +709,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                         "status": status,
                         "engine": state.get("engine"),
                         "is_synthetic": state.get("is_synthetic", False),
+                        "accelerator": state.get("accelerator", "cpu"),
                         "runtime_seconds": state.get("runtime_seconds", 0.0),
                         "error": state.get("error"),
                         "thermo": state.get("thermo"),

@@ -424,6 +424,14 @@ async function fetchSystemStatus() {
         const data = await res.json();
         const statusText = document.getElementById("api-status-text");
         const statusDot = document.getElementById("api-status-dot");
+        const gpuOpt = document.getElementById("runner-engine-gpu");
+        if (gpuOpt && data.gpu) {
+            gpuOpt.disabled = !data.gpu.available;
+            gpuOpt.textContent = data.gpu.available
+                ? `GPU (${String(data.gpu.gpu_name || "CUDA").split(",")[0].replace("NVIDIA ", "")})`
+                : "GPU (not found)";
+            gpuOpt.title = data.gpu.available ? `KOKKOS ${data.gpu.api}: ${data.gpu.executable}` : (data.gpu.reason || "");
+        }
         if (statusText) {
             if (data.gemini_ready) {
                 statusText.innerText = `● Gemini Online (${data.gemini_model || "gemini-2.5-flash"})`;
@@ -1036,7 +1044,8 @@ async function executeFromChat(script, startRun) {
                 "Content-Type": "application/json",
                 "X-Session-Token": sessionToken
             },
-            body: JSON.stringify({ script: script, session_token: sessionToken })
+            body: JSON.stringify({ script: script, session_token: sessionToken,
+                                   accelerator: document.getElementById("runner-engine")?.value || "auto" })
         });
         const data = await res.json();
 
@@ -1068,6 +1077,11 @@ async function executeFromChat(script, startRun) {
                 emit("handshake", handshake);
                 setTrajViewerDimension((handshake.visual_metadata || {}).dimension === 2 ? 2 : 3);
                 if (terminalStatus) terminalStatus.innerText = `Connected: ${handshake.engine}`;
+                if (terminalPre && handshake.mode !== "lecturer_active_liquid") {
+                    const g = handshake.gpu_readiness || {};
+                    const why = g.auto_note || g.reason || "";
+                    terminalPre.innerText += `[Engine: ${handshake.accelerator === "gpu" ? "GPU (KOKKOS/CUDA)" : "CPU"}${why ? " — " + why : ""}]\n`;
+                }
                 if (handshake.is_synthetic && syntheticBanner) {
                     syntheticBanner.classList.remove("hidden");
                 }
