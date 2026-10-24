@@ -19,6 +19,41 @@ UNIT_DEFAULT_CUTOFFS = {
 }
 DEFAULT_CUTOFF = 3.5
 
+_OVITO_PYTHON_CACHE: Dict[str, Optional[str]] = {}
+
+
+def _has_ovito(python: str) -> bool:
+    try:
+        return subprocess.run([python, "-c", "import importlib.util, sys; "
+                               "sys.exit(0 if importlib.util.find_spec('ovito') else 1)"],
+                              capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def ovito_python() -> str:
+    """Interpreter for the OVITO worker.
+
+    The desktop app runs on the system Python (PyGObject), while OVITO is often installed in a
+    virtualenv. Order: LAMMPS_ASSISTANT_OVITO_PYTHON, this interpreter if it has OVITO, then
+    ~/.venv/bin/python. Falls back to this interpreter (the worker then reports OVITO missing).
+    """
+    if "python" in _OVITO_PYTHON_CACHE:
+        return _OVITO_PYTHON_CACHE["python"]
+    import importlib.util
+    candidates = []
+    env = os.environ.get("LAMMPS_ASSISTANT_OVITO_PYTHON", "").strip()
+    if env:
+        candidates.append(env)
+    chosen = None
+    if not env and importlib.util.find_spec("ovito") is not None:
+        chosen = sys.executable
+    else:
+        candidates.append(str(Path.home() / ".venv" / "bin" / "python"))
+        chosen = next((c for c in candidates if Path(c).exists() and _has_ovito(c)), None)
+    _OVITO_PYTHON_CACHE["python"] = chosen or sys.executable
+    return _OVITO_PYTHON_CACHE["python"]
+
 
 def detect_units(dump_path: Path, units: Optional[str] = None) -> str:
     """Detects the LAMMPS unit style (e.g. 'lj', 'metal', 'real') for a given trajectory.
@@ -287,7 +322,7 @@ def render_final_frame(
                        "coordination_cutoff": coordination_cutoff, "units": units})
     try:
         proc = subprocess.run(
-            [sys.executable, "-m", "app.lammps.ovito_render_worker", args],
+            [ovito_python(), "-m", "app.lammps.ovito_render_worker", args],
             capture_output=True,
             text=True,
             timeout=40,
