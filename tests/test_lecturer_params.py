@@ -1,0 +1,116 @@
+"""Lecturer active-liquid parameter schema, validation, estimates and command construction."""
+import unittest
+
+from app.lammps import lecturer_params as lp
+
+GOOD = {"a_force": 1.0, "damp": 1.0}
+
+
+class TestSchema(unittest.TestCase):
+    def test_entries_have_required_fields(self):
+        for e in lp.schema():
+            for key in ("name", "type", "default", "label", "units", "help", "default_confirmed"):
+                self.assertIn(key, e, e["name"])
+            if e["type"] in ("int", "float"):
+                self.assertIn("min", e)
+                self.assertIn("max", e)
+
+    def test_unconfirmed_defaults_are_not_invented(self):
+        by = {e["name"]: e for e in lp.schema()}
+        for name in ("a_force", "damp"):
+            self.assertIsNone(by[name]["default"])
+            self.assertFalse(by[name]["default_confirmed"])
+        self.assertEqual(by["dump_every"]["default"], 1000)
+        self.assertEqual(by["nequil"]["default"], 500000)
+        self.assertEqual(by["input"]["choices"], ["mips.ss.1000.2026"])
+
+
+class TestValidation(unittest.TestCase):
+    def test_defaults_fill_in_but_a_force_and_damp_are_required(self):
+        res = lp.validate({})
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["errors"]["a_force"], "default unconfirmed. Enter a value.")
+        self.assertEqual(res["errors"]["damp"], "default unconfirmed. Enter a value.")
+        res = lp.validate(GOOD)
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual(res["values"], {"a_force": 1.0, "damp": 1.0, "nequil": 500000, "nprod": 100000,
+                                         "dump_every": 1000, "thermo_every": 100, "input": "mips.ss.1000.2026"})
+
+    def test_rejections(self):
+        bad = {
+            "a_force": [0, -1, 50.0001, float("nan"), float("inf"), float("-inf"), "nan", "inf", "1e999",
+                        "1; shell rm", "1 # x", "abc", True, False, [1], {"x": 1}],
+            "damp": [0.0, 100.5, "1; shell rm -rf /", "0x10"],
+            "nequil": [999, 5_000_001, 1.5, "10 20", "1e5", True],
+            "nprod": [0, 2_000_001],
+            "dump_every": [9, 100_001],
+            "thermo_every": [5],
+            "input": ["../x", "/etc/passwd", "in.activeliquid", "xl2", "MANIFEST.json", 1],
+        }
+        for name, values in bad.items():
+            for value in values:
+                with self.subTest(name=name, value=value):
+                    res = lp.validate({**GOOD, name: value})
+                    self.assertFalse(res["ok"])
+                    self.assertIn(name, res["errors"])
+
+    def test_unknown_key_rejected(self):
+        res = lp.validate({**GOOD, "dumpfile": "x.lammpstrj", "shell": "rm"})
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["errors"]["dumpfile"], "unknown parameter")
+        self.assertEqual(res["errors"]["shell"], "unknown parameter")
+
+    def test_numeric_strings_from_forms_accepted(self):
+        res = lp.validate({"a_force": "2.5", "damp": " 1 ", "nprod": "20000"})
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual((res["values"]["a_force"], res["values"]["damp"], res["values"]["nprod"]), (2.5, 1.0, 20000))
+
+    def test_not_a_dict(self):
+        self.assertFalse(lp.validate([1, 2])["ok"])
+
+    def test_v0_guard(self):
+        # v0 * dt = 25 * 1 * 0.005 = 0.125 sigma/step > 0.1
+        res = lp.validate({"a_force": 25.0, "damp": 1.0})
+        self.assertFalse(res["ok"])
+        self.assertIn("σ per step", res["errors"]["v0"])
+        # exactly 0.1 sigma/step is allowed
+        self.assertTrue(lp.validate({"a_force": 20.0, "damp": 1.0})["ok"])
+
+    def test_estimates_and_frame_warning(self):
+        res = lp.validate({**GOOD, "nprod": 100000, "dump_every": 1000})
+        self.assertEqual(res["estimates"]["frames"], 100)
+        self.assertEqual(res["estimates"]["dump_bytes"], 100 * 1000 * 18 * 12)
+        self.assertEqual(res["estimates"]["v0"], 1.0)
+        self.assertEqual(res["estimates"]["total_steps"], 600000)
+        self.assertEqual(res["warnings"], [])
+        res = lp.validate({**GOOD, "nprod": 100000, "dump_every": 40})
+        self.assertTrue(res["ok"])  # a warning does not block
+        self.assertEqual(res["estimates"]["frames"], 2500)
+        self.assertIn("2500 dump frames", res["warnings"][0])
+
+
+class TestCommand(unittest.TestCase):
+    def test_exact_argument_list(self):
+        values = lp.validate({"a_force": 0.1, "damp": 3, "nequil": 20000, "nprod": 5000, "dump_every": 100})["values"]
+        self.assertEqual(lp.build_command("/usr/bin/lmp", values), [
+            "/usr/bin/lmp", "-in", "in.activeliquid.app",
+            "-var", "input", "mips.ss.1000.2026", "-var", "a_force", "0.1", "-var", "damp", "3.0",
+            "-var", "nequil", "20000", "-var", "nprod", "5000", "-var", "dump_every", "100",
+            "-var", "thermo_every", "100", "-var", "dumpfile", "dump.activeliquid.lammpstrj",
+            "-var", "output", "final.activeliquid.data", "-log", "log.lammps"])
+
+    def test_floats_use_repr(self):
+        values = lp.validate({"a_force": 1e-05, "damp": 0.30000000000000004})["values"]
+        cmd = lp.build_command("lmp", values)
+        self.assertEqual(cmd[cmd.index("a_force") + 1], "1e-05")
+        self.assertEqual(cmd[cmd.index("damp") + 1], "0.30000000000000004")
+
+    def test_every_argument_is_a_single_token(self):
+        values = lp.validate(GOOD)["values"]
+        for arg in lp.build_command("lmp", values, input_name="mips.ss.1000.2026.z0"):
+            self.assertIsInstance(arg, str)
+            self.assertNotRegex(arg, r"[\s;&|`$]")
+
+
+if __name__ == "__main__":
+    unittest.main()
