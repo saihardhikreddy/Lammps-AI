@@ -1,0 +1,91 @@
+# Active liquid (lecturer model): run diagnostics
+
+Report only. Nothing in the lecturer script or its dynamics was changed to obtain these numbers.
+The values `a_force = 1.0` and `damp = 1.0` are **development test values**, not confirmed defaults.
+
+Environment: LAMMPS 22 Jul 2025 (Update 6, serial, DIPOLE + BROWNIAN installed), Linux, 2026-10-24.
+
+## Commands
+
+Runs were started through the app's HTTP API (`POST /api/lecturer/run`), exactly as the Runner
+page does, and the SSE stream was recorded. The analysis is
+[`scripts/active_liquid_diagnostics.py`](../scripts/active_liquid_diagnostics.py) (standard library only):
+
+```bash
+python scripts/active_liquid_diagnostics.py simulations/runs/<run_id>
+```
+
+| Run | Parameters | LAMMPS arguments (from `params.json`) |
+|---|---|---|
+| Dev | a_force 1.0, damp 1.0, nequil 20 000, nprod 5 000, dump_every 100, thermo_every 100 | `lmp -in in.activeliquid.app -var input mips.ss.1000.2026.z0 -var a_force 1.0 -var damp 1.0 -var nequil 20000 -var nprod 5000 -var dump_every 100 -var thermo_every 100 -var dumpfile dump.activeliquid.lammpstrj -var output final.activeliquid.data -log log.lammps` |
+| Original length | a_force 1.0, damp 1.0, nequil 500 000, nprod 100 000, dump_every 1000, thermo_every 100 | same, with `-var nequil 500000 -var nprod 100000 -var dump_every 1000` |
+
+## 1. Heading dynamics: the headings are frozen
+
+Angle between each disc's `(mux, muy)` in two snapshots, over all 1000 discs:
+
+| Run | Compared | Max change | Mean change |
+|---|---|---|---|
+| Dev (step 20 100 → 25 000, 50 frames) | first vs last dump frame | **0.0°** | **0.0°** |
+| Dev | initial data file vs last dump frame | 3.9 × 10⁻⁵° | 1.2 × 10⁻⁵° |
+| Original length (step 501 000 → 600 000, 100 frames) | first vs last dump frame | **0.0°** | **0.0°** |
+| Original length | initial data file vs last dump frame (600 037 steps, t ≈ 3000 τ) | 3.9 × 10⁻⁵° | 1.2 × 10⁻⁵° |
+
+The residual 10⁻⁵° against the data file is print-precision rounding (the data file and the dump
+write the same vector with different digit counts). **No disc's heading changes during the run.**
+
+Why, from the script:
+
+- `fix 2 all nve/sphere disc` is used **without** `update dipole`, so even a rotating disc would not
+  carry its dipole vector with it.
+- Nothing applies a torque: the pair style is `lj/cut` (WCA), with no dipolar interaction.
+- `fix 1 all langevin 0.0 0.0 ${damp} 234567` runs at T = 0, which means no noise, and has no `angmom`
+  keyword, so it gives no rotational noise or drag either.
+
+So each disc is pushed along a fixed direction for the whole run. As asked, this has **not** been
+changed. It needs confirming with the lecturer whether that is intended. Typical ways to add
+reorientation are `update dipole` together with rotational noise (for example `fix langevin ...
+angmom` at T > 0, or `fix brownian/sphere`). Any of these changes the dynamics, so none is applied.
+
+## 2. Speed check
+
+The expected steady speed of a free disc is v0 = a_force × damp / m = 1.0 × 1.0 / 1 = **1.0 σ/τ**.
+
+| Run | Mean \|v\| (all discs, all production frames) | Median \|v\| | Share of samples with \|v\| > 0.9 v0 |
+|---|---|---|---|
+| Dev | **0.537** σ/τ | 0.512 | 12.6 % |
+| Original length | **0.515** σ/τ | 0.482 | 12.1 % |
+
+The mean speed is about half of v0. Only about 12 % of discs move near v0. The rest are slowed by
+collisions in the dense clusters that form (visible in the 2D viewer: slow, closely packed discs
+next to fast isolated ones). With frozen headings, discs pushing into a cluster from opposite sides
+stay jammed.
+
+## 3. MSD
+
+`compute msd all msd com yes`, last thermo line of each run (reference: positions when the compute
+was defined, before minimization):
+
+| Run | Step | t = step × 0.005 | c_msd[4] (MSD total) |
+|---|---|---|---|
+| Dev | 25 037 | 125.2 τ | **2 223.5 σ²** |
+| Original length | 600 037 | 3000.2 τ | **1 024 280.8 σ²** |
+
+The two values scale almost as t² (2223.5 × (3000.2/125.2)² ≈ 1.28 × 10⁶): the motion stays
+**ballistic** up to t ≈ 3000 τ. An effective drift speed of √MSD / t ≈ 0.34 σ/τ is consistent with
+headings that never decorrelate (with rotational diffusion the MSD would cross over to ∝ t).
+
+## Other observations
+
+- **Data file.** LAMMPS 22 Jul 2025 rejects `mips.ss.1000.2026` in 2D because every disc has z = −0.1
+  (`ERROR: Read_data atom z coord is non-zero for 2d simulation`). The app runs a copy with z = 0
+  (`mips.ss.1000.2026.z0` in the run folder). All discs share one z and `fix enforce2d` keeps it,
+  so this has no effect on the dynamics. The asset itself is unchanged.
+- **Timing.** The original length (600 000 steps) took 1 min 07 s of wall time on one core
+  (equilibration 56.0 s, production 11.6 s). The minimization converged in 37 steps.
+- **Dump size.** At dump_every = 1000 there were 100 frames and 13.2 MB on disk. The UI estimate
+  (frames × 1000 × 18 × 12 bytes = 21.6 MB) is about 1.6× high, so it errs on the safe side.
+- **Coordination.** OVITO's cutoff from the first g(r) minimum was 1.69 σ (dev) and 1.56 σ (original
+  length). Both sit between the contact peak at 2^(1/6) ≈ 1.12 σ and the next hexagonal shell at
+  ≈ 1.94 σ, inside the lj search window 1.20–1.85 σ. Area fraction: 1000 · π/4 / 48.3537² = 0.336.
+- **Group B.** `group B type 2` is empty (the data file has one atom type), so `c_ke2` is always 0.
