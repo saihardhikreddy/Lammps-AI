@@ -15,8 +15,10 @@ from app import config as app_config
 from app.config import HOST, PORT, GENERATED_DIR, BASE_DIR, RUNS_DIR
 from app.chatbot.router import ChatbotRouter
 from app.lammps.detector import detect_lammps
-from app.lammps.runner import SimulationRunner, get_run_state
+from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, TERMINAL_STATUSES
 from app.lammps import param_scripts
+from app.lammps import lecturer_params
+from app.lammps.lecturer_script import build_app_script, app_edit_lines, APP_SCRIPT_NAME
 
 # Core singletons
 router = ChatbotRouter()
@@ -160,6 +162,14 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"scripts": param_scripts.list_scripts()})
             return
 
+        # 5c. Lecturer active-liquid mode: parameter schema, derived script and preflight
+        if path == "/api/lecturer/schema":
+            if not self._has_valid_token():
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            self._handle_lecturer_schema()
+            return
+
         # 6. Static Files
         self._serve_static(path)
 
@@ -222,6 +232,24 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         # 2b. Parameter run of a lecturer script (validated values -> edited copy in the run folder)
         if path == "/api/param-scripts/run":
             self._handle_param_run(data)
+            return
+
+        # 2c. Lecturer active-liquid mode (values validated server-side again in the runner)
+        if path == "/api/lecturer/validate":
+            self._send_json(lecturer_params.validate(data.get("params")))
+            return
+        if path == "/api/lecturer/run":
+            self._handle_lecturer_run(data)
+            return
+
+        # 2d. Cancel a running simulation
+        if path == "/api/run/cancel":
+            run_id = data.get("run_id")
+            if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id):
+                self._send_error_json("Invalid run_id format", 400)
+                return
+            res = cancel_run(run_id)
+            self._send_json(res, status=200 if res.get("success") else 409)
             return
 
         # 3. Dynamic Status
@@ -458,6 +486,36 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                          "viewer": prepared["viewer"],
                          "message": "Simulation started. Stream output via /api/run/stream."})
 
+    def _handle_lecturer_schema(self):
+        original = (lecturer_params.ASSETS_DIR / lecturer_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
+        app_text = build_app_script(original)
+        pre = runner.lecturer_preflight()
+        self._send_json({
+            "schema": lecturer_params.schema(),
+            "script_name": APP_SCRIPT_NAME,
+            "script": app_text,
+            "edited_lines": app_edit_lines(original, app_text),
+            "preflight": {"ok": pre["ok"], "error": pre.get("error"), "missing_packages": pre.get("missing_packages", [])},
+            "timestep": lecturer_params.TIMESTEP,
+            "frame_warning": lecturer_params.FRAME_WARNING,
+            "max_step_displacement": lecturer_params.MAX_STEP_DISPLACEMENT,
+        })
+
+    def _handle_lecturer_run(self, data: dict):
+        params = data.get("params")
+        checked = lecturer_params.validate(params)
+        if not checked["ok"]:
+            self._send_json({"error": "Invalid parameter values", "fields": checked["errors"]}, status=400)
+            return
+        res = runner.run_lecturer(params, conversation_id="lecturer", sync=False)
+        if not res.get("success"):
+            self._send_json({"error": res.get("error", "Run failed to start"), "fields": res.get("fields", {}),
+                             "missing_packages": res.get("missing_packages", [])}, status=400)
+            return
+        self._send_json({"run_id": res["run_id"], "status": "running", "warnings": checked["warnings"],
+                         "estimates": checked["estimates"],
+                         "message": "Simulation started. Stream output via /api/run/stream."})
+
     def _handle_run_stream(self, qs: dict):
         """Native Server-Sent Events stream for live terminal log and trajectory frames.
         
@@ -526,7 +584,11 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "is_synthetic": state["is_synthetic"],
             "units": units,
             "available_fields": avail,
-            "visual_metadata": state.get("visual_metadata", {})
+            "visual_metadata": state.get("visual_metadata", {}),
+            "mode": state.get("mode", "generated"),
+            "params": state.get("params"),
+            "total_steps": state.get("total_steps"),
+            "estimates": state.get("estimates"),
         })
 
         # 2. Streaming Loop
@@ -555,7 +617,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
                 # Terminal status check
                 status = state.get("status")
-                if status in ("completed", "error", "timeout"):
+                if status in TERMINAL_STATUSES:
                     # Flush any final lines or frames
                     stdout_lines = state.get("stdout_lines", [])
                     if log_idx < len(stdout_lines):

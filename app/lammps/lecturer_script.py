@@ -13,6 +13,7 @@ build_app_script() applies exactly five output-control edits and nothing else:
 Edit 5 changes what is printed, not the dynamics. Every edit must match exactly once; anything
 else raises ScriptDerivationError. Inline comments on edited lines are kept.
 """
+import difflib
 import re
 from typing import Callable, List
 
@@ -86,3 +87,13 @@ def build_app_script(original_text: str) -> str:
     lines[eq_idx:eq_idx] = [LIVE_THERMO_MARK, "thermo          ${thermo_every}", thermo_style, LIVE_THERMO_END]
 
     return "\n".join(HEADER + lines)
+
+
+def app_edit_lines(original_text: str, app_text: str) -> List[int]:
+    """1-based line numbers of in.activeliquid.app that differ from the original (for highlighting)."""
+    sm = difflib.SequenceMatcher(a=original_text.split("\n"), b=app_text.split("\n"), autojunk=False)
+    lines: List[int] = []
+    for tag, _, _, j1, j2 in sm.get_opcodes():
+        if tag in ("replace", "insert"):
+            lines.extend(range(j1 + 1, j2 + 1))
+    return lines

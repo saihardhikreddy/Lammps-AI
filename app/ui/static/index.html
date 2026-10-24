@@ -477,14 +477,64 @@
         <div class="glass-card">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-4">
             <h3 class="text-base font-bold text-white">Execution Monitor & Results</h3>
-            <div class="flex items-center gap-3">
+            <div class="flex items-center gap-3 flex-wrap">
+              <!-- Run mode: generated/loaded script (existing) or the lecturer's active-liquid script -->
+              <div class="flex items-center gap-1.5 text-xs font-mono" id="runner-mode-switch" role="tablist" aria-label="Run mode">
+                <button type="button" id="runner-mode-generated" class="pill-tab-btn active" onclick="setRunnerMode('generated')">Generated script</button>
+                <button type="button" id="runner-mode-lecturer" class="pill-tab-btn" onclick="setRunnerMode('lecturer')">Lecturer: active liquid</button>
+              </div>
               <span id="runner-status-pill" class="badge badge-info">IDLE</span>
               <!-- Direct Script File Upload to Run -->
               <input type="file" id="runner-file-input" class="hidden" accept=".in,.lmp,.lammps,.txt" onchange="handleRunnerFileInput(event)">
-              <button class="btn btn-secondary btn-sm" onclick="document.getElementById('runner-file-input').click()">
+              <button id="runner-load-script-btn" class="btn btn-secondary btn-sm" onclick="document.getElementById('runner-file-input').click()">
                 <span>📂 Drop / Load Script to Run</span>
               </button>
             </div>
+          </div>
+          <!-- Lecturer active-liquid mode: form from /api/lecturer/schema; the script itself is read-only -->
+          <div id="lect-panel" class="hidden space-y-4 mb-4">
+            <div id="lect-preflight" class="hidden p-3 rounded-lg border border-red-500/40 bg-red-950/30 text-xs font-mono text-red-200"></div>
+            <p class="text-xs text-gray-400">Active liquid (lecturer model): the lecturer's <code>in.activeliquid</code> runs unmodified except for
+              the marked output-control lines in <code>in.activeliquid.app</code>. Requires a real LAMMPS binary with DIPOLE and BROWNIAN; there is no synthetic fallback in this mode.</p>
+            <div class="grid grid-cols-1 lg:grid-cols-[minmax(300px,420px)_1fr] gap-6">
+              <form id="lect-form" class="space-y-3" onsubmit="event.preventDefault(); lectRun();" novalidate>
+                <div id="lect-fields" class="space-y-3"></div>
+                <div id="lect-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
+                <div class="flex gap-2 pt-1">
+                  <button type="submit" id="lect-run-btn" class="btn btn-primary" disabled>🚀 Run in LAMMPS</button>
+                  <button type="button" id="lect-cancel-btn" class="btn btn-secondary hidden" onclick="lectCancel()">■ Cancel run</button>
+                </div>
+              </form>
+              <div class="space-y-4">
+                <div id="lect-estimates" class="text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 space-y-1"></div>
+                <div>
+                  <div class="flex items-center gap-1.5 text-[11px] font-mono" id="lect-stages">
+                    <span class="lect-stage px-2 py-0.5 rounded border border-white/10 text-gray-400" data-stage="minimize">Minimize</span><span class="text-gray-600">→</span>
+                    <span class="lect-stage px-2 py-0.5 rounded border border-white/10 text-gray-400" data-stage="equilibration">Equilibration</span><span class="text-gray-600">→</span>
+                    <span class="lect-stage px-2 py-0.5 rounded border border-white/10 text-gray-400" data-stage="production">Production</span><span class="text-gray-600">→</span>
+                    <span class="lect-stage px-2 py-0.5 rounded border border-white/10 text-gray-400" data-stage="done">Done</span>
+                  </div>
+                  <div class="mt-2 h-2 w-full rounded bg-white/10 overflow-hidden" role="progressbar" aria-label="Run progress" aria-valuemin="0" aria-valuemax="100" id="lect-progress-bar">
+                    <div id="lect-progress-fill" class="h-full bg-accent transition-all duration-300" style="width:0%"></div>
+                  </div>
+                  <div id="lect-progress-text" class="mt-1 text-[11px] font-mono text-gray-400">Not started</div>
+                </div>
+                <div>
+                  <div class="flex items-center justify-between mb-1 gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-gray-300 uppercase tracking-widest">Live thermo</span>
+                    <div id="lect-thermo-modes" class="flex items-center gap-1 flex-wrap text-[11px] font-mono"></div>
+                  </div>
+                  <canvas id="lect-thermo-canvas" width="900" height="300" class="w-full rounded-xl bg-black/40"></canvas>
+                </div>
+              </div>
+            </div>
+            <details class="rounded-xl border border-white/10 bg-black/30">
+              <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
+                Derived script <code id="lect-script-name">in.activeliquid.app</code> (read-only)
+                <span class="ml-2 normal-case font-normal text-[11px] text-gray-400"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400/40 align-middle"></span> lines added or changed by the app</span>
+              </summary>
+              <pre id="lect-script" class="font-mono text-[11px] leading-relaxed text-gray-300 bg-[#070b14] p-3 max-h-[520px] overflow-auto rounded-b-xl whitespace-pre"></pre>
+            </details>
           </div>
           <div id="runner-output-container" class="text-sm text-gray-400 font-mono">
             No simulation has been executed in this session yet. Build a script in the <a href="#" data-tab="tab-studio" class="text-accent underline">Script Studio</a> or request one in the AI Chat.
@@ -954,6 +1004,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   <script src="trajectory-viewer.js"></script>
   <script src="app.js"></script>
   <script src="param-runs.js"></script>
+  <script src="lecturer-runner.js"></script>
 </body>
 </html>
 

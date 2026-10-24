@@ -1053,12 +1053,19 @@ async function executeFromChat(script, startRun) {
         }
 
         const runId = data.run_id;
+        // Optional subscriber (lecturer-runner.js): stage, progress and live thermo from the same stream
+        const emit = (type, payload) => {
+            try { if (window.onRunnerEvent) window.onRunnerEvent(type, payload, runId); }
+            catch (err) { console.warn("Runner event hook error", err); }
+        };
+        emit("start", data);
         const sseUrl = `/api/run/stream?run_id=${encodeURIComponent(runId)}&token=${encodeURIComponent(sessionToken)}`;
         const es = new EventSource(sseUrl);
 
         es.addEventListener("handshake", (e) => {
             try {
                 const handshake = JSON.parse(e.data);
+                emit("handshake", handshake);
                 if (terminalStatus) terminalStatus.innerText = `Connected: ${handshake.engine}`;
                 if (handshake.is_synthetic && syntheticBanner) {
                     syntheticBanner.classList.remove("hidden");
@@ -1080,6 +1087,7 @@ async function executeFromChat(script, startRun) {
         es.addEventListener("log", (e) => {
             try {
                 const logData = JSON.parse(e.data);
+                emit("log", logData);
                 if (terminalPre && logData.line) {
                     terminalPre.innerText += logData.line + "\n";
                     terminalPre.scrollTop = terminalPre.scrollHeight;
@@ -1092,6 +1100,7 @@ async function executeFromChat(script, startRun) {
         es.addEventListener("frame", (e) => {
             try {
                 const frameData = JSON.parse(e.data);
+                emit("frame", frameData);
                 if (window.activeTrajViewer) {
                     window.activeTrajViewer.addFrame(frameData);
                 }
@@ -1105,6 +1114,7 @@ async function executeFromChat(script, startRun) {
             try {
                 const doneData = JSON.parse(e.data);
                 handleRunDone(doneData);
+                emit("done", doneData);
             } catch (err) {
                 console.warn("Done parse error", err);
             }
@@ -1113,6 +1123,7 @@ async function executeFromChat(script, startRun) {
         es.onerror = (err) => {
             console.warn("SSE stream closed or error", err);
             es.close();
+            emit("closed", {});
         };
 
     } catch (e) {
