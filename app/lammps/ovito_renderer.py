@@ -193,7 +193,7 @@ def _render_direct(
             coord_mod.number_of_bins = 50
 
         # Modifier: Color coding by coordination number
-        color_mod = ColorCodingModifier(property="Coordination")
+        color_mod = ColorCodingModifier(property="Coordination", gradient=ColorCodingModifier.Viridis())
         pipeline.modifiers.append(color_mod)
 
         # Evaluate last frame
@@ -207,24 +207,34 @@ def _render_direct(
                 bin_val = int(round(float(c)))
                 coord_hist[bin_val] = coord_hist.get(bin_val, 0) + 1
 
-        # Render viewport to PNG using CPU TachyonRenderer (avoids GPU Vulkan/OpenGL driver crashes)
-        pipeline.add_to_scene()
-        output_png.parent.mkdir(parents=True, exist_ok=True)
-        vp = Viewport(type=Viewport.Type.Perspective)
-        vp.zoom_all()
-        renderer = TachyonRenderer()
-        vp.render_image(filename=str(output_png.resolve()), size=(800, 600), frame=last_frame_idx, renderer=renderer)
-
-        return {
-            "available": True,
-            "image_path": str(output_png.resolve()),
+        is_2d = bool(getattr(data.cell, "is2D", False))
+        analysis = {
             "coordination_histogram": coord_hist,
             "coordination_cutoff": effective_cutoff,
             "cutoff_source": cutoff_source,
             "units": detected_units,
+            "dimension": 2 if is_2d else 3,
             "num_particles": data.particles.count if hasattr(data, "particles") else 0,
-            "rendered_frame": last_frame_idx
+            "rendered_frame": last_frame_idx,
         }
+
+        # Render with the CPU TachyonRenderer. A failure here (graphics backend) keeps the analysis.
+        try:
+            if is_2d and detected_units == "lj":
+                # discs of diameter 1.0 sigma (`set group all diameter 1.0`), seen from above
+                pipeline.source.data.particles_.vis.radius = 0.5
+            pipeline.add_to_scene()
+            output_png.parent.mkdir(parents=True, exist_ok=True)
+            vp = Viewport(type=Viewport.Type.Top if is_2d else Viewport.Type.Perspective)
+            vp.zoom_all()
+            vp.render_image(filename=str(output_png.resolve()), size=(800, 800 if is_2d else 600),
+                            frame=last_frame_idx, renderer=TachyonRenderer())
+        except Exception as e:
+            return {"available": False, "analysis_available": True, **analysis,
+                    "reason": f"OVITO image rendering failed ({type(e).__name__}): {e}. "
+                              f"The coordination analysis above is still valid."}
+
+        return {"available": True, "analysis_available": True, "image_path": str(output_png.resolve()), **analysis}
 
     except ImportError:
         return {
@@ -272,7 +282,7 @@ def render_final_frame(
         return _render_direct(dump_path, output_png, coordination_cutoff, units)
 
     # Spawn the isolated worker process (app/lammps/ovito_render_worker.py)
-    from app.lammps.ovito_render_worker import RESULT_MARKER
+    from app.lammps.ovito_render_worker import RESULT_MARKER, qt_platform
     args = json.dumps({"dump_path": str(dump_path.resolve()), "output_png": str(output_png.resolve()),
                        "coordination_cutoff": coordination_cutoff, "units": units})
     try:
@@ -282,7 +292,7 @@ def render_final_frame(
             text=True,
             timeout=40,
             cwd=str(Path(__file__).resolve().parent.parent.parent),  # repo root, so `app` is importable
-            env={**os.environ, "OVITO_ISOLATED_WORKER": "1", "QT_QPA_PLATFORM": "offscreen"}
+            env={**os.environ, "OVITO_ISOLATED_WORKER": "1", "QT_QPA_PLATFORM": qt_platform()}
         )
         for line in proc.stdout.splitlines():
             if line.startswith(RESULT_MARKER):

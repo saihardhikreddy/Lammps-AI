@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 from app.lammps import ovito_renderer
-from app.lammps.ovito_render_worker import RESULT_MARKER
+from app.lammps.ovito_render_worker import RESULT_MARKER, qt_platform
 
 
 class TestOvitoWorkerIsolation(unittest.TestCase):
@@ -17,7 +17,7 @@ class TestOvitoWorkerIsolation(unittest.TestCase):
         self.dump.write_text("ITEM: TIMESTEP\n0\n", encoding="utf-8")
         self.png = self.tmp / "render.png"
 
-    def test_worker_module_offscreen_env_and_cwd(self):
+    def test_worker_module_headless_env_and_cwd(self):
         fake = subprocess.CompletedProcess([], 0, stdout=RESULT_MARKER + json.dumps({"available": True}), stderr="")
         with mock.patch.object(ovito_renderer.subprocess, "run", return_value=fake) as run:
             res = ovito_renderer.render_final_frame(self.dump, self.png, units="lj")
@@ -26,7 +26,9 @@ class TestOvitoWorkerIsolation(unittest.TestCase):
         self.assertEqual(cmd[1:3], ["-m", "app.lammps.ovito_render_worker"])
         self.assertEqual(json.loads(cmd[3])["units"], "lj")
         kwargs = run.call_args.kwargs
-        self.assertEqual(kwargs["env"]["QT_QPA_PLATFORM"], "offscreen")
+        # headless Qt platform, never a display server (xcb/wayland)
+        self.assertEqual(kwargs["env"]["QT_QPA_PLATFORM"], qt_platform())
+        self.assertIn(kwargs["env"]["QT_QPA_PLATFORM"], ("ovitoheadless", "offscreen"))
         self.assertTrue((Path(kwargs["cwd"]) / "app" / "lammps" / "ovito_render_worker.py").exists())
 
     def test_worker_abort_is_reported_not_raised(self):

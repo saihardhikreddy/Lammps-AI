@@ -1175,7 +1175,12 @@ function handleRunDone(data) {
             if (img) img.src = data.render_url;
             const histEl = document.getElementById("runner-ovito-hist");
             if (histEl && data.coordination_histogram) {
-                let html = "<div class='grid grid-cols-4 gap-2 text-center'>";
+                const sourceText = { rdf_first_minimum: "first minimum of g(r)", user_specified: "user specified" }[data.cutoff_source]
+                    || (String(data.cutoff_source || "").startsWith("unit_default") ? `unit default (${data.units}); no clear g(r) minimum` : data.cutoff_source);
+                let html = data.coordination_cutoff
+                    ? `<div class='mb-2 text-[11px] text-gray-400'>Coordination cutoff ${data.coordination_cutoff} ${data.units === "lj" ? "σ" : ""} (${escapeHtml(sourceText || "")})</div>`
+                    : "";
+                html += "<div class='grid grid-cols-4 gap-2 text-center'>";
                 for (const [cn, count] of Object.entries(data.coordination_histogram)) {
                     html += `<div class='bg-white/5 p-1.5 rounded'><div class='text-accent font-bold'>CN ${cn}</div><div class='text-gray-300'>${count}</div></div>`;
                 }
