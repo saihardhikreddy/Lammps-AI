@@ -213,7 +213,79 @@ The server binds to `127.0.0.1` by default and is meant for local, single-user u
 These files are used **unmodified**. `MANIFEST.json` records each file's SHA-256 and size, and
 `tests/test_lecturer_assets.py` fails if any of them changes. The app never writes into this
 folder: for every run it derives a run copy (`in.activeliquid.app`, see
-[Lecturer active-liquid mode](#lecturer-active-liquid-mode)) inside that run's own sandbox folder.
+[Lecturer active-liquid mode](#8-lecturer-active-liquid-mode)) inside that run's own sandbox folder.
+
+### 8. Lecturer active-liquid mode
+
+**What it does.** The Runner tab has a mode switch: *Generated script* (the existing behaviour) and
+*Lecturer: active liquid*. The lecturer mode runs the lecturer's 2D active-liquid script
+(`app/assets/lecturer/in.activeliquid`; "active liquid (lecturer model)") on a real LAMMPS binary.
+The script is never edited by hand: for each run the app derives `in.activeliquid.app` in the run's
+sandbox folder, passes the parameters with `lmp -var`, streams the console, thermo and trajectory
+live, and shows the trajectory in a 2D viewer. Every run folder contains `params.json` (validated
+values, SHA-256 of the derived and original scripts, the exact `lmp` arguments).
+
+**Required LAMMPS packages:** **DIPOLE** (`atom_style dipole`) and **BROWNIAN** (`fix propel/self`).
+The app checks the cached `lmp -h` output before starting and names any missing package.
+
+**No synthetic fallback.** Without a LAMMPS binary this mode stops with
+"Lecturer script requires a real LAMMPS binary." The built-in synthetic engine is never used here.
+
+**The derived script `in.activeliquid.app`** is the original plus exactly these output-control edits
+(`app/lammps/lecturer_script.py`; each must match exactly once or the run is refused):
+
+1. a marked header defining `nequil` (500000), `nprod` (100000), `dump_every` (50) and
+   `thermo_every` (100) as `index` variables, so `-var` overrides them and without overrides the
+   original values apply;
+2. `run 500000` → `run ${nequil}` and `run 100000` → `run ${nprod}` (inline comments kept);
+3. `every 50` in the `dump_modify` line → `every ${dump_every}`;
+4. `thermo 100` → `thermo ${thermo_every}`;
+5. `thermo ${thermo_every}` and a copy of the original `thermo_style custom` line inserted just
+   before the equilibration run, so the first stage prints thermo output live. In the original,
+   nothing is printed during the 500 000 equilibration steps. **This changes printed output only,
+   not the dynamics.**
+
+Pair style, fixes, timestep, seeds and computes are untouched.
+
+**Data file run copy.** `mips.ss.1000.2026` stores z = −0.1 for every disc, and current LAMMPS
+refuses it in 2D (`Read_data atom z coord is non-zero for 2d simulation`). The run folder therefore
+gets `mips.ss.1000.2026.z0`, identical except that the z column of the Atoms section is 0.0. All discs
+share one z and `fix enforce2d` keeps it fixed, so this does not change the dynamics. The original
+asset is unchanged.
+
+**Parameters** (`app/lammps/lecturer_params.py`; validated again on the server):
+
+| Name | Type | Range | Default | Meaning |
+|---|---|---|---|---|
+| `a_force` | float | > 0, ≤ 50 | *unconfirmed: enter a value* | Self-propulsion force magnitude (LJ force units) |
+| `damp` | float | > 0, ≤ 100 | *unconfirmed: enter a value* | Langevin damping time (LJ time). T = 0, so drag only |
+| `nequil` | int | 1 000 – 5 000 000 | 500 000 | Equilibration steps (not dumped) |
+| `nprod` | int | 1 000 – 2 000 000 | 100 000 | Production steps (dumped) |
+| `dump_every` | int | 10 – 100 000 | 1000 (app); the original uses 50 | Dump interval |
+| `thermo_every` | int | 10 – 100 000 | 100 | Thermo interval |
+| `input` | choice | lecturer data files | `mips.ss.1000.2026` | Initial configuration |
+
+The Run button stays disabled until `a_force` and `damp` are entered. `dumpfile` and `output` are
+fixed names (`dump.activeliquid.lammpstrj`, `final.activeliquid.data`). Unknown keys, non-numbers,
+NaN, ±inf, booleans and out-of-range values are rejected per field.
+
+**Physics guard.** The steady self-propulsion speed is v0 = a_force × damp / m (m = 1). With
+Δt = 0.005, a run is refused when v0 × Δt > 0.1 σ per step, because WCA discs (range 1.12 σ) could
+then jump into each other between force evaluations.
+
+**Frames and dump size.** Frames ≈ nprod / dump_every, and the dump is about
+frames × 1000 atoms × 18 columns × ~12 bytes. At the app default (nprod 100 000, every 1000) that is
+~100 frames and ~22 MB. The original interval of 50 would give 2000 frames and ~430 MB. Above
+2000 frames the form warns (without blocking).
+
+**Viewer.** 2D dumps open in a top-down viewer that draws the wrapped `x y` (not `xu yu`) inside the
+box, interpolates between frames with the minimum image, and colours by speed, kinetic energy,
+local hexatic order |ψ6|, per-atom potential energy, per-atom virial (energy units; `stress/atom`
+is pressure × volume, so it is not labelled pressure) or heading angle (cyclic colormap). There is
+no per-atom temperature in this dump.
+
+Diagnostics of the model's behaviour (heading dynamics, speed, MSD) are in
+[`docs/active_liquid_diagnostics.md`](docs/active_liquid_diagnostics.md).
 
 ---
 
@@ -237,4 +309,11 @@ source .venv/bin/activate
 ---
 
 ## 📄 License
-This project is open-source under the MIT License.
+This project is open-source under the MIT License (see `LICENSE`).
+
+- **LAMMPS** is GPL-licensed. The app runs it as a separate program (`lmp`) and does not link to or
+  include it.
+- **OVITO** (GPL or commercial, depending on the edition) is an optional external dependency. It is
+  imported at runtime in a separate worker process when installed (`requirements-visualization.txt`)
+  and is not bundled with this project.
+- The lecturer's files in `app/assets/lecturer/` are course material, included unmodified.
