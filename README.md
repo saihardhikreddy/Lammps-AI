@@ -126,7 +126,7 @@ Script requests for supported liquids **always** use the deterministic, validate
 
 - **Python** 3.9+ (standard library only for the core).
 - **LAMMPS** (optional for execution): `lmp`, `lmp_serial`, `lmp_mpi`, a WSL2 Ubuntu install, or a path in `LAMMPS_EXECUTABLE`. SPC/E water needs the **MOLECULE**, **RIGID** and **KSPACE** packages; without KSPACE the generator falls back to truncated Coulomb and says so. Metal potentials are found via `LAMMPS_POTENTIALS` or the standard install locations.
-- **Optional**: `pip install -r requirements.txt` (Gemini + .env support), `pip install -r requirements-visualization.txt` (OVITO).
+- **Optional**: `pip install -r requirements.txt` (.env support), `pip install -r requirements-gemini.txt` (Gemini), `pip install -r requirements-visualization.txt` (OVITO).
 
 Configuration lives in `.env` (see `.env.example`). `.env` is git- and Vercel-ignored; never commit it.
 

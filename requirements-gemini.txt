@@ -1,0 +1,5 @@
+# Optional Google Gemini integration for Local LAMMPS Research Assistant
+# (documentation/general answers; sends queries to Google's cloud API).
+# The core app never imports these: `python run.py` works without them.
+# pydantic is pulled in by google-genai and is used only on this path.
+google-genai>=1.0
