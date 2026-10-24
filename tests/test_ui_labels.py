@@ -1,0 +1,44 @@
+"""Static checks on the Runner UI files: 2D viewer wiring and the labelling rules for the lecturer model."""
+import re
+import unittest
+from pathlib import Path
+
+STATIC = Path(__file__).resolve().parent.parent / "app" / "ui" / "static"
+
+
+class TestLecturerUILabels(unittest.TestCase):
+    def setUp(self):
+        self.viewer2d = (STATIC / "trajectory-viewer-2d.js").read_text(encoding="utf-8")
+        self.lecturer = (STATIC / "lecturer-runner.js").read_text(encoding="utf-8")
+        self.index = (STATIC / "index.html").read_text(encoding="utf-8")
+
+    def test_2d_viewer_is_loaded_and_has_its_canvas(self):
+        self.assertIn('<script src="trajectory-viewer-2d.js"></script>', self.index)
+        self.assertIn('<script src="lecturer-runner.js"></script>', self.index)
+        self.assertIn('id="trajectory-canvas-2d"', self.index)
+
+    def test_virial_is_not_called_pressure(self):
+        for line in self.viewer2d.splitlines():
+            if "c_lstress" in line and "label" in line:
+                self.assertIn("virial", line)
+                self.assertIn("energy units", line)
+                self.assertNotRegex(line.lower(), r"label: \"[^\"]*pressure")
+
+    def test_no_temperature_colour_mode(self):
+        labels = re.findall(r'label: "([^"]+)"', self.viewer2d)
+        self.assertTrue(labels)
+        self.assertFalse([l for l in labels if "temperature" in l.lower()])
+
+    def test_msd_total_label_and_wrapped_coordinates(self):
+        self.assertIn('"c_msd[4]": "MSD (total)"', self.lecturer)
+        self.assertIn("fields.x", self.viewer2d)
+        self.assertNotIn("fields.xu", self.viewer2d)
+
+    def test_model_not_labelled_abp_or_mips(self):
+        for text in (self.viewer2d, self.lecturer, self.index):
+            visible = re.sub(r"mips\.ss\.1000\.2026", "", text)  # the data file name is allowed
+            self.assertNotRegex(visible, r"\bABP\b|\bMIPS\b|active Brownian")
+
+
+if __name__ == "__main__":
+    unittest.main()

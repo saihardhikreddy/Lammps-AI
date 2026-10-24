@@ -633,6 +633,14 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
               <button id="btn-color-stress" class="pill-tab-btn" onclick="setTrajColorMode('von_mises_stress')">Von Mises Stress</button>
             </div>
 
+            <!-- 2D viewer controls (flat dumps such as the lecturer active liquid) -->
+            <div class="hidden flex-wrap items-center gap-3 text-xs font-mono" id="traj-2d-controls">
+              <label class="flex items-center gap-1.5"><span class="text-gray-400 text-[11px] uppercase">Colour:</span>
+                <select id="traj-2d-mode" class="input-glass text-xs py-1 px-2 font-mono" onchange="setTraj2DMode(this.value)"></select></label>
+              <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="traj-2d-arrows" onchange="window.traj2DViewer && window.traj2DViewer.setShowArrows(this.checked)"> Heading arrows</label>
+              <label class="flex items-center gap-1.5 cursor-pointer" title="Freeze the current colour range so colours do not change between frames"><input type="checkbox" id="traj-2d-lock" onchange="window.traj2DViewer && window.traj2DViewer.setLockRange(this.checked)"> Lock range</label>
+            </div>
+
             <div class="flex items-center gap-1.5 text-xs font-mono hidden" id="traj-norm-controls">
               <span class="text-gray-400 text-[11px] uppercase mr-1">Scale:</span>
               <button id="btn-norm-frame" class="pill-tab-btn active" onclick="setTrajNormMode('frame')">Frame Min/Max</button>
@@ -656,6 +664,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
           <!-- WebGL2 Canvas with Floating Scrub/Play Controls -->
           <div id="traj-canvas-container" class="relative w-full rounded-xl overflow-hidden bg-black/70 border border-white/[0.08] shadow-2xl transition-all duration-300">
             <canvas id="trajectory-canvas" class="w-full h-[520px] block cursor-grab active:cursor-grabbing"></canvas>
+            <canvas id="trajectory-canvas-2d" class="hidden w-full h-[520px] block cursor-move touch-none" aria-label="2D trajectory view: drag to pan, scroll to zoom"></canvas>
             <div class="absolute bottom-3 left-4 right-4 bg-black/80 backdrop-blur-md px-4 py-2.5 rounded-xl flex items-center gap-3 border border-white/15 shadow-2xl">
               <button id="traj-btn-play" class="btn btn-secondary btn-sm px-3" onclick="toggleTrajectoryPlay()">
                 <span id="traj-play-icon">▶ Play</span>
@@ -663,6 +672,15 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
               <input type="range" id="traj-scrubber" min="0" max="0" value="0" step="0.1" class="w-full accent-accent cursor-pointer" oninput="scrubTrajectory(this.value)">
               <span class="text-xs font-mono text-gray-300 whitespace-nowrap min-w-[70px] text-right" id="traj-scrub-indicator">0 / 0</span>
             </div>
+          </div>
+
+          <!-- 2D viewer colourbar with ticks in LJ units -->
+          <div id="traj-2d-colorbar" class="hidden mt-2.5 p-3 rounded-xl bg-black/40 border border-white/5 font-mono text-xs">
+            <div class="flex items-center justify-between text-[11px] text-gray-300 mb-1">
+              <span id="traj-2d-colorbar-title" class="font-bold text-accent"></span>
+              <span id="traj-2d-colorbar-note" class="text-gray-400 text-[10px]"></span>
+            </div>
+            <canvas id="traj-2d-colorbar-canvas" width="900" height="46" class="w-full h-[46px] block"></canvas>
           </div>
 
           <!-- Viridis Colorbar Legend (C3 & B3) -->
@@ -1002,6 +1020,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   <div id="toast-container" class="fixed bottom-6 right-6 flex flex-col gap-3 z-[10000]"></div>
 
   <script src="trajectory-viewer.js"></script>
+  <script src="trajectory-viewer-2d.js"></script>
   <script src="app.js"></script>
   <script src="param-runs.js"></script>
   <script src="lecturer-runner.js"></script>

@@ -1066,6 +1066,7 @@ async function executeFromChat(script, startRun) {
             try {
                 const handshake = JSON.parse(e.data);
                 emit("handshake", handshake);
+                setTrajViewerDimension((handshake.visual_metadata || {}).dimension === 2 ? 2 : 3);
                 if (terminalStatus) terminalStatus.innerText = `Connected: ${handshake.engine}`;
                 if (handshake.is_synthetic && syntheticBanner) {
                     syntheticBanner.classList.remove("hidden");
@@ -2627,11 +2628,8 @@ function askAiAboutCurrentFile() {
 // WebGL2 Trajectory Viewer Controls & Event Wiring
 // =========================================================================
 
-function initTrajViewerIfNeeded() {
-    if (!window.activeTrajViewer) {
-        const canvas = document.getElementById("trajectory-canvas");
-        if (canvas && window.TrajectoryViewer) {
-            window.activeTrajViewer = new TrajectoryViewer(canvas, {
+function trajViewerCallbacks() {
+    return {
                 onFrameChange: (idx, total) => {
                     const counter = document.getElementById("traj-frame-counter");
                     if (counter) counter.innerText = `Frame ${idx + 1} / ${total}`;
@@ -2643,23 +2641,113 @@ function initTrajViewerIfNeeded() {
                     const scrubInd = document.getElementById("traj-scrub-indicator");
                     if (scrubInd) scrubInd.innerText = `${idx + 1} / ${total}`;
                 },
-                onTimestepChange: (ts, isInterpolated) => {
+                onTimestepChange: (ts, isInterpolated, idx, total, simTime) => {
                     const badge = document.getElementById("traj-timestep-badge");
+                    // the 2D viewer also reports the simulated time (step x timestep)
+                    const timeTxt = (simTime !== undefined) ? ` · t = ${Number(simTime.toPrecision(6))} τ` : "";
                     if (badge) {
                         if (isInterpolated) {
                             badge.className = "px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5 shadow-[0_0_8px_rgba(245,158,11,0.2)]";
-                            badge.innerText = `◌ Timestep ${ts} (INTERPOLATED)`;
+                            badge.innerText = `◌ Timestep ${ts}${timeTxt} (interpolated)`;
                         } else {
                             badge.className = "px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-[0_0_8px_rgba(52,211,153,0.2)]";
-                            badge.innerText = `● Timestep ${ts} (SIMULATED)`;
+                            badge.innerText = `● Timestep ${ts}${timeTxt} (simulated)`;
                         }
                     }
                 },
                 onColorbarChange: (info) => {
                     updateTrajColorbarUI(info);
-                }
-            });
+                },
+                onModesChange: (modes) => updateTraj2DModes(modes),
+                onColorbar2D: (info) => drawTraj2DColorbar(info)
+    };
+}
+
+function initTrajViewerIfNeeded() {
+    if (!window.activeTrajViewer) {
+        const canvas = document.getElementById("trajectory-canvas");
+        if (canvas && window.TrajectoryViewer) {
+            window.activeTrajViewer = new TrajectoryViewer(canvas, trajViewerCallbacks());
+            window.traj3DViewer = window.activeTrajViewer;
         }
+    }
+}
+
+// Switch the Runner's trajectory panel between the 3D viewer and the 2D viewer (flat dumps)
+function setTrajViewerDimension(dim) {
+    const is2d = dim === 2;
+    const show = (id, on) => { const el = document.getElementById(id); if (el) el.classList.toggle("hidden", !on); };
+    show("trajectory-canvas", !is2d);
+    show("trajectory-canvas-2d", is2d);
+    show("traj-color-modes", !is2d);
+    show("traj-2d-controls", is2d);
+    show("traj-2d-colorbar", is2d);
+    if (is2d) {
+        show("traj-norm-controls", false);
+        show("traj-colorbar-container", false);
+        const c2 = document.getElementById("traj-2d-controls");
+        if (c2) c2.classList.add("flex");
+        if (!window.traj2DViewer && window.ActiveLiquidViewer2D) {
+            window.traj2DViewer = new ActiveLiquidViewer2D(document.getElementById("trajectory-canvas-2d"), trajViewerCallbacks());
+        }
+        if (window.traj2DViewer && window.activeTrajViewer !== window.traj2DViewer) {
+            window.traj2DViewer.reset();
+            window.activeTrajViewer = window.traj2DViewer;
+        }
+        const lock = document.getElementById("traj-2d-lock");
+        if (lock) lock.checked = false;
+    } else if (window.traj3DViewer && window.activeTrajViewer !== window.traj3DViewer) {
+        window.traj3DViewer.reset();
+        window.activeTrajViewer = window.traj3DViewer;
+    }
+}
+
+function updateTraj2DModes(modes) {
+    const sel = document.getElementById("traj-2d-mode");
+    if (!sel || !window.traj2DViewer) return;
+    const current = window.traj2DViewer.colorMode;
+    sel.innerHTML = modes.map(m => `<option value="${m.id}">${escapeHtml(m.label)}</option>`).join("");
+    sel.value = modes.some(m => m.id === current) ? current : (modes.find(m => m.id === "speed") || modes[0]).id;
+    window.traj2DViewer.setColorMode(sel.value);
+}
+
+function setTraj2DMode(mode) {
+    if (!window.traj2DViewer) return;
+    window.traj2DViewer.setColorMode(mode);
+    const lock = document.getElementById("traj-2d-lock");
+    if (lock) lock.checked = false;
+}
+
+function drawTraj2DColorbar(info) {
+    const canvas = document.getElementById("traj-2d-colorbar-canvas");
+    const title = document.getElementById("traj-2d-colorbar-title");
+    const note = document.getElementById("traj-2d-colorbar-note");
+    if (!canvas) return;
+    if (title) title.innerText = info.label + (info.units ? ` [${info.units}]` : "");
+    if (note) note.innerText = info.lut ? (info.fixed ? (info.cyclic ? "fixed range, cyclic colormap" : "fixed range")
+        : (info.locked ? "range locked" : "auto range (1st–99th percentile of the frame)")) + (info.isSynthetic ? " · SYNTHETIC DATA" : "") : "";
+    const ctx = canvas.getContext("2d");
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    if (!info.lut) return;
+    const pad = 30, barH = 16;
+    for (let x = 0; x < W - 2 * pad; x++) {
+        const k = Math.round((x / (W - 2 * pad - 1)) * 255) * 4;
+        ctx.fillStyle = `rgb(${info.lut[k]},${info.lut[k + 1]},${info.lut[k + 2]})`;
+        ctx.fillRect(pad + x, 2, 1, barH);
+    }
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.strokeRect(pad, 2, W - 2 * pad, barH);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "13px 'JetBrains Mono', monospace";
+    const [lo, hi] = info.range;
+    const fmt = (v) => (Math.abs(v) >= 1e4 || (v !== 0 && Math.abs(v) < 1e-2)) ? v.toExponential(2) : Number(v.toPrecision(3)).toString();
+    for (let i = 0; i <= 4; i++) {
+        const x = pad + (i / 4) * (W - 2 * pad);
+        ctx.fillRect(x, 2 + barH, 1, 5);
+        const txt = fmt(lo + (hi - lo) * i / 4);
+        const w = ctx.measureText(txt).width;
+        ctx.fillText(txt, Math.min(W - w, Math.max(0, x - w / 2)), H - 4);
     }
 }
 
@@ -2836,6 +2924,8 @@ function toggleTrajViewerExpand() {
     const icon = document.getElementById("traj-expand-icon");
     if (!canvas) return;
     canvas.classList.toggle("expanded");
+    const canvas2d = document.getElementById("trajectory-canvas-2d");
+    if (canvas2d) canvas2d.classList.toggle("expanded", canvas.classList.contains("expanded"));
     if (icon) {
         icon.innerText = canvas.classList.contains("expanded") ? "↙ Collapse" : "⛶ Expand";
     }
