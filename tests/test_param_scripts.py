@@ -15,13 +15,21 @@ def _source():
     return ps._entry("active-liquid")[2]
 
 
+# The edited lecturer script lives in simulations/param_scripts/active-liquid/, which is
+# git-ignored local state: tests that read it are skipped on a checkout that does not have it.
+HAVE_SCRIPT = (ps.PARAM_SCRIPTS_DIR / "active-liquid" / "in.activeliquid").exists()
+needs_script = unittest.skipUnless(HAVE_SCRIPT, "simulations/param_scripts/active-liquid/ is not present (untracked)")
+
+
 class TestDetection(unittest.TestCase):
+    @needs_script
     def test_detects_only_literal_variables_before_first_run(self):
         names = [v["name"] for v in ps.detect_variables(_source())]
         self.assertEqual(names, ["input", "damp", "a_force", "relax_steps", "prod_steps", "dump_every",
                                  "dumpfile", "output"])
         # formulas such as next(nf), logfreq(...) and -c_myVirial[1] are not parameters
 
+    @needs_script
     def test_types_styles_labels_and_locks(self):
         v = {x["name"]: x for x in ps.detect_variables(_source())}
         self.assertEqual((v["damp"]["style"], v["damp"]["type"], v["damp"]["default"]), ("equal", "float", "1.0"))
@@ -35,6 +43,7 @@ class TestDetection(unittest.TestCase):
         text = "variable a equal 1\nvariable b equal &\n 2\nvariable c string x # note\nrun 10\nvariable d equal 4\n"
         self.assertEqual([v["name"] for v in ps.detect_variables(text)], ["a", "c"])
 
+    @needs_script
     def test_viewer_dump_report(self):
         self.assertTrue(ps.find_viewer_dump(_source())["ok"])
         self.assertIn("no z", ps.find_viewer_dump(_source())["message"])
@@ -43,6 +52,7 @@ class TestDetection(unittest.TestCase):
 
 
 class TestRendering(unittest.TestCase):
+    @needs_script
     def test_only_target_lines_change_and_style_is_kept(self):
         src = _source()
         out = ps.prepare("active-liquid", {"a_force": 2.5, "relax_steps": "1000"})
@@ -54,11 +64,13 @@ class TestRendering(unittest.TestCase):
         self.assertTrue(after[diff[0] - 1].startswith("variable        a_force     equal  2.5      #"))
         self.assertTrue(after[diff[1] - 1].startswith("variable        relax_steps equal  1000    #"))
 
+    @needs_script
     def test_unchanged_values_render_identically(self):
         out = ps.prepare("active-liquid", {"damp": "1", "relax_steps": 50000.0})
         self.assertEqual(out["text"], _source())
         self.assertEqual(out["changed_lines"], [])
 
+    @needs_script
     def test_bad_values_rejected(self):
         bad = {"damp": [float("nan"), "nan", "inf", "1e999", "300\nshell ls", "1 # x", True, None, [1], "abc"],
                "relax_steps": [1.5, "10 20"], "nope": [1], "input": ["../x", "/etc/passwd", "a b", "x;rm"],
@@ -74,6 +86,7 @@ class TestRendering(unittest.TestCase):
         with self.assertRaises(KeyError):
             ps.prepare("../etc", {})
 
+    @needs_script
     def test_original_file_untouched(self):
         path = ps.PARAM_SCRIPTS_DIR / "active-liquid" / "in.activeliquid"
         before = path.read_bytes()
@@ -105,6 +118,7 @@ class TestEndpoints(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return e.code, json.loads(e.read())
 
+    @needs_script
     def test_list_requires_token(self):
         self.assertEqual(self._req("/api/param-scripts", token=False)[0], 403)
         status, data = self._req("/api/param-scripts")
@@ -112,6 +126,7 @@ class TestEndpoints(unittest.TestCase):
         self.assertEqual([s["id"] for s in data["scripts"]], ["active-liquid"])
         self.assertEqual(len(data["scripts"][0]["variables"]), 8)
 
+    @needs_script
     def test_run_requires_token_and_validates(self):
         self.assertEqual(self._req("/api/param-scripts/run", {"file_id": "active-liquid"}, token=False)[0], 403)
         status, data = self._req("/api/param-scripts/run", {"file_id": "active-liquid", "params": {"damp": "300\nshell ls"}})
@@ -119,6 +134,7 @@ class TestEndpoints(unittest.TestCase):
         self.assertIn("damp", data["fields"])
         self.assertEqual(self._req("/api/param-scripts/run", {"file_id": "nope", "params": {}})[0], 404)
 
+    @needs_script
     def test_dry_run_returns_edited_script(self):
         status, data = self._req("/api/param-scripts/run",
                                  {"file_id": "active-liquid", "params": {"a_force": 4}, "dry_run": True})
@@ -126,6 +142,7 @@ class TestEndpoints(unittest.TestCase):
         self.assertEqual(len(data["changed_lines"]), 1)
         self.assertIn("a_force     equal  4 ", data["script"])
 
+    @needs_script
     @unittest.skipUnless(detect_lammps().get("detected"), "no LAMMPS binary")
     def test_real_run_streams_frames(self):
         status, data = self._req("/api/param-scripts/run", {

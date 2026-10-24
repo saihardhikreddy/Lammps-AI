@@ -20,6 +20,7 @@ from app.generation.templates import (
 from app.knowledge.retriever import LocalKnowledgeRetriever
 from app.lammps.validator import ScriptValidator, is_escaping_path
 from app.lammps.detector import parse_installed_packages
+from app.lammps.runner import SimulationRunner
 
 
 def production_fix(script: str) -> str:
@@ -323,8 +324,12 @@ class TestTemplatesRunInRealLAMMPS(unittest.TestCase):
     def run_lammps(self, script: str):
         d = Path(tempfile.mkdtemp())
         (d / "in.run").write_text(script, encoding="utf-8")
+        env = os.environ.copy()
+        pot_dir = SimulationRunner()._find_potentials_dir(_find_lmp())
+        if pot_dir:
+            env["LAMMPS_POTENTIALS"] = str(pot_dir)
         proc = subprocess.run([_find_lmp(), "-in", "in.run", "-screen", "none", "-log", "log.lammps"],
-                              cwd=d, capture_output=True, text=True, timeout=600)
+                              cwd=d, capture_output=True, text=True, timeout=600, env=env)
         log = (d / "log.lammps").read_text(encoding="utf-8", errors="replace")
         self.assertEqual(proc.returncode, 0, [l for l in log.splitlines() if "ERROR" in l])
         self.assertNotIn("ERROR", log)
@@ -347,6 +352,9 @@ class TestTemplatesRunInRealLAMMPS(unittest.TestCase):
         shutil.rmtree(d)
 
     def test_aluminum_actually_melts(self):
+        pot_dir = SimulationRunner()._find_potentials_dir(_find_lmp())
+        if not (pot_dir and (pot_dir / "Al_zhou.eam.alloy").exists()):
+            self.skipTest("Al_zhou.eam.alloy not found (set LAMMPS_POTENTIALS to the LAMMPS potentials folder)")
         d, log = self.run_lammps(template_molten_metal(
             nsteps=1000, eq_steps=1000, t_stop=1100, t_melt=933.47, compute_msd=True, ensemble="NVE"))
         msd = [float(l.split()[1]) for l in (d / "molten_msd.out").read_text().splitlines()
