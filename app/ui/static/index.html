@@ -440,12 +440,12 @@
             <form id="prun-form" class="space-y-3" onsubmit="event.preventDefault(); prunRun();">
               <div id="prun-fields" class="space-y-3"></div>
               <div id="prun-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
-              <div class="flex gap-2 pt-2">
-                <button type="button" class="btn btn-secondary btn-sm" onclick="prunReset()">Reset to file values</button>
+              <div id="prun-actions" class="flex gap-2 pt-2">
+                <button type="button" id="prun-reset-btn" class="btn btn-secondary btn-sm" onclick="prunReset()">Reset to file values</button>
                 <button type="submit" id="prun-run-btn" class="btn btn-primary">🚀 Run in LAMMPS</button>
               </div>
             </form>
-            <div>
+            <div id="prun-preview-col">
               <div class="flex items-center justify-between mb-2">
                 <span class="text-xs font-bold text-gray-300 uppercase tracking-widest">Edited script (read-only)</span>
                 <span class="text-[11px] text-gray-400 font-mono"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400/40 align-middle"></span> changed lines</span>

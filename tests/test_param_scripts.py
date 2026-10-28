@@ -169,3 +169,26 @@ class TestEndpoints(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMissingScriptFolder(unittest.TestCase):
+    """Without the (untracked) editable copy, the tab gets a plain message, not a raw OS error."""
+
+    def test_missing_copy_is_reported_plainly(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        from app.lammps import param_scripts as ps
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(ps, "PARAM_SCRIPTS_DIR", Path(tmp)):
+            entry = ps.list_scripts()[0]
+        self.assertTrue(entry["missing"])
+        self.assertEqual(entry["file"], "in.activeliquid")
+        self.assertIn("is not on this computer", entry["error"])
+        self.assertNotIn("Errno", entry["error"])
+        self.assertNotIn(tmp, entry["error"])
+
+    def test_tab_points_to_the_runner_when_missing(self):
+        from pathlib import Path
+        js = (Path(__file__).resolve().parent.parent / "app" / "ui" / "static" / "param-runs.js").read_text(encoding="utf-8")
+        self.assertIn("setRunnerMode('active')", js)
+        self.assertIn('$("prun-run-btn").disabled = true;', js)

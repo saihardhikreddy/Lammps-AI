@@ -45,7 +45,24 @@
         const box = $("prun-fields");
         box.innerHTML = "";
         if (!s) return;
-        if (s.error) { box.innerHTML = `<div class="text-xs text-red-300 font-mono">${escapeHtml(s.error)}</div>`; return; }
+        $("prun-reset-btn").disabled = !!s.error;
+        // Without the script there is nothing to edit, preview or run
+        $("prun-actions").classList.toggle("hidden", !!s.error);
+        $("prun-preview-col").classList.toggle("hidden", !!s.error);
+        if (s.error) {
+            // No editable copy on this computer: explain, and point to the Runner's Active liquid mode,
+            // which runs the same model from the bundled reference files
+            $("prun-run-btn").disabled = true;
+            $("prun-preview").textContent = "";
+            box.innerHTML = `
+              <div class="p-3 rounded-lg border border-amber-500/30 bg-amber-950/30 text-xs text-amber-200 space-y-2">
+                <div>${escapeHtml(s.error)}</div>
+                <div class="text-gray-300">The same active-liquid model runs from the bundled reference files in
+                  <b>Runner → Active liquid</b>, with its parameter form, demo values and sweeps.</div>
+                <button type="button" class="btn btn-secondary btn-sm" onclick="activateTab('tab-runner'); setRunnerMode('active');">Open Runner → Active liquid</button>
+              </div>`;
+            return;
+        }
         const note = $("prun-viewer-note");
         note.classList.toggle("hidden", !s.viewer.message);
         note.textContent = s.viewer.message || "";

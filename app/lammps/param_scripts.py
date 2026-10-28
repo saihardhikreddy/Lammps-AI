@@ -98,8 +98,12 @@ def list_scripts() -> List[Dict[str, Any]]:
     for sid, meta in SCRIPTS.items():
         try:
             _, folder, text = _entry(sid)
-        except OSError as e:
-            out.append({"id": sid, "title": meta["title"], "error": f"Script file missing: {e}"})
+        except OSError:
+            # The editable copies live outside git (simulations/param_scripts/); say where, plainly
+            out.append({"id": sid, "title": meta["title"], "file": meta["script"], "missing": True,
+                        "folder": f"simulations/param_scripts/{meta['folder']}",
+                        "error": f"{meta['script']} is not on this computer "
+                                 f"(expected in simulations/param_scripts/{meta['folder']}/)."})
             continue
         out.append({"id": sid, "title": meta["title"], "file": meta["script"], "source": text,
                     "variables": detect_variables(text), "viewer": find_viewer_dump(text),
