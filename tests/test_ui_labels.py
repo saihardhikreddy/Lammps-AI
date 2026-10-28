@@ -73,3 +73,19 @@ class TestRunWithoutWebGL2(unittest.TestCase):
         self.assertIn('if (e.type === "bool")', self.lecturer)
         self.assertIn("Turning it on changes the lecturer's dynamics", self.lecturer)
         self.assertIn("info.script_rot_noise", self.lecturer)
+
+
+class Test2DViewerLayout(unittest.TestCase):
+    def setUp(self):
+        self.app = (STATIC / "app.js").read_text(encoding="utf-8")
+        self.viewer2d = (STATIC / "trajectory-viewer-2d.js").read_text(encoding="utf-8")
+
+    def test_box_is_fitted_above_the_playback_bar(self):
+        self.assertIn("_bottomInset(rect)", self.viewer2d)
+        self.assertIn("rect.height - this._bottomInset(rect)", self.viewer2d)
+
+    def test_2d_mode_relabels_the_player_and_hides_3d_controls(self):
+        body = self.app.split("function setTrajViewerDimension(dim)", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn('show("btn-traj-run-sim", !is2d)', body)
+        self.assertIn('show("traj-sim-preset-select", !is2d)', body)
+        self.assertIn("2D Trajectory Viewer", body)

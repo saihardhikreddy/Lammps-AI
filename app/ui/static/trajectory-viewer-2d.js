@@ -131,6 +131,8 @@
   const LINE_FS = `#version 300 es
     precision highp float; uniform vec4 u_color; out vec4 o; void main() { o = u_color; }`;
 
+  const CONTROLS_INSET = 76;  // playback bar: bottom-3 (12 px) + ~60 px tall, plus a small gap
+
   class ActiveLiquidViewer2D {
     constructor(canvas, options = {}) {
       this.canvas = canvas;
@@ -221,12 +223,13 @@
         const rect = c.getBoundingClientRect();
         const s = this._pxToWorld();
         const wx = this.view.cx + (e.clientX - rect.left - rect.width / 2) * s;
-        const wy = this.view.cy - (e.clientY - rect.top - rect.height / 2) * s;
+        const midY = (rect.height - this._bottomInset(rect)) / 2;  // centre of the area above the playback bar
+        const wy = this.view.cy - (e.clientY - rect.top - midY) * s;
         const f = Math.exp(-e.deltaY * 0.0015);
         this.view.zoom = Math.min(40, Math.max(0.2, this.view.zoom * f));
         const s2 = this._pxToWorld();
         this.view.cx = wx - (e.clientX - rect.left - rect.width / 2) * s2;
-        this.view.cy = wy + (e.clientY - rect.top - rect.height / 2) * s2;
+        this.view.cy = wy + (e.clientY - rect.top - midY) * s2;
         this.dirty = true;
       }, { passive: false });
     }
@@ -236,10 +239,13 @@
       const rect = this.canvas.getBoundingClientRect();
       const box = this._box();
       const span = box ? Math.max(box[0][1] - box[0][0], box[1][1] - box[1][0]) * 1.08 : 50;
-      return span / Math.max(1, Math.min(rect.width, rect.height)) / this.view.zoom;
+      return span / Math.max(1, Math.min(rect.width, rect.height - this._bottomInset(rect))) / this.view.zoom;
     }
 
     _box() { return this.frames.length ? this.frames[0].box : null; }
+
+    // CSS px at the bottom of the canvas covered by the playback bar; the box is fitted above it
+    _bottomInset(rect) { return Math.min(CONTROLS_INSET, rect.height * 0.25); }
 
     _resize() {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -415,7 +421,8 @@
       const rect = this.canvas.getBoundingClientRect();
       const s = this._pxToWorld();
       const scale = [2 / (rect.width * s), 2 / (rect.height * s)];
-      const center = [this.view.cx, this.view.cy];
+      // view.cy is drawn at the centre of the area above the playback bar, not of the whole canvas
+      const center = [this.view.cx, this.view.cy - this._bottomInset(rect) / 2 * s];
 
       // box outline
       const [[xlo, xhi], [ylo, yhi]] = st.a.box;

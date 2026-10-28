@@ -2716,6 +2716,15 @@ function setTrajViewerDimension(dim) {
     show("traj-color-modes", !is2d);
     show("traj-2d-controls", is2d);
     show("traj-2d-colorbar", is2d);
+    // The preset selector and its Run button belong to the 3D generated-script player
+    show("traj-sim-preset-select", !is2d);
+    show("btn-traj-run-sim", !is2d);
+    const title = document.getElementById("traj-player-title");
+    const subtitle = document.getElementById("traj-player-subtitle");
+    if (title) title.textContent = is2d ? "2D Trajectory Viewer (top-down, WebGL2)" : "3D Atomic Trajectory Player (Instanced WebGL2)";
+    if (subtitle) subtitle.textContent = is2d
+        ? "Wrapped x, y in the periodic box · drag to pan, scroll to zoom · colour from dump columns"
+        : "Real-time GPU instancing · Viridis physical fields · 60fps PBC motion";
     if (is2d) {
         show("traj-norm-controls", false);
         show("traj-colorbar-container", false);
