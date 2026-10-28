@@ -44,6 +44,12 @@
     };
 
     // ── form ─────────────────────────────────────────────────────────────────
+    // Default as shown in the form: float defaults keep a decimal point (1.0, not 1)
+    function defaultText(e) {
+        if (e.default === null || e.default === undefined) return "";
+        return e.type === "float" && Number.isInteger(e.default) ? e.default.toFixed(1) : String(e.default);
+    }
+
     function fieldHtml(e) {
         const id = `lect-f-${e.name}`;
         const range = e.type === "enum" ? "" :
@@ -54,12 +60,14 @@
                 (e.choices || []).map((c) => `<option value="${escapeHtml(c)}"${c === e.default ? " selected" : ""}>${escapeHtml(c)}</option>`).join("") +
                 `</select>`;
         } else {
-            const value = e.default === null || e.default === undefined ? "" : String(e.default);
+            const value = defaultText(e);
             input = `<input id="${id}" class="input-glass w-full font-mono text-xs" type="text" inputmode="decimal" spellcheck="false"
-                       value="${escapeHtml(value)}" placeholder="${e.default_confirmed ? "" : "enter a value"}" aria-describedby="lect-e-${e.name}">`;
+                       value="${escapeHtml(value)}" placeholder="${e.default_confirmed || e.default !== null ? "" : "enter a value"}" aria-describedby="lect-e-${e.name}">`;
         }
-        const unconfirmed = e.default_confirmed ? "" :
-            `<div class="text-[11px] text-amber-300 mt-1">default unconfirmed. Enter a value.</div>`;
+        const hasDefault = e.default !== null && e.default !== undefined;
+        const unconfirmed = e.default_confirmed ? "" : hasDefault
+            ? `<div class="text-[11px] text-amber-300 mt-1">Project default ${escapeHtml(defaultText(e))}, not confirmed by the lecturer. Change it here for any run.</div>`
+            : `<div class="text-[11px] text-amber-300 mt-1">default unconfirmed. Enter a value.</div>`;
         return `
           <label class="flex justify-between gap-2 text-xs font-bold text-gray-200 mb-1" for="${id}" title="${escapeHtml(e.help)}">
             <span>${escapeHtml(e.label)} <span class="font-mono text-gray-500 font-normal">${escapeHtml(e.name)}</span>
@@ -85,6 +93,16 @@
         }
         scheduleValidate();
     }
+
+    // Put every field back to its schema default (the run form only; nothing is saved)
+    window.lectResetDefaults = function () {
+        if (!info) return;
+        for (const e of info.schema) {
+            const el = $(`lect-f-${e.name}`);
+            if (el) el.value = defaultText(e);
+        }
+        scheduleValidate();
+    };
 
     function values() {
         const out = {};

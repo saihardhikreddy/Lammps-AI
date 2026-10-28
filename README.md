@@ -257,15 +257,17 @@ asset is unchanged.
 
 | Name | Type | Range | Default | Meaning |
 |---|---|---|---|---|
-| `a_force` | float | > 0, ≤ 50 | *unconfirmed: enter a value* | Self-propulsion force magnitude (LJ force units) |
-| `damp` | float | > 0, ≤ 100 | *unconfirmed: enter a value* | Langevin damping time (LJ time). T = 0, so drag only |
+| `a_force` | float | > 0, ≤ 50 | 1.0 (project default, not lecturer-confirmed) | Self-propulsion force magnitude (LJ force units) |
+| `damp` | float | > 0, ≤ 100 | 1.0 (project default, not lecturer-confirmed) | Langevin damping time (LJ time). T = 0, so drag only |
 | `nequil` | int | 1 000 – 5 000 000 | 500 000 | Equilibration steps (not dumped) |
 | `nprod` | int | 1 000 – 2 000 000 | 100 000 | Production steps (dumped) |
 | `dump_every` | int | 10 – 100 000 | 1000 (app); the original uses 50 | Dump interval |
 | `thermo_every` | int | 10 – 100 000 | 100 | Thermo interval |
 | `input` | choice | lecturer data files | `mips.ss.1000.2026` | Initial configuration |
 
-The Run button stays disabled until `a_force` and `damp` are entered. `dumpfile` and `output` are
+`a_force` and `damp` start at 1.0, a project choice (v0 = 1 σ/τ, 0.005 σ per step) that the lecturer
+has not confirmed. Every field can be changed before each run, and **Reset to defaults** puts them
+back. `dumpfile` and `output` are
 fixed names (`dump.activeliquid.lammpstrj`, `final.activeliquid.data`). Unknown keys, non-numbers,
 NaN, ±inf, booleans and out-of-range values are rejected per field.
 

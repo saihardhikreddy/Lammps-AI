@@ -62,3 +62,9 @@ class TestRunWithoutWebGL2(unittest.TestCase):
 
     def test_unconfirmed_default_note_is_not_repeated_as_an_error(self):
         self.assertIn('msg.startsWith("default unconfirmed")', self.lecturer)
+
+    def test_reset_to_defaults_button(self):
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        self.assertIn('onclick="lectResetDefaults()"', index)
+        self.assertIn("window.lectResetDefaults = function", self.lecturer)
+        self.assertIn("not confirmed by the lecturer", self.lecturer)

@@ -40,13 +40,15 @@ def data_files() -> List[str]:
 
 SCHEMA: List[Dict[str, Any]] = [
     {"name": "a_force", "type": "float", "min": 0.0, "min_exclusive": True, "max": 50.0,
+     # Project default chosen by the user (tested value), not confirmed by the lecturer.
      # TODO(lecturer): confirm default
-     "default": None, "default_confirmed": False,
+     "default": 1.0, "default_confirmed": False, "default_source": "project",
      "label": "Self-propulsion force", "units": "LJ force (ε/σ)",
      "help": "Magnitude of the force along each disc's dipole (fix propel/self dipole)."},
     {"name": "damp", "type": "float", "min": 0.0, "min_exclusive": True, "max": 100.0,
+     # Project default chosen by the user (tested value), not confirmed by the lecturer.
      # TODO(lecturer): confirm default
-     "default": None, "default_confirmed": False,
+     "default": 1.0, "default_confirmed": False, "default_source": "project",
      "label": "Langevin damping time", "units": "LJ time (τ)",
      "help": "Damping time of fix langevin. The target temperature is 0, so this is drag only (no noise)."},
     {"name": "nequil", "type": "int", "min": 1000, "max": 5_000_000, "default": 500_000, "default_confirmed": True,
@@ -120,7 +122,8 @@ def validate(params: Any) -> Dict[str, Any]:
     """Validate submitted parameters.
 
     Returns {"ok", "values", "errors": {field: message}, "warnings": [...], "estimates": {...}}.
-    Missing fields with a confirmed default take that default; a_force and damp must be given.
+    Missing fields take their default (a_force and damp: the project default 1.0, which is not
+    lecturer-confirmed); a field without a default must be given.
     """
     errors: Dict[str, str] = {}
     warnings: List[str] = []

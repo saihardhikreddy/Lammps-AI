@@ -45,7 +45,7 @@ class TestLecturerEndpoints(unittest.TestCase):
         self.assertEqual(status, 200)
         by = {e["name"]: e for e in data["schema"]}
         self.assertFalse(by["a_force"]["default_confirmed"])
-        self.assertIsNone(by["damp"]["default"])
+        self.assertEqual(by["damp"]["default"], 1.0)
         self.assertEqual(by["input"]["choices"], ["mips.ss.1000.2026"])
         self.assertEqual(data["script_name"], "in.activeliquid.app")
         lines = data["script"].split("\n")
@@ -69,7 +69,7 @@ class TestLecturerEndpoints(unittest.TestCase):
 
     def test_run_rejects_bad_values(self):
         for params in ({"a_force": float("1e3"), "damp": 1}, {"a_force": 1, "damp": 1, "nope": 2},
-                       {"damp": 1}, {"a_force": "nan", "damp": 1}, {"a_force": 1, "damp": 1, "input": "../../etc/passwd"}):
+                       {"a_force": True, "damp": 1}, {"a_force": "nan", "damp": 1}, {"a_force": 1, "damp": 1, "input": "../../etc/passwd"}):
             with self.subTest(params=params):
                 status, data = self._req("/api/lecturer/run", {"params": params})
                 self.assertEqual(status, 400)

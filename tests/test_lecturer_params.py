@@ -15,22 +15,25 @@ class TestSchema(unittest.TestCase):
                 self.assertIn("min", e)
                 self.assertIn("max", e)
 
-    def test_unconfirmed_defaults_are_not_invented(self):
+    def test_a_force_and_damp_have_project_defaults_not_lecturer_confirmed(self):
         by = {e["name"]: e for e in lp.schema()}
         for name in ("a_force", "damp"):
-            self.assertIsNone(by[name]["default"])
+            self.assertEqual(by[name]["default"], 1.0)
             self.assertFalse(by[name]["default_confirmed"])
+            self.assertEqual(by[name]["default_source"], "project")
         self.assertEqual(by["dump_every"]["default"], 1000)
         self.assertEqual(by["nequil"]["default"], 500000)
         self.assertEqual(by["input"]["choices"], ["mips.ss.1000.2026"])
 
 
 class TestValidation(unittest.TestCase):
-    def test_defaults_fill_in_but_a_force_and_damp_are_required(self):
+    def test_defaults_fill_in_and_user_values_override_them(self):
         res = lp.validate({})
-        self.assertFalse(res["ok"])
-        self.assertEqual(res["errors"]["a_force"], "default unconfirmed. Enter a value.")
-        self.assertEqual(res["errors"]["damp"], "default unconfirmed. Enter a value.")
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual((res["values"]["a_force"], res["values"]["damp"]), (1.0, 1.0))
+        res = lp.validate({"a_force": "2.5", "damp": "0.5"})
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual((res["values"]["a_force"], res["values"]["damp"]), (2.5, 0.5))
         res = lp.validate(GOOD)
         self.assertTrue(res["ok"], res["errors"])
         self.assertEqual(res["values"], {"a_force": 1.0, "damp": 1.0, "nequil": 500000, "nprod": 100000,
