@@ -90,5 +90,33 @@ class TestBuildAppScript(unittest.TestCase):
         self.assertEqual(ls.build_app_script(ORIGINAL), self.app)
 
 
+class TestRotationalNoise(unittest.TestCase):
+    """Optional rotational noise (off by default): exactly two marked edits on top of the app script."""
+
+    def setUp(self):
+        self.app = ls.build_app_script(ORIGINAL)
+        self.rot = ls.add_rotational_noise(self.app)
+
+    def test_only_the_two_fix_lines_change(self):
+        removed = sorted(set(_code_lines(self.app)) - set(_code_lines(self.rot)))
+        added = sorted(set(_code_lines(self.rot)) - set(_code_lines(self.app)))
+        self.assertEqual([l.split() for l in removed],
+                         [["fix", "1", "all", "langevin", "0.0", "0.0", "${damp}", "234567"],
+                          ["fix", "2", "all", "nve/sphere", "disc"]])
+        self.assertEqual([l.split() for l in added],
+                         [["fix", "1", "all", "langevin", "${rot_temp}", "${rot_temp}", "${damp}", "234567", "omega", "yes"],
+                          ["fix", "2", "all", "nve/sphere", "update", "dipole", "disc"]])
+        self.assertEqual(self.rot.count(ls.ROT_NOISE_MARK), 2)
+
+    def test_default_script_has_no_rotational_noise(self):
+        self.assertNotIn("rot_temp", self.app)
+        self.assertNotIn("update dipole", self.app)
+        self.assertNotIn("omega yes", self.app)
+
+    def test_applying_twice_raises(self):
+        with self.assertRaises(ls.ScriptDerivationError):
+            ls.add_rotational_noise(self.rot)
+
+
 if __name__ == "__main__":
     unittest.main()

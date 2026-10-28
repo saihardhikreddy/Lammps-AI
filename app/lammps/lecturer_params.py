@@ -26,6 +26,12 @@ N_ATOMS = 1000       # mips.ss.1000.2026
 DUMP_COLUMNS = 18    # id type x y xs ys xu yu vx vy mux muy c_lstress[1,2,4] f_f5[1,2] c_peratom
 BYTES_PER_VALUE = 12
 MAX_STEP_DISPLACEMENT = 0.1   # sigma per step
+DIAMETER = 1.0       # `set group all diameter 1.0`
+# Optional rotational noise: LAMMPS `fix langevin ... omega yes` applies the rotational drag
+# gamma_r = (10/3) * 0.4 m r^2 / damp = m d^2 / (3 damp) to spheres, so D_r = kT / gamma_r = 3 T damp / (m d^2).
+# (Measured on this system: T = 0.01, damp = 1 -> D_r = 0.0299, expected 0.030.) The app takes D_r and
+# passes T = D_r m d^2 / (3 damp) as rot_temp. The same T adds translational noise D_t = T damp / m = D_r d^2 / 3.
+ROT_FRICTION_FACTOR = 3.0
 FRAME_WARNING = 2000
 
 NUMBER_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
@@ -62,6 +68,18 @@ SCHEMA: List[Dict[str, Any]] = [
      "label": "Thermo interval", "units": "steps", "help": "Steps between thermo lines in both runs."},
     {"name": "input", "type": "enum", "default": DEFAULT_INPUT, "default_confirmed": True,
      "label": "Data file", "units": "", "help": "Initial configuration (read_data). Lecturer assets only."},
+    # Optional, OFF by default: changes the dynamics (see lecturer_script.add_rotational_noise)
+    {"name": "rot_noise", "type": "bool", "default": False, "default_confirmed": True, "optional_dynamics": True,
+     "label": "Rotational noise (headings diffuse)", "units": "",
+     "help": "Off: the lecturer's model, every heading stays fixed. On: adds `update dipole` and rotational "
+             "Langevin noise so headings diffuse at rate D_r. Changes the dynamics; also adds a small "
+             "translational noise D_t = D_r·d²/3."},
+    {"name": "d_r", "type": "float", "min": 0.0, "min_exclusive": True, "max": 5.0, "requires": "rot_noise",
+     # No default: the rate is for the lecturer to choose
+     "default": None, "default_confirmed": False,
+     "label": "Rotational diffusion rate D_r", "units": "1/τ",
+     "help": "How fast headings randomise: <cos Δθ(t)> = exp(−D_r t), persistence time 1/D_r. "
+             "Used only when rotational noise is on."},
 ]
 _BY_NAME = {e["name"]: e for e in SCHEMA}
 
@@ -75,6 +93,20 @@ def schema() -> List[Dict[str, Any]]:
             e["choices"] = data_files()
         out.append(e)
     return out
+
+
+def _bool(raw: Any):
+    """Strict boolean: JSON true/false or the strings 'true'/'false'. Returns (value, error)."""
+    if isinstance(raw, bool):
+        return raw, None
+    if isinstance(raw, str) and raw.strip().lower() in ("true", "false"):
+        return raw.strip().lower() == "true", None
+    return None, "must be true or false"
+
+
+def rot_temp(d_r: float, damp: float) -> float:
+    """Langevin temperature giving rotational diffusion d_r (see ROT_FRICTION_FACTOR)."""
+    return d_r * MASS * DIAMETER ** 2 / (ROT_FRICTION_FACTOR * damp)
 
 
 def _number(entry: Dict[str, Any], raw: Any):
@@ -115,6 +147,12 @@ def estimates(values: Dict[str, Any]) -> Dict[str, Any]:
         out["dump_bytes"] = frames * N_ATOMS * DUMP_COLUMNS * BYTES_PER_VALUE
     if values.get("nequil") and values.get("nprod"):
         out["total_steps"] = values["nequil"] + values["nprod"]
+    if values.get("rot_noise") and values.get("d_r") and values.get("damp"):
+        t = rot_temp(values["d_r"], values["damp"])
+        out["rot_temp"] = t
+        out["persistence_time"] = 1.0 / values["d_r"]
+        out["translational_noise_d_t"] = t * values["damp"] / MASS
+        out["thermal_speed"] = math.sqrt(t / MASS)
     return out
 
 
@@ -135,15 +173,26 @@ def validate(params: Any) -> Dict[str, Any]:
         if key not in _BY_NAME:
             errors[str(key)[:64]] = "unknown parameter"
 
+    rot_on, _ = _bool(params.get("rot_noise", False))
     for entry in SCHEMA:
         name = entry["name"]
+        if entry.get("requires") and not rot_on:
+            continue  # d_r is used (and checked) only when rotational noise is on
         if name not in params or params[name] in ("", None):
             if entry["default"] is None:
-                errors[name] = "default unconfirmed. Enter a value."
+                errors[name] = ("enter a value (needed when rotational noise is on)" if entry.get("requires")
+                                else "default unconfirmed. Enter a value.")
             else:
                 values[name] = entry["default"]
             continue
         raw = params[name]
+        if entry["type"] == "bool":
+            b, err = _bool(raw)
+            if err:
+                errors[name] = err
+            else:
+                values[name] = b
+            continue
         if entry["type"] == "enum":
             if not isinstance(raw, str) or raw not in data_files():
                 errors[name] = "choose one of the lecturer data files"
@@ -175,7 +224,9 @@ def _fmt(value: Any) -> str:
 
 def build_command(lmp: str, values: Dict[str, Any], input_name: Optional[str] = None) -> List[str]:
     """Argument list (shell=False) from validated values. input_name overrides the data file name
-    (the run copy written into the sandbox)."""
+    (the run copy written into the sandbox). rot_temp is added only when rotational noise is on."""
+    rot = (["-var", "rot_temp", _fmt(rot_temp(values["d_r"], values["damp"]))]
+           if values.get("rot_noise") else [])
     return [lmp, "-in", APP_SCRIPT_NAME,
             "-var", "input", input_name or values["input"],
             "-var", "a_force", _fmt(values["a_force"]),
@@ -186,6 +237,7 @@ def build_command(lmp: str, values: Dict[str, Any], input_name: Optional[str] = 
             "-var", "thermo_every", _fmt(values["thermo_every"]),
             "-var", "dumpfile", DUMP_FILE,
             "-var", "output", OUTPUT_FILE,
+            *rot,
             "-log", LOG_FILE]
 
 

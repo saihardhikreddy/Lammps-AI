@@ -264,6 +264,8 @@ asset is unchanged.
 | `dump_every` | int | 10 – 100 000 | 1000 (app); the original uses 50 | Dump interval |
 | `thermo_every` | int | 10 – 100 000 | 100 | Thermo interval |
 | `input` | choice | lecturer data files | `mips.ss.1000.2026` | Initial configuration |
+| `rot_noise` | bool | true / false | **false** | Optional rotational noise (changes the dynamics, see below) |
+| `d_r` | float | > 0, ≤ 5 (1/τ) | none: enter a value | Rotational diffusion rate; used only when `rot_noise` is on |
 
 `a_force` and `damp` start at 1.0, a project choice (v0 = 1 σ/τ, 0.005 σ per step) that the lecturer
 has not confirmed. Every field can be changed before each run, and **Reset to defaults** puts them
@@ -274,6 +276,23 @@ NaN, ±inf, booleans and out-of-range values are rejected per field.
 **Physics guard.** The steady self-propulsion speed is v0 = a_force × damp / m (m = 1). With
 Δt = 0.005, a run is refused when v0 × Δt > 0.1 σ per step, because WCA discs (range 1.12 σ) could
 then jump into each other between force evaluations.
+
+**Optional rotational noise (off by default).** In the lecturer's script nothing turns the discs, so
+every heading stays fixed (see `docs/active_liquid_diagnostics.md`). The *Rotational noise* switch is an
+opt-in variant for when headings should diffuse. It is off unless ticked; with it off, the script and
+the command line are exactly as described above. When it is on, two more marked edits are made:
+
+1. `fix 2 all nve/sphere disc` → `fix 2 all nve/sphere update dipole disc` (the propulsion direction
+   turns with the disc);
+2. `fix 1 all langevin 0.0 0.0 ${damp} 234567` → `fix 1 all langevin ${rot_temp} ${rot_temp} ${damp} 234567 omega yes`
+   (rotational drag and noise), with `-var rot_temp T` added to the command.
+
+You give the rate D_r (1/τ); the app passes T = D_r·m·d² / (3·damp), because LAMMPS's `omega` drag on
+a sphere is m·d²/(3·damp), so D_r = 3·T·damp/(m·d²). Measured: D_r = 0.1 requested → 0.1005 from the
+heading autocorrelation ⟨cos Δθ(t)⟩ = exp(−D_r t). The translational drag and v0 are unchanged, but
+LAMMPS has no rotation-only Langevin noise for spheres, so the same T also adds a small translational
+noise D_t = D_r·d²/3 (thermal speed √T; 0.18 σ/τ at D_r = 0.1, damp = 1). Fix IDs, damping time and
+seed are the lecturer's. `params.json` records `"model"`, `rot_noise`, `d_r` and `rot_temp`.
 
 **Frames and dump size.** Frames ≈ nprod / dump_every, and the dump is about
 frames × 1000 atoms × 18 columns × ~12 bytes. At the app default (nprod 100 000, every 1000) that is

@@ -68,3 +68,8 @@ class TestRunWithoutWebGL2(unittest.TestCase):
         self.assertIn('onclick="lectResetDefaults()"', index)
         self.assertIn("window.lectResetDefaults = function", self.lecturer)
         self.assertIn("not confirmed by the lecturer", self.lecturer)
+
+    def test_rotational_noise_switch_is_optional_and_labelled(self):
+        self.assertIn('if (e.type === "bool")', self.lecturer)
+        self.assertIn("Turning it on changes the lecturer's dynamics", self.lecturer)
+        self.assertIn("info.script_rot_noise", self.lecturer)

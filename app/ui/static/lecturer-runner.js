@@ -55,6 +55,18 @@
         const range = e.type === "enum" ? "" :
             `${e.min_exclusive ? ">" : "≥"} ${e.min}, ≤ ${e.max}`;
         let input;
+        if (e.type === "bool") {
+            const warn = e.optional_dynamics
+                ? `<div class="text-[11px] text-amber-300 mt-1">Optional, off by default. Turning it on changes the lecturer's dynamics.</div>` : "";
+            return `
+          <label class="flex items-center gap-2 text-xs font-bold text-gray-200" for="${id}" title="${escapeHtml(e.help)}">
+            <input id="${id}" type="checkbox"${e.default ? " checked" : ""} class="accent-fuchsia-500">
+            <span>${escapeHtml(e.label)} <span class="font-mono text-gray-500 font-normal">${escapeHtml(e.name)}</span></span>
+          </label>
+          <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}</div>
+          ${warn}
+          <div id="lect-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
+        }
         if (e.type === "enum") {
             input = `<select id="${id}" class="input-glass w-full font-mono text-xs">` +
                 (e.choices || []).map((c) => `<option value="${escapeHtml(c)}"${c === e.default ? " selected" : ""}>${escapeHtml(c)}</option>`).join("") +
@@ -62,10 +74,10 @@
         } else {
             const value = defaultText(e);
             input = `<input id="${id}" class="input-glass w-full font-mono text-xs" type="text" inputmode="decimal" spellcheck="false"
-                       value="${escapeHtml(value)}" placeholder="${e.default_confirmed || e.default !== null ? "" : "enter a value"}" aria-describedby="lect-e-${e.name}">`;
+                       value="${escapeHtml(value)}" placeholder="${e.default_confirmed || e.default !== null ? "" : (e.requires ? "e.g. from the lecturer" : "enter a value")}" aria-describedby="lect-e-${e.name}">`;
         }
         const hasDefault = e.default !== null && e.default !== undefined;
-        const unconfirmed = e.default_confirmed ? "" : hasDefault
+        const unconfirmed = e.default_confirmed || e.requires ? "" : hasDefault
             ? `<div class="text-[11px] text-amber-300 mt-1">Project default ${escapeHtml(defaultText(e))}, not confirmed by the lecturer. Change it here for any run.</div>`
             : `<div class="text-[11px] text-amber-300 mt-1">default unconfirmed. Enter a value.</div>`;
         return `
@@ -85,13 +97,27 @@
         box.innerHTML = "";
         for (const e of info.schema) {
             const wrap = document.createElement("div");
+            wrap.id = `lect-w-${e.name}`;
             wrap.innerHTML = fieldHtml(e);
             box.appendChild(wrap);
             const el = $(`lect-f-${e.name}`);
             el.addEventListener("input", scheduleValidate);
             el.addEventListener("change", scheduleValidate);
         }
+        $("lect-f-rot_noise")?.addEventListener("change", syncOptional);
+        syncOptional();
         scheduleValidate();
+    }
+
+    // Fields that only apply when their switch is on (d_r needs rot_noise) are hidden otherwise;
+    // the derived-script view follows the switch
+    function syncOptional() {
+        for (const e of info.schema) {
+            if (!e.requires) continue;
+            const sw = $(`lect-f-${e.requires}`);
+            $(`lect-w-${e.name}`)?.classList.toggle("hidden", !(sw && sw.checked));
+        }
+        renderScript();
     }
 
     // Put every field back to its schema default (the run form only; nothing is saved)
@@ -99,15 +125,20 @@
         if (!info) return;
         for (const e of info.schema) {
             const el = $(`lect-f-${e.name}`);
-            if (el) el.value = defaultText(e);
+            if (!el) continue;
+            if (e.type === "bool") el.checked = !!e.default;
+            else el.value = defaultText(e);
         }
+        syncOptional();
         scheduleValidate();
     };
 
     function values() {
         const out = {};
         for (const e of info.schema) {
-            const raw = $(`lect-f-${e.name}`).value.trim();
+            const el = $(`lect-f-${e.name}`);
+            if (e.type === "bool") { out[e.name] = el.checked; continue; }
+            const raw = el.value.trim();
             if (raw !== "") out[e.name] = raw;
         }
         return out;
@@ -151,6 +182,12 @@
             rows.push(`Dump frames ≈ <b>${est.frames}</b> (production steps / dump interval)`);
             rows.push(`Estimated dump size ≈ <b>${(est.dump_bytes / 1e6).toFixed(1)} MB</b> (frames × 1000 atoms × 18 columns × ~12 bytes)`);
         }
+        if (est.rot_temp !== undefined) {
+            rows.push(`<span class="text-amber-200">Rotational noise ON:</span> D_r → Langevin T = <b>${fmt(est.rot_temp)}</b>, ` +
+                `heading persistence 1/D_r ≈ <b>${fmt(est.persistence_time)}</b> τ`);
+            rows.push(`Side effect: translational noise D_t = ${fmt(est.translational_noise_d_t)} σ²/τ, ` +
+                `thermal speed ≈ ${fmt(est.thermal_speed)} σ/τ (v0 unchanged)`);
+        }
         if (est.total_steps !== undefined) {
             rows.push(`Total MD steps: ${est.total_steps.toLocaleString()} (+ minimization) ≈ ${fmt(est.total_steps * info.timestep)} τ`);
         }
@@ -167,8 +204,9 @@
 
     function renderScript() {
         $("lect-script-name").textContent = info.script_name;
-        const edited = new Set(info.edited_lines);
-        $("lect-script").innerHTML = info.script.split("\n").map((line, i) => {
+        const rot = !!$("lect-f-rot_noise")?.checked && info.script_rot_noise;
+        const edited = new Set(rot ? info.edited_lines_rot_noise : info.edited_lines);
+        $("lect-script").innerHTML = (rot ? info.script_rot_noise : info.script).split("\n").map((line, i) => {
             const n = String(i + 1).padStart(3, " ");
             const cls = edited.has(i + 1) ? ' class="bg-amber-400/25 text-amber-100"' : "";
             return `<span${cls}><span class="text-gray-600 select-none">${n}  </span>${escapeHtml(line)}</span>`;

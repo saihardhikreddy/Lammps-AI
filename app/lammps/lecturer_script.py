@@ -97,3 +97,29 @@ def app_edit_lines(original_text: str, app_text: str) -> List[int]:
         if tag in ("replace", "insert"):
             lines.extend(range(j1 + 1, j2 + 1))
     return lines
+
+
+# ── Optional rotational noise (OFF by default; changes the dynamics) ─────────────────────────────
+# In the lecturer's script nothing turns the discs, so every heading stays fixed. This opt-in
+# variant makes two marked edits to the derived script so headings diffuse:
+#   a. `fix ... nve/sphere disc` -> `fix ... nve/sphere update dipole disc`
+#      (the dipole, i.e. the propulsion direction, rotates with the disc);
+#   b. `fix ... langevin 0.0 0.0 ${damp} SEED` -> `fix ... langevin ${rot_temp} ${rot_temp} ${damp} SEED omega yes`
+#      (rotational drag and noise). LAMMPS has no rotation-only Langevin noise for spheres, so the same
+#      temperature also adds a small translational noise; the translational drag (and so v0) is unchanged.
+# The fix IDs, damping time and seed stay the lecturer's. With the option off none of this applies.
+ROT_NOISE_MARK = ("# ---- OPTIONAL rotational noise, added by Local LAMMPS Research Assistant "
+                  "(changes the dynamics; off by default) ----")
+
+
+def add_rotational_noise(app_text: str) -> str:
+    """Return app_text with the two rotational-noise edits; each must match exactly once."""
+    lines = app_text.split("\n")
+    i_nve = _replace_once(lines, "'fix ... nve/sphere disc'", r"^(\s*fix\s+\S+\s+all\s+nve/sphere)(\s+disc\s*)$",
+                          lambda m: m.group(1) + " update dipole" + m.group(2))
+    i_lang = _replace_once(lines, "'fix ... langevin 0.0 0.0 ${damp} SEED'",
+                           r"^(\s*fix\s+\S+\s+all\s+langevin\s+)0\.0\s+0\.0(\s+\$\{damp\}\s+\d+)(\s*)$",
+                           lambda m: m.group(1) + "${rot_temp} ${rot_temp}" + m.group(2) + " omega yes" + m.group(3))
+    for i in sorted((i_nve, i_lang), reverse=True):
+        lines[i:i] = [ROT_NOISE_MARK]
+    return "\n".join(lines)

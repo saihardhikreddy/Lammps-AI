@@ -10,7 +10,7 @@ from unittest import mock
 
 from app.lammps import runner as runner_mod
 from app.lammps import lecturer_params as lp
-from app.lammps.lecturer_script import build_app_script
+from app.lammps.lecturer_script import build_app_script, add_rotational_noise
 from app.lammps.runner import SimulationRunner, cancel_run, get_run_state, zero_z_data_copy, NO_BINARY_ERROR
 from app.lammps.validator import ScriptValidator
 
@@ -107,6 +107,28 @@ class TestSandbox(_TmpRuns):
         self.assertIn("-0.1 0.1 zlo zhi", out)  # box unchanged
 
 
+    def test_rotational_noise_sandbox(self):
+        with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection()), \
+                mock.patch.object(SimulationRunner, "_launch", return_value={"success": True}) as launch:
+            res = SimulationRunner().run_lecturer({**GOOD, "rot_noise": True, "d_r": 0.3}, run_id="lect_rot")
+        self.assertTrue(res["success"], res)
+        d = self.runs / "lect_rot"
+        self.assertEqual((d / "in.activeliquid.app").read_text(encoding="utf-8"),
+                         add_rotational_noise(build_app_script(ORIGINAL)))
+        params = json.loads((d / "params.json").read_text(encoding="utf-8"))
+        self.assertIn("rotational noise", params["model"])
+        self.assertEqual(params["values"]["d_r"], 0.3)
+        args = launch.call_args.kwargs["launch"]["lmp_args"]
+        self.assertEqual(args[args.index("rot_temp") + 1], repr(lp.rot_temp(0.3, 1.0)))
+
+    def test_default_run_records_unchanged_model(self):
+        with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection()), \
+                mock.patch.object(SimulationRunner, "_launch", return_value={"success": True}):
+            SimulationRunner().run_lecturer(GOOD, run_id="lect_plain")
+        params = json.loads((self.runs / "lect_plain" / "params.json").read_text(encoding="utf-8"))
+        self.assertEqual(params["model"], "lecturer model (dynamics unchanged)")
+
+
 class TestLecturerValidatorMode(unittest.TestCase):
     ALLOWED = {"mips.ss.1000.2026.z0", "xlog.dt", "xl2"}
     VARS = {"input": "mips.ss.1000.2026.z0", "dumpfile": lp.DUMP_FILE, "output": lp.OUTPUT_FILE}
@@ -118,6 +140,11 @@ class TestLecturerValidatorMode(unittest.TestCase):
         res = self.check(build_app_script(ORIGINAL))
         self.assertTrue(res["valid"], res["errors"])
         self.assertEqual(res["warnings"], [])  # no liquid-protocol heuristics
+
+    def test_rotational_noise_script_passes(self):
+        res = ScriptValidator().validate_lecturer_script(add_rotational_noise(build_app_script(ORIGINAL)),
+                                                         self.ALLOWED, {**self.VARS, "rot_temp": "0.1"})
+        self.assertTrue(res["valid"], res["errors"])
 
     def test_injected_shell_fails(self):
         res = self.check(build_app_script(ORIGINAL) + "\nshell rm -rf /\n")
@@ -183,6 +210,17 @@ class TestRealLecturerRun(_TmpRuns):
         st = get_run_state("lect_real")
         self.assertGreaterEqual(len(st["frames"]), 9)
         self.assertTrue(any("Step" in l for l in st["stdout_lines"]))
+
+    def test_headings_frozen_by_default_and_diffuse_with_rotational_noise(self):
+        from app.lammps.active_liquid_analysis import summarize_run
+        changes = {}
+        for rid, extra in (("lect_frozen", {}), ("lect_rotating", {"rot_noise": True, "d_r": 1.0})):
+            res = SimulationRunner().run_lecturer({**GOOD, **extra}, run_id=rid, sync=True, render=False)
+            self.assertEqual(res["status"], "completed", res.get("error"))
+            changes[rid] = summarize_run(self.runs / rid)["heading_first_to_last_deg"]
+        self.assertEqual(changes["lect_frozen"]["max"], 0.0)
+        # D_r = 1 over 4.5 tau: rms angle sqrt(2 D_r t) = 3 rad, so the mean change is tens of degrees
+        self.assertGreater(changes["lect_rotating"]["mean"], 20.0)
 
 
 if __name__ == "__main__":

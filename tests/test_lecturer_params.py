@@ -37,7 +37,8 @@ class TestValidation(unittest.TestCase):
         res = lp.validate(GOOD)
         self.assertTrue(res["ok"], res["errors"])
         self.assertEqual(res["values"], {"a_force": 1.0, "damp": 1.0, "nequil": 500000, "nprod": 100000,
-                                         "dump_every": 1000, "thermo_every": 100, "input": "mips.ss.1000.2026"})
+                                         "dump_every": 1000, "thermo_every": 100, "input": "mips.ss.1000.2026",
+                                         "rot_noise": False})
 
     def test_rejections(self):
         bad = {
@@ -113,6 +114,41 @@ class TestCommand(unittest.TestCase):
         for arg in lp.build_command("lmp", values, input_name="mips.ss.1000.2026.z0"):
             self.assertIsInstance(arg, str)
             self.assertNotRegex(arg, r"[\s;&|`$]")
+
+
+class TestRotationalNoiseParams(unittest.TestCase):
+    def test_off_by_default_and_command_unchanged(self):
+        res = lp.validate(GOOD)
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertIs(res["values"]["rot_noise"], False)
+        self.assertNotIn("d_r", res["values"])
+        self.assertNotIn("rot_temp", lp.build_command("lmp", res["values"]))
+        self.assertNotIn("rot_temp", res["estimates"])
+
+    def test_d_r_required_and_checked_only_when_on(self):
+        self.assertTrue(lp.validate({**GOOD, "rot_noise": False, "d_r": "abc"})["ok"])
+        res = lp.validate({**GOOD, "rot_noise": True})
+        self.assertEqual(res["errors"], {"d_r": "enter a value (needed when rotational noise is on)"})
+        for bad in (0, -1, 5.1, "nan", "inf", True, "0.1; shell rm"):
+            with self.subTest(d_r=bad):
+                self.assertIn("d_r", lp.validate({**GOOD, "rot_noise": True, "d_r": bad})["errors"])
+
+    def test_rot_noise_must_be_a_boolean(self):
+        for bad in ("yes", 1, "on", 0):
+            with self.subTest(rot_noise=bad):
+                self.assertIn("rot_noise", lp.validate({**GOOD, "rot_noise": bad})["errors"])
+        self.assertIs(lp.validate({**GOOD, "rot_noise": "true", "d_r": "0.1"})["values"]["rot_noise"], True)
+
+    def test_temperature_from_d_r_and_command(self):
+        # D_r = 3 T damp / (m d^2), measured on this system (docs/active_liquid_diagnostics.md)
+        res = lp.validate({"a_force": 1.0, "damp": 2.0, "rot_noise": True, "d_r": 0.3})
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertAlmostEqual(res["estimates"]["rot_temp"], 0.05)
+        self.assertAlmostEqual(res["estimates"]["persistence_time"], 1 / 0.3)
+        self.assertAlmostEqual(res["estimates"]["translational_noise_d_t"], 0.1)
+        self.assertAlmostEqual(res["estimates"]["v0"], 2.0)  # translational drag unchanged
+        cmd = lp.build_command("lmp", res["values"])
+        self.assertEqual(cmd[-4:], ["rot_temp", repr(lp.rot_temp(0.3, 2.0)), "-log", "log.lammps"])
 
 
 if __name__ == "__main__":

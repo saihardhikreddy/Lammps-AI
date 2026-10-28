@@ -22,7 +22,7 @@ from app.lammps import sweep as sweeps
 from app.lammps import accel
 from app.lammps.trajectory_parser import frame_payload
 from app.env_file import update_env_file  # noqa: F401  (re-exported for older imports)
-from app.lammps.lecturer_script import build_app_script, app_edit_lines, APP_SCRIPT_NAME
+from app.lammps.lecturer_script import build_app_script, add_rotational_noise, app_edit_lines, APP_SCRIPT_NAME
 
 # Core singletons
 router = ChatbotRouter()
@@ -563,6 +563,9 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "script_name": APP_SCRIPT_NAME,
             "script": app_text,
             "edited_lines": app_edit_lines(original, app_text),
+            # the same script with the optional rotational-noise edits, for the read-only view
+            "script_rot_noise": add_rotational_noise(app_text),
+            "edited_lines_rot_noise": app_edit_lines(original, add_rotational_noise(app_text)),
             "preflight": {"ok": pre["ok"], "error": pre.get("error"), "missing_packages": pre.get("missing_packages", [])},
             "timestep": lecturer_params.TIMESTEP,
             "frame_warning": lecturer_params.FRAME_WARNING,

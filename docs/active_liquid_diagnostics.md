@@ -111,6 +111,40 @@ show these columns as they are. To exclude the fix contribution the lecturer cou
 switch off the fix's virial (`fix_modify active virial no`, if that fix supports it) or use
 `compute stress/atom NULL pair`; again a script change for the lecturer to decide.
 
+## 5. Optional rotational noise (opt-in; changes the dynamics)
+
+Added after the frozen-heading finding above, as a switch that is **off by default**. With it off,
+the script and the results are the ones in sections 1–4. With it on, the derived script gets
+`nve/sphere update dipole disc` and `langevin ${rot_temp} ${rot_temp} ${damp} 234567 omega yes`
+(details in the README). The app takes a rotational diffusion rate D_r and passes
+T = D_r·m·d²/(3·damp).
+
+**Calibration.** The relation D_r = 3·T·damp/(m·d²) comes from LAMMPS's `omega` drag on a sphere,
+γ_r = (10/3)·0.4·m·r²/damp = m·d²/(3·damp). It was checked by fitting ⟨cos Δθ(t)⟩ = exp(−D_r t) over
+all 1000 discs for t ≥ 5 τ:
+
+| Run | Langevin T | Expected D_r | Measured D_r |
+|---|---|---|---|
+| Direct `lmp`, damp 1, 40 000 production steps | 0.01 | 0.030 | 0.0299 |
+| Direct `lmp`, damp 1, 40 000 production steps | 0.002 | 0.006 | 0.0056 |
+| App run (`POST /api/lecturer/run`), d_r = 0.1 | 0.0333 | 0.100 | **0.1005** |
+
+**App run with rotational noise** (a_force 1.0, damp 1.0, d_r 0.1, nequil 20 000, nprod 20 000,
+dump_every 100; 200 frames):
+
+| Quantity | Frozen headings (dev run, section 1–3) | Rotational noise, D_r = 0.1 |
+|---|---|---|
+| Heading change, first → last frame (mean / max) | 0.0° / 0.0° | 90.9° / 179.9° |
+| Mean \|v\| (v0 = 1.0) | 0.537 | 0.578 |
+| Share of samples with \|v\| > 0.9 v0 | 12.6 % | 14.5 % |
+| c_msd[4] at the end | 2 223.5 σ² at t = 125 τ | 605.6 σ² at t = 200 τ |
+
+With headings that decorrelate (persistence time 1/D_r = 10 τ) the MSD is far below the ballistic
+value and crosses over towards diffusive growth. The side effect is a translational noise
+D_t = D_r·d²/3 = 0.033 σ²/τ (thermal speed 0.18 σ/τ), small next to the active contribution
+v0²/(2 D_r) = 5 σ²/τ. Whether this is the model the lecturer wants, and with which D_r, is still
+their decision.
+
 ## Other observations
 
 - **Data file.** LAMMPS 22 Jul 2025 rejects `mips.ss.1000.2026` in 2D because every disc has z = −0.1

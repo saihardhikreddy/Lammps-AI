@@ -20,7 +20,7 @@ from app.chatbot.memory import ConversationMemory
 from app.lammps.validator import is_escaping_path, ScriptValidator
 from app.lammps import lecturer_params
 from app.lammps import accel
-from app.lammps.lecturer_script import build_app_script, APP_SCRIPT_NAME
+from app.lammps.lecturer_script import build_app_script, add_rotational_noise, APP_SCRIPT_NAME
 
 SYNTHETIC_ENGINE_NAME = "Local MD Physics Engine (100% Offline)"
 MAX_RETAINED_RUNS = 20
@@ -430,6 +430,8 @@ class SimulationRunner:
         assets = lecturer_params.ASSETS_DIR
         original = (assets / lecturer_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
         app_text = build_app_script(original)
+        if values.get("rot_noise"):
+            app_text = add_rotational_noise(app_text)  # opt-in; changes the dynamics
 
         # Sandbox: helper lists unchanged, data file as a z = 0 run copy, derived script
         work_dir.mkdir(parents=True, exist_ok=True)
@@ -453,6 +455,8 @@ class SimulationRunner:
         script_sha = hashlib.sha256(app_text.encode("utf-8")).hexdigest()
         (work_dir / "params.json").write_text(lecturer_params.params_record(values, script_sha, {
             "original_sha256": hashlib.sha256(original.encode("utf-8")).hexdigest(),
+            "model": ("lecturer model + optional rotational noise (dynamics changed)" if values.get("rot_noise")
+                      else "lecturer model (dynamics unchanged)"),
             "input_asset": values["input"], "input_run_copy": data_name,
             "input_run_copy_note": ("z coordinate set to 0 (2D; LAMMPS rejects non-zero z in 2D data files)"
                                     if data_name != values["input"] else "unchanged copy"),
@@ -464,7 +468,8 @@ class SimulationRunner:
         extra = {"params": values, "estimates": checked["estimates"], "warnings": checked["warnings"],
                  "total_steps": checked["estimates"].get("total_steps")}
         res = self._launch(run_id, work_dir, script_path, app_text, "lj", ["element"],
-                           {"system": "Active liquid (lecturer model)",
+                           {"system": ("Active liquid (lecturer model + rotational noise)" if values.get("rot_noise")
+                                       else "Active liquid (lecturer model)"),
                             "types": {"1": {"name": "disc", "color": "#38bdf8", "radius": 0.5}},
                             "dimension": 2},
                            conversation_id, sync, launch=launch, extra_state=extra)
