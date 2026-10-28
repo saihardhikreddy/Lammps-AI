@@ -2682,11 +2682,26 @@ function trajViewerCallbacks() {
     };
 }
 
+// Without WebGL2 the run, console and thermo still work; only the viewer panel is replaced by a note
+function showTrajViewerUnavailable(canvas) {
+    if (!canvas || document.getElementById("traj-webgl-unavailable")) return;
+    const note = document.createElement("div");
+    note.id = "traj-webgl-unavailable";
+    note.className = "p-3 rounded-xl bg-black/40 border border-amber-400/30 text-amber-300 text-xs";
+    note.textContent = "Trajectory viewer unavailable: this browser has no WebGL2. The run, console and thermo output are not affected.";
+    canvas.parentElement.insertBefore(note, canvas);
+}
+
 function initTrajViewerIfNeeded() {
     if (!window.activeTrajViewer) {
         const canvas = document.getElementById("trajectory-canvas");
         if (canvas && window.TrajectoryViewer) {
-            window.activeTrajViewer = new TrajectoryViewer(canvas, trajViewerCallbacks());
+            const viewer = new TrajectoryViewer(canvas, trajViewerCallbacks());
+            if (!viewer.gl) {
+                showTrajViewerUnavailable(canvas);
+                return;
+            }
+            window.activeTrajViewer = viewer;
             window.traj3DViewer = window.activeTrajViewer;
         }
     }
@@ -2707,7 +2722,12 @@ function setTrajViewerDimension(dim) {
         const c2 = document.getElementById("traj-2d-controls");
         if (c2) c2.classList.add("flex");
         if (!window.traj2DViewer && window.ActiveLiquidViewer2D) {
-            window.traj2DViewer = new ActiveLiquidViewer2D(document.getElementById("trajectory-canvas-2d"), trajViewerCallbacks());
+            const canvas2d = document.getElementById("trajectory-canvas-2d");
+            try {
+                window.traj2DViewer = new ActiveLiquidViewer2D(canvas2d, trajViewerCallbacks());
+            } catch (err) {
+                showTrajViewerUnavailable(canvas2d);
+            }
         }
         if (window.traj2DViewer && window.activeTrajViewer !== window.traj2DViewer) {
             window.traj2DViewer.reset();

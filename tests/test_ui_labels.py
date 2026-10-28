@@ -42,3 +42,23 @@ class TestLecturerUILabels(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestRunWithoutWebGL2(unittest.TestCase):
+    """Without WebGL2 a run must still start: the viewers are not installed, so nothing throws."""
+
+    def setUp(self):
+        self.app = (STATIC / "app.js").read_text(encoding="utf-8")
+        self.lecturer = (STATIC / "lecturer-runner.js").read_text(encoding="utf-8")
+
+    def test_3d_viewer_without_gl_is_not_installed(self):
+        body = self.app.split("function initTrajViewerIfNeeded()", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("if (!viewer.gl)", body)
+        self.assertLess(body.index("if (!viewer.gl)"), body.index("window.activeTrajViewer = viewer"))
+
+    def test_2d_viewer_construction_is_guarded(self):
+        body = self.app.split("function setTrajViewerDimension(dim)", 1)[1].split("\n}\n", 1)[0]
+        self.assertRegex(body, r"try \{\s*window\.traj2DViewer = new ActiveLiquidViewer2D")
+
+    def test_unconfirmed_default_note_is_not_repeated_as_an_error(self):
+        self.assertIn('msg.startsWith("default unconfirmed")', self.lecturer)

@@ -110,7 +110,11 @@
             return;
         }
         lastCheck = data;
-        for (const e of info.schema) $(`lect-e-${e.name}`).textContent = (data.errors || {})[e.name] || "";
+        for (const e of info.schema) {
+            const msg = (data.errors || {})[e.name] || "";
+            // An empty field with an unconfirmed default already shows that note under the input
+            $(`lect-e-${e.name}`).textContent = !e.default_confirmed && msg.startsWith("default unconfirmed") ? "" : msg;
+        }
         renderEstimates(data);
         $("lect-run-btn").disabled = !data.ok || !info.preflight.ok || !!run;
         sweepSchedulePlan();
