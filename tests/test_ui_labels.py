@@ -109,3 +109,13 @@ class TestDemoButton(unittest.TestCase):
         self.assertIn('onclick="liqDemoValues()"', index)
         self.assertIn("window.liqDemoValues = function", js)
         self.assertIn("info.demo", js)
+
+
+class TestLiquidsOnlyWording(unittest.TestCase):
+    """The UI advertises liquid workflows only (solids are refused elsewhere as out of scope)."""
+
+    def test_no_solid_state_features_advertised(self):
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        for phrase in ("Tersoff", "Standard Metals", "12 (FCC)", "tensile"):
+            self.assertNotIn(phrase, index)
+        self.assertIn("Liquid simulations that", index)

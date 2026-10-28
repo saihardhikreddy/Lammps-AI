@@ -29,7 +29,7 @@ class ConversationalEngine:
                 "intent": "CAPABILITIES",
                 "answer": (
                     "### LAMMPS AI Capabilities\n\n"
-                    "1. **Script Generation**: Generates complete, physically sound LAMMPS scripts for Lennard-Jones fluids, FCC metals (Al, Cu, Ni), and multi-component systems.\n"
+                    "1. **Script Generation**: Generates complete, physically sound LAMMPS scripts for liquids: Lennard-Jones fluids, SPC/E water and molten metals (Al, Cu, Ni, Fe), plus the 2D active liquid in the Runner.\n"
                     "2. **Script Doctor**: Static pre-flight validator detecting dangerous timesteps ($>2\\text{ fs}$ in metal units), missing `pair_coeff`, and unbounded boxes.\n"
                     "3. **Error Analysis**: Automated root cause diagnosis and 1-click script patching for common runtime crashes.\n"
                     "4. **Shah Research Group MDTransport**: Automated transport property calculation ($D_i$, $\\sigma$, $\\eta$, $g(r)$) via MDTransport CLI syntax.\n"

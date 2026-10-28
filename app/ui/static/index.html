@@ -86,7 +86,7 @@
           
           <!-- Stage 1: Initial Hero Title -->
           <div class="hero-text-wrapper" id="hero-main-text">
-            <h1 class="hero-title text-reveal-blur revealed">Molecular dynamics that<br><span class="text-shimmer">simply works.</span></h1>
+            <h1 class="hero-title text-reveal-blur revealed">Liquid simulations that<br><span class="text-shimmer">simply work.</span></h1>
             <p class="hero-sub">Algorithmic execution of your LAMMPS simulations powered by Cloud Gemini (gemini-2.5-flash) and liquid physics RAG.</p>
             
             <div class="flex items-center justify-center gap-3">
@@ -115,7 +115,7 @@
         <div class="glass-card cursor-pointer tilt-card" data-tab="tab-studio">
           <div class="card-icon">⚛</div>
           <h3 class="card-title">Interactive Script Studio</h3>
-          <p class="card-desc">Generate complete NVE/NVT/NPT scripts with EAM, Tersoff, and LJ force fields with automatic unit balancing.</p>
+          <p class="card-desc">Generate complete NVE/NVT/NPT liquid scripts: Lennard-Jones fluids, SPC/E water and molten metals (EAM), with automatic unit balancing.</p>
         </div>
 
         <div class="glass-card cursor-pointer tilt-card" onclick="openErrorAnalyzer()">
@@ -293,7 +293,7 @@
               <label class="block text-xs font-semibold text-gray-300 mb-2">Integration Timestep</label>
               <select id="param-dt-select" class="input-glass w-full" onchange="updateParamPreview()">
                 <option value="0.0005">0.0005 ps (0.5 fs) - Ultra-Stable</option>
-                <option value="0.001" selected>0.001 ps (1.0 fs) - Standard Metals</option>
+                <option value="0.001" selected>0.001 ps (1.0 fs) - Molten Metals</option>
                 <option value="0.002">0.002 ps (2.0 fs) - Fast Dynamics</option>
                 <option value="0.005">0.005 tau - Lennard-Jones</option>
               </select>
@@ -1042,7 +1042,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
       <div>Position: <strong class="text-gray-200 font-mono" id="hud-pos">8.10, 12.15, 4.05 Å</strong></div>
       <div>Local Temp: <strong class="text-gray-200 font-mono" id="hud-temp">782.4 K</strong></div>
       <div>Kinetic Energy: <strong class="text-gray-200 font-mono" id="hud-ke">0.042 eV</strong></div>
-      <div>Coordination: <strong class="text-gray-200 font-mono" id="hud-coord">12 (FCC)</strong></div>
+      <div>Coordination: <strong class="text-gray-200 font-mono" id="hud-coord">—</strong></div>
     </div>
   </div>
 

@@ -1,17 +1,17 @@
 # ⚛️ LAMMPS-AI: Deep Learning & Molecular Dynamics Integration
 
-LAMMPS-AI is an open research and development framework bridging classical **LAMMPS (Large-scale Atomic/Molecular Massively Parallel Simulator)** molecular dynamics with state-of-the-art **Machine Learning Interatomic Potentials (MLIPs)** and neural network surrogate models.
+LAMMPS-AI is an open research and development framework for **liquid-state** molecular dynamics with **LAMMPS (Large-scale Atomic/Molecular Massively Parallel Simulator)**: simple fluids, water, molten metals and active liquids, with a path towards **Machine Learning Interatomic Potentials (MLIPs)** for liquids.
 
 ---
 
 ## 🎯 Project Overview
 
-Molecular Dynamics (MD) provides atomistic resolution but is computationally bottlenecked by ab initio Quantum Mechanics (DFT) or limited by empirical force field inaccuracies. LAMMPS-AI explores:
+Molecular Dynamics (MD) gives liquid structure and transport at atomistic resolution, but it is computationally bottlenecked by ab initio Quantum Mechanics (DFT) or limited by empirical force field inaccuracies. LAMMPS-AI focuses on liquids only and explores:
 
 * **Neural Network Potentials (NNPs)**: Integration with frameworks like DeepMD-kit, NequIP, Allegro, and MACE.
 * **Active Learning Trajectory Sampling**: Automated uncertainty estimation to identify configurations requiring DFT single-point calculations.
-* **Surrogate Property Modeling**: Predicting mechanical, thermodynamic, and vibrational properties directly from simulation trajectories.
-* **Analysis & Informatics**: Automated extraction of Radial Distribution Functions ($g(r)$), Mean Squared Displacement (MSD), and stress-strain deformation responses.
+* **Surrogate Property Modeling**: Predicting thermodynamic and transport properties of liquids (density, diffusion, viscosity) directly from simulation trajectories.
+* **Analysis & Informatics**: Automated extraction of Radial Distribution Functions ($g(r)$), Mean Squared Displacement (MSD), diffusion coefficients and Green–Kubo viscosity.
 
 ---
 
@@ -23,7 +23,7 @@ lammps-ai/
 ├── workflows/           # Automated LAMMPS run generators & parsers
 ├── models/              # PyTorch/JAX models for surrogate property prediction
 ├── scripts/             # Trajectory conversion (dump -> ASE / PyG datasets)
-├── examples/            # Benchmark cases (metals, oxides, polymers)
+├── examples/            # Benchmark cases (LJ fluids, water, molten metals, active liquids)
 ├── app/                 # Local LAMMPS liquid research assistant (see below)
 ├── api/                 # Vercel entry point for the assistant UI
 └── tests/               # Assistant test suite
@@ -34,7 +34,7 @@ lammps-ai/
 - [x] Local LAMMPS liquid research assistant (script generation, runner, trajectory viewer).
 - [ ] Automated input generation (`in.*` scripts) with parameter templates.
 - [ ] Integration pipeline for parsing LAMMPS `.dump` outputs to ASE/NetworkX graphs.
-- [ ] Benchmark comparison: EAM vs MLIP for FCC Copper tensile deformation.
+- [ ] Benchmark comparison: EAM vs MLIP for liquid copper (g(r), diffusion, viscosity).
 
 ## 🧪 Local LAMMPS Liquid Research Assistant
 
