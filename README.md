@@ -195,11 +195,6 @@ The server binds to `127.0.0.1` by default and is meant for local, single-user u
 - **Timeout**: runs are killed, together with any child processes, after `LAMMPS_EXECUTION_TIMEOUT` seconds.
 - **Cloud use is opt-in**: nothing leaves the machine unless a Gemini API key is configured, and then only questions routed to Gemini (never script generation for supported liquids).
 
-> **Parameter runs need the active-liquid reference files**, which are not included in this
-> repository. Copy `in.activeliquid`, `mips.ss.1000.2026`, `xl2` and `xlog.dt` into
-> `simulations/param_scripts/active-liquid/` before using parameter runs or running the
-> parameter-run tests.
-
 ### 7. Reference assets
 
 `app/assets/active_liquid/` holds the reference active-liquid files exactly as received:

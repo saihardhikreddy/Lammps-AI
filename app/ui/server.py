@@ -16,7 +16,6 @@ from app.config import HOST, PORT, GENERATED_DIR, BASE_DIR, RUNS_DIR
 from app.chatbot.router import ChatbotRouter
 from app.lammps.detector import detect_lammps
 from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, TERMINAL_STATUSES
-from app.lammps import param_scripts
 from app.lammps import active_liquid_params
 from app.lammps import sweep as sweeps
 from app.lammps import accel
@@ -159,14 +158,6 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"tree": router.workspace_indexer.get_workspace_tree()})
             return
 
-        # 5b. Reference scripts with editable variable lines (Parameter Runs tab)
-        if path == "/api/param-scripts":
-            if not self._has_valid_token():
-                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
-                return
-            self._send_json({"scripts": param_scripts.list_scripts()})
-            return
-
         # 5c. Active-liquid mode: parameter schema, derived script and preflight
         if path == "/api/active-liquid/schema":
             if not self._has_valid_token():
@@ -272,11 +263,6 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                 return
             self._send_json({"choice": choice, "readiness": readiness or accel.gpu_readiness(script),
                              "estimated_atoms": accel.estimate_atoms(script)})
-            return
-
-        # 2b. Parameter run of a reference script (validated values -> edited copy in the run folder)
-        if path == "/api/param-scripts/run":
-            self._handle_param_run(data)
             return
 
         # 2c. Active-liquid mode (values validated server-side again in the runner)
@@ -517,42 +503,6 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "status": "running",
             "message": "Simulation started asynchronously. Stream output via /api/run/stream."
         })
-
-    def _handle_param_run(self, data: dict):
-        """Validate {file_id, params}, render the edited copy into a run folder, start the existing runner."""
-        file_id = data.get("file_id")
-        try:
-            prepared = param_scripts.prepare(file_id if isinstance(file_id, str) else "", data.get("params") or {})
-        except KeyError:
-            self._send_error_json(f"Unknown parameter script: {file_id}", 404)
-            return
-        except param_scripts.ParamError as e:
-            self._send_json({"error": "Invalid parameter values", "fields": e.errors}, status=400)
-            return
-        if data.get("dry_run"):
-            self._send_json({"file_id": file_id, "script": prepared["text"],
-                             "changed_lines": prepared["changed_lines"], "viewer": prepared["viewer"]})
-            return
-
-        run_id = f"param_{int(time.time())}_{uuid.uuid4().hex[:6]}"
-        work_dir = (RUNS_DIR / run_id).resolve()
-        if not work_dir.is_relative_to(RUNS_DIR.resolve()):
-            self._send_error_json("Path traversal detected", 400)
-            return
-        script_path = param_scripts.stage_run_folder(prepared, work_dir)
-        vis_meta = {
-            "system": prepared["meta"]["title"],
-            "types": {"1": {"name": "disc", "color": "#38bdf8", "radius": 1.1}},
-            "box_size": [48.35, 48.35, 0.2],
-        }
-        exec_start = runner.run_script(script_path=script_path, run_id=run_id, visual_metadata=vis_meta,
-                                       conversation_id="param-runs", sync=False)
-        if not exec_start.get("success", False):
-            self._send_error_json(exec_start.get("error", "Execution failed to initialize"), 400)
-            return
-        self._send_json({"run_id": run_id, "status": "running", "changed_lines": prepared["changed_lines"],
-                         "viewer": prepared["viewer"],
-                         "message": "Simulation started. Stream output via /api/run/stream."})
 
     def _handle_active_liquid_schema(self):
         original = (active_liquid_params.ASSETS_DIR / active_liquid_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")

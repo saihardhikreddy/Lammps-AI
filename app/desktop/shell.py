@@ -16,7 +16,7 @@ from gi.repository import Adw, Gio, GLib, Gtk, WebKit  # noqa: E402
 APP_ID = "io.github.saihardhikreddy.LammpsAssistant"
 TITLE = "LAMMPS Research Assistant"
 # The UI's tab ids, in sidebar order (used by --screenshot)
-TABS = ["tab-overview", "tab-workspace", "tab-chatbot", "tab-studio", "tab-params", "tab-runner",
+TABS = ["tab-overview", "tab-workspace", "tab-chatbot", "tab-studio", "tab-runner",
         "tab-visualizer", "tab-docs"]
 
 

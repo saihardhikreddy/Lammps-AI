@@ -1037,7 +1037,7 @@ async function executeFromChat(script, startRun) {
 
     try {
         const sessionToken = window.__SESSION_TOKEN__ || "";
-        // startRun (optional): starts the run another way, e.g. the Parameter Runs tab
+        // startRun (optional): starts the run another way, e.g. the Active liquid mode
         const res = startRun ? await startRun(sessionToken) : await fetch("/api/run", {
             method: "POST",
             headers: { 
