@@ -8,7 +8,7 @@ from unittest import mock
 from app.generation.templates import template_lj_fluid, template_molten_metal, template_water_liquid
 from app.lammps import accel
 from app.lammps import runner as runner_mod
-from app.lammps.lecturer_script import build_app_script
+from app.lammps.active_liquid_script import build_app_script
 from app.lammps.runner import SimulationRunner
 
 HELP = """Large-scale Atomic/Molecular Massively Parallel Simulator - 22 Jul 2025
@@ -90,7 +90,7 @@ class TestEstimateAtoms(unittest.TestCase):
         self.assertEqual(accel.estimate_atoms("read_data x.data\n", work_dir=d), 1234)
         self.assertIsNone(accel.estimate_atoms("read_data ${input}\n"))
         self.assertIsNone(accel.estimate_atoms(build_app_script(
-            (Path(__file__).resolve().parent.parent / "app/assets/lecturer/in.activeliquid").read_text())))
+            (Path(__file__).resolve().parent.parent / "app/assets/active_liquid/in.activeliquid").read_text())))
 
 
 class TestChoose(unittest.TestCase):

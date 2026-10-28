@@ -1,7 +1,7 @@
-"""Lecturer active-liquid parameter schema, validation, estimates and command construction."""
+"""Active-liquid parameter schema, validation, estimates and command construction."""
 import unittest
 
-from app.lammps import lecturer_params as lp
+from app.lammps import active_liquid_params as lp
 
 GOOD = {"a_force": 1.0, "damp": 1.0}
 
@@ -15,7 +15,7 @@ class TestSchema(unittest.TestCase):
                 self.assertIn("min", e)
                 self.assertIn("max", e)
 
-    def test_a_force_and_damp_have_project_defaults_not_lecturer_confirmed(self):
+    def test_a_force_and_damp_have_project_defaults_not_active_liquid_confirmed(self):
         by = {e["name"]: e for e in lp.schema()}
         for name in ("a_force", "damp"):
             self.assertEqual(by[name]["default"], 1.0)
@@ -149,6 +149,16 @@ class TestRotationalNoiseParams(unittest.TestCase):
         self.assertAlmostEqual(res["estimates"]["v0"], 2.0)  # translational drag unchanged
         cmd = lp.build_command("lmp", res["values"])
         self.assertEqual(cmd[-4:], ["rot_temp", repr(lp.rot_temp(0.3, 2.0)), "-log", "log.lammps"])
+
+
+class TestDemoValues(unittest.TestCase):
+    def test_demo_values_are_valid_full_length_run(self):
+        res = lp.validate(lp.DEMO_VALUES)
+        self.assertTrue(res["ok"], res["errors"])
+        self.assertEqual((res["values"]["nequil"], res["values"]["nprod"], res["values"]["dump_every"]), (500000, 100000, 1000))
+        self.assertEqual(res["estimates"]["frames"], 100)
+        self.assertIs(res["values"]["rot_noise"], False)
+        self.assertEqual(set(lp.DEMO_VALUES) - {e["name"] for e in lp.schema()}, set())
 
 
 if __name__ == "__main__":

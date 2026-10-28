@@ -1,11 +1,11 @@
-"""Derivation of in.activeliquid.app from the lecturer's unmodified script."""
+"""Derivation of in.activeliquid.app from the unmodified reference script."""
 import re
 import unittest
 from pathlib import Path
 
-from app.lammps import lecturer_script as ls
+from app.lammps import active_liquid_script as ls
 
-ORIGINAL = (Path(__file__).resolve().parent.parent / "app" / "assets" / "lecturer" / "in.activeliquid").read_text(encoding="utf-8")
+ORIGINAL = (Path(__file__).resolve().parent.parent / "app" / "assets" / "active_liquid" / "in.activeliquid").read_text(encoding="utf-8")
 
 
 def _code_lines(text):

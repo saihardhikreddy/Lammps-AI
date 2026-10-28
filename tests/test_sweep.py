@@ -82,18 +82,18 @@ class TestEndpoints(unittest.TestCase):
             return e.code, json.loads(e.read())
 
     def test_token_required_and_validation(self):
-        self.assertEqual(self._req("/api/lecturer/sweep", {"a_force": "1", "damp": "1"}, token=False)[0], 403)
-        self.assertEqual(self._req("/api/lecturer/sweep?id=x", token=False)[0], 403)
-        status, data = self._req("/api/lecturer/sweep", {"params": BASE, "a_force": "1;rm", "damp": "1"})
+        self.assertEqual(self._req("/api/active-liquid/sweep", {"a_force": "1", "damp": "1"}, token=False)[0], 403)
+        self.assertEqual(self._req("/api/active-liquid/sweep?id=x", token=False)[0], 403)
+        status, data = self._req("/api/active-liquid/sweep", {"params": BASE, "a_force": "1;rm", "damp": "1"})
         self.assertEqual(status, 400)
         self.assertIn("a_force", data["fields"])
-        status, data = self._req("/api/lecturer/sweep", {"params": BASE, "a_force": "1", "damp": "1", "parallel": 0})
+        status, data = self._req("/api/active-liquid/sweep", {"params": BASE, "a_force": "1", "damp": "1", "parallel": 0})
         self.assertEqual((status, list(data["fields"])), (400, ["parallel"]))
-        self.assertEqual(self._req("/api/lecturer/sweep?id=../x")[0], 404)
-        self.assertEqual(self._req("/api/lecturer/sweep/cancel", {"sweep_id": "nope"})[0], 409)
+        self.assertEqual(self._req("/api/active-liquid/sweep?id=../x")[0], 404)
+        self.assertEqual(self._req("/api/active-liquid/sweep/cancel", {"sweep_id": "nope"})[0], 409)
 
 
-@unittest.skipUnless(SimulationRunner().lecturer_preflight()["ok"], "no LAMMPS binary with DIPOLE and BROWNIAN")
+@unittest.skipUnless(SimulationRunner().active_liquid_preflight()["ok"], "no LAMMPS binary with DIPOLE and BROWNIAN")
 class TestRealSweep(unittest.TestCase):
     def setUp(self):
         self.runs = Path(tempfile.mkdtemp())

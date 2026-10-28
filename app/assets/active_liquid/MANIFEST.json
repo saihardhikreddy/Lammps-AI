@@ -1,5 +1,5 @@
 {
-  "description": "Lecturer's active-liquid LAMMPS assets. Used unmodified; the app derives run copies inside each run sandbox and never writes here.",
+  "description": "Reference active-liquid LAMMPS assets. Used unmodified; the app derives run copies inside each run sandbox and never writes here.",
   "files": {
     "in.activeliquid": {
       "sha256": "0ac5125ab8da0b1cf2a740cc197878d9d9b2c7469af42124428fd0a197b07202",

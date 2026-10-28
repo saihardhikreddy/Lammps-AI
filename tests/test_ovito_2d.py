@@ -30,7 +30,7 @@ class TestQtPlatform(unittest.TestCase):
 
 class TestWcaDiscCutoff(unittest.TestCase):
     def test_lj_window_finds_minimum_between_contact_and_sqrt3_shells(self):
-        # g(r) shaped like the lecturer system (area fraction ~0.34, clustered): contact peak at
+        # g(r) shaped like the active-liquid system (area fraction ~0.34, clustered): contact peak at
         # 2^(1/6) = 1.12 sigma, next hexagonal shell at sqrt(3) * 1.12 = 1.94 sigma
         r = [0.02 * i for i in range(1, 126)]
         g = [0.0 if x < 1.0 else 1.0 + 7.0 * math.exp(-((x - 1.12) / 0.05) ** 2)

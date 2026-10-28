@@ -22,9 +22,9 @@ FILE_TOKEN_INDEX = {"dump": 5, "write_data": 1, "write_restart": 1, "write_dump"
 class ScriptValidator:
     """Performs deep static rule-based & scientific sanity validation of LAMMPS scripts."""
 
-    def validate_lecturer_script(self, script_text: str, allowed_inputs: set,
+    def validate_active_liquid_script(self, script_text: str, allowed_inputs: set,
                                  variables: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
-        """`lecturer_script` mode: security checks only (no liquid-protocol heuristics).
+        """`active_liquid_script` mode: security checks only (no liquid-protocol heuristics).
 
         allowed_inputs: file names copied into the sandbox that read_data / `variable ... file` may open.
         variables: values passed with -var, used to resolve ${name} in file-name tokens.
@@ -71,7 +71,7 @@ class ScriptValidator:
                 if name is None or re.search(r"[\\/]", name) or name in (".", ".."):
                     errors.append(f"'{cmd}' must write a plain file name inside the run folder ({where})")
         return {"valid": not errors, "executable": not errors, "errors": errors, "warnings": [],
-                "assumptions": [], "mode": "lecturer_script"}
+                "assumptions": [], "mode": "active_liquid_script"}
 
     def validate_static(self, script_text: str) -> Dict[str, Any]:
         errors: List[str] = []

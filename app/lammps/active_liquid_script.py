@@ -1,4 +1,4 @@
-"""Derive the app's run copy (in.activeliquid.app) from the lecturer's unmodified in.activeliquid.
+"""Derive the app's run copy (in.activeliquid.app) from the unmodified reference in.activeliquid.
 
 build_app_script() applies exactly five output-control edits and nothing else:
 
@@ -56,7 +56,7 @@ def _replace_once(lines: List[str], what: str, pattern: str, repl: Callable[[re.
     rx = re.compile(pattern)
     hits = [i for i, l in enumerate(lines) if rx.search(_split(l)[0])]
     if len(hits) != 1:
-        raise ScriptDerivationError(f"expected exactly one {what} line in the lecturer script, found {len(hits)}")
+        raise ScriptDerivationError(f"expected exactly one {what} line in the reference script, found {len(hits)}")
     i = hits[0]
     code, comment = _split(lines[i])
     lines[i] = rx.sub(repl, code, count=1) + comment
@@ -79,7 +79,7 @@ def build_app_script(original_text: str) -> str:
 
     styles = [l for l in lines if re.match(r"^\s*thermo_style\s+custom\s", _split(l)[0])]
     if len(styles) != 1:
-        raise ScriptDerivationError(f"expected exactly one 'thermo_style custom' line in the lecturer script, "
+        raise ScriptDerivationError(f"expected exactly one 'thermo_style custom' line in the reference script, "
                                     f"found {len(styles)}")
     thermo_style = _split(styles[0])[0].strip()
 
@@ -100,14 +100,14 @@ def app_edit_lines(original_text: str, app_text: str) -> List[int]:
 
 
 # ── Optional rotational noise (OFF by default; changes the dynamics) ─────────────────────────────
-# In the lecturer's script nothing turns the discs, so every heading stays fixed. This opt-in
+# In the reference script nothing turns the discs, so every heading stays fixed. This opt-in
 # variant makes two marked edits to the derived script so headings diffuse:
 #   a. `fix ... nve/sphere disc` -> `fix ... nve/sphere update dipole disc`
 #      (the dipole, i.e. the propulsion direction, rotates with the disc);
 #   b. `fix ... langevin 0.0 0.0 ${damp} SEED` -> `fix ... langevin ${rot_temp} ${rot_temp} ${damp} SEED omega yes`
 #      (rotational drag and noise). LAMMPS has no rotation-only Langevin noise for spheres, so the same
 #      temperature also adds a small translational noise; the translational drag (and so v0) is unchanged.
-# The fix IDs, damping time and seed stay the lecturer's. With the option off none of this applies.
+# The fix IDs, damping time and seed stay those of the reference script. With the option off none of this applies.
 ROT_NOISE_MARK = ("# ---- OPTIONAL rotational noise, added by Local LAMMPS Research Assistant "
                   "(changes the dynamics; off by default) ----")
 

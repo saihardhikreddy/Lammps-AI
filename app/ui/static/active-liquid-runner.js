@@ -1,4 +1,4 @@
-// Runner tab, "Lecturer: active liquid" mode. The form is built from /api/lecturer/schema and
+// Runner tab, "Active liquid" mode. The form is built from /api/active-liquid/schema and
 // every value is validated again on the server. The run itself goes through the existing
 // Runner (executeFromChat): same SSE stream, terminal and trajectory viewer. This file only
 // subscribes to its events (window.onRunnerEvent) for the stage indicator, progress and live thermo.
@@ -14,8 +14,8 @@
 
     let info = null;          // schema response
     let validateTimer = null;
-    let lastCheck = null;     // last /api/lecturer/validate result
-    let run = null;           // live state of the lecturer run in progress
+    let lastCheck = null;     // last /api/active-liquid/validate result
+    let run = null;           // live state of the active-liquid run in progress
     let plotColumn = "c_msd[4]";
 
     const token = () => window.__SESSION_TOKEN__ || "";
@@ -32,15 +32,15 @@
 
     // ── mode switch ──────────────────────────────────────────────────────────
     window.setRunnerMode = function (mode) {
-        const lecturer = mode === "lecturer";
-        $("runner-mode-generated").classList.toggle("active", !lecturer);
-        $("runner-mode-lecturer").classList.toggle("active", lecturer);
-        $("lect-panel").classList.toggle("hidden", !lecturer);
+        const active = mode === "active";
+        $("runner-mode-generated").classList.toggle("active", !active);
+        $("runner-mode-active").classList.toggle("active", active);
+        $("liq-panel").classList.toggle("hidden", !active);
         // No free-text script in this mode: the derived script is shown read-only instead
-        $("runner-load-script-btn").classList.toggle("hidden", lecturer);
+        $("runner-load-script-btn").classList.toggle("hidden", active);
         const eng = $("runner-engine-wrap");
-        if (eng) eng.classList.toggle("hidden", lecturer);  // the lecturer script always runs on the CPU build
-        if (lecturer && !info) load();
+        if (eng) eng.classList.toggle("hidden", active);  // the active-liquid script always runs on the CPU build
+        if (active && !info) load();
     };
 
     // ── form ─────────────────────────────────────────────────────────────────
@@ -51,13 +51,13 @@
     }
 
     function fieldHtml(e) {
-        const id = `lect-f-${e.name}`;
+        const id = `liq-f-${e.name}`;
         const range = e.type === "enum" ? "" :
             `${e.min_exclusive ? ">" : "≥"} ${e.min}, ≤ ${e.max}`;
         let input;
         if (e.type === "bool") {
             const warn = e.optional_dynamics
-                ? `<div class="text-[11px] text-amber-300 mt-1">Optional, off by default. Turning it on changes the lecturer's dynamics.</div>` : "";
+                ? `<div class="text-[11px] text-amber-300 mt-1">Optional, off by default. Turning it on changes the reference dynamics.</div>` : "";
             return `
           <label class="flex items-center gap-2 text-xs font-bold text-gray-200" for="${id}" title="${escapeHtml(e.help)}">
             <input id="${id}" type="checkbox"${e.default ? " checked" : ""} class="accent-fuchsia-500">
@@ -65,7 +65,7 @@
           </label>
           <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}</div>
           ${warn}
-          <div id="lect-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
+          <div id="liq-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
         }
         if (e.type === "enum") {
             input = `<select id="${id}" class="input-glass w-full font-mono text-xs">` +
@@ -74,11 +74,11 @@
         } else {
             const value = defaultText(e);
             input = `<input id="${id}" class="input-glass w-full font-mono text-xs" type="text" inputmode="decimal" spellcheck="false"
-                       value="${escapeHtml(value)}" placeholder="${e.default_confirmed || e.default !== null ? "" : (e.requires ? "e.g. from the lecturer" : "enter a value")}" aria-describedby="lect-e-${e.name}">`;
+                       value="${escapeHtml(value)}" placeholder="${e.default_confirmed || e.default !== null ? "" : (e.requires ? "e.g. 0.1" : "enter a value")}" aria-describedby="liq-e-${e.name}">`;
         }
         const hasDefault = e.default !== null && e.default !== undefined;
         const unconfirmed = e.default_confirmed || e.requires ? "" : hasDefault
-            ? `<div class="text-[11px] text-amber-300 mt-1">Project default ${escapeHtml(defaultText(e))}, not confirmed by the lecturer. Change it here for any run.</div>`
+            ? `<div class="text-[11px] text-amber-300 mt-1">Project default ${escapeHtml(defaultText(e))}. Change it here for any run.</div>`
             : `<div class="text-[11px] text-amber-300 mt-1">default unconfirmed. Enter a value.</div>`;
         return `
           <label class="flex justify-between gap-2 text-xs font-bold text-gray-200 mb-1" for="${id}" title="${escapeHtml(e.help)}">
@@ -89,22 +89,22 @@
           ${input}
           <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}${range ? ` <span class="font-mono text-gray-500">(${escapeHtml(range)})</span>` : ""}</div>
           ${unconfirmed}
-          <div id="lect-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
+          <div id="liq-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
     }
 
     function buildForm() {
-        const box = $("lect-fields");
+        const box = $("liq-fields");
         box.innerHTML = "";
         for (const e of info.schema) {
             const wrap = document.createElement("div");
-            wrap.id = `lect-w-${e.name}`;
+            wrap.id = `liq-w-${e.name}`;
             wrap.innerHTML = fieldHtml(e);
             box.appendChild(wrap);
-            const el = $(`lect-f-${e.name}`);
+            const el = $(`liq-f-${e.name}`);
             el.addEventListener("input", scheduleValidate);
             el.addEventListener("change", scheduleValidate);
         }
-        $("lect-f-rot_noise")?.addEventListener("change", syncOptional);
+        $("liq-f-rot_noise")?.addEventListener("change", syncOptional);
         syncOptional();
         scheduleValidate();
     }
@@ -114,17 +114,31 @@
     function syncOptional() {
         for (const e of info.schema) {
             if (!e.requires) continue;
-            const sw = $(`lect-f-${e.requires}`);
-            $(`lect-w-${e.name}`)?.classList.toggle("hidden", !(sw && sw.checked));
+            const sw = $(`liq-f-${e.requires}`);
+            $(`liq-w-${e.name}`)?.classList.toggle("hidden", !(sw && sw.checked));
         }
         renderScript();
     }
 
+    // Fill the form with the server's demo values (fields it does not list keep their defaults)
+    window.liqDemoValues = function () {
+        if (!info || !info.demo) return;
+        for (const e of info.schema) {
+            const el = $(`liq-f-${e.name}`);
+            if (!el) continue;
+            const v = e.name in info.demo ? info.demo[e.name] : e.default;
+            if (e.type === "bool") el.checked = !!v;
+            else el.value = v === null || v === undefined ? "" : defaultText({ ...e, default: v });
+        }
+        syncOptional();
+        scheduleValidate();
+    };
+
     // Put every field back to its schema default (the run form only; nothing is saved)
-    window.lectResetDefaults = function () {
+    window.liqResetDefaults = function () {
         if (!info) return;
         for (const e of info.schema) {
-            const el = $(`lect-f-${e.name}`);
+            const el = $(`liq-f-${e.name}`);
             if (!el) continue;
             if (e.type === "bool") el.checked = !!e.default;
             else el.value = defaultText(e);
@@ -136,7 +150,7 @@
     function values() {
         const out = {};
         for (const e of info.schema) {
-            const el = $(`lect-f-${e.name}`);
+            const el = $(`liq-f-${e.name}`);
             if (e.type === "bool") { out[e.name] = el.checked; continue; }
             const raw = el.value.trim();
             if (raw !== "") out[e.name] = raw;
@@ -145,7 +159,7 @@
     }
 
     function scheduleValidate() {
-        $("lect-run-btn").disabled = true;
+        $("liq-run-btn").disabled = true;
         clearTimeout(validateTimer);
         validateTimer = setTimeout(validateNow, 200);
     }
@@ -153,7 +167,7 @@
     async function validateNow() {
         let data;
         try {
-            ({ data } = await postJSON("/api/lecturer/validate", { params: values() }));
+            ({ data } = await postJSON("/api/active-liquid/validate", { params: values() }));
         } catch (err) {
             showError("Could not validate: " + err.message);
             return;
@@ -162,10 +176,10 @@
         for (const e of info.schema) {
             const msg = (data.errors || {})[e.name] || "";
             // An empty field with an unconfirmed default already shows that note under the input
-            $(`lect-e-${e.name}`).textContent = !e.default_confirmed && msg.startsWith("default unconfirmed") ? "" : msg;
+            $(`liq-e-${e.name}`).textContent = !e.default_confirmed && msg.startsWith("default unconfirmed") ? "" : msg;
         }
         renderEstimates(data);
-        $("lect-run-btn").disabled = !data.ok || !info.preflight.ok || !!run;
+        $("liq-run-btn").disabled = !data.ok || !info.preflight.ok || !!run;
         sweepSchedulePlan();
     }
 
@@ -193,20 +207,20 @@
         }
         if ((data.errors || {}).v0) rows.push(`<span class="text-red-300">${escapeHtml(data.errors.v0)}</span>`);
         for (const w of data.warnings || []) rows.push(`<span class="text-amber-300">⚠ ${escapeHtml(w)}</span>`);
-        $("lect-estimates").innerHTML = rows.map((r) => `<div>${r}</div>`).join("");
+        $("liq-estimates").innerHTML = rows.map((r) => `<div>${r}</div>`).join("");
     }
 
     function showError(msg) {
-        const el = $("lect-error");
+        const el = $("liq-error");
         el.textContent = msg || "";
         el.classList.toggle("hidden", !msg);
     }
 
     function renderScript() {
-        $("lect-script-name").textContent = info.script_name;
-        const rot = !!$("lect-f-rot_noise")?.checked && info.script_rot_noise;
+        $("liq-script-name").textContent = info.script_name;
+        const rot = !!$("liq-f-rot_noise")?.checked && info.script_rot_noise;
         const edited = new Set(rot ? info.edited_lines_rot_noise : info.edited_lines);
-        $("lect-script").innerHTML = (rot ? info.script_rot_noise : info.script).split("\n").map((line, i) => {
+        $("liq-script").innerHTML = (rot ? info.script_rot_noise : info.script).split("\n").map((line, i) => {
             const n = String(i + 1).padStart(3, " ");
             const cls = edited.has(i + 1) ? ' class="bg-amber-400/25 text-amber-100"' : "";
             return `<span${cls}><span class="text-gray-600 select-none">${n}  </span>${escapeHtml(line)}</span>`;
@@ -215,22 +229,22 @@
 
     async function load() {
         try {
-            const res = await fetch("/api/lecturer/schema", { headers: { "X-Session-Token": token() } });
+            const res = await fetch("/api/active-liquid/schema", { headers: { "X-Session-Token": token() } });
             info = await res.json();
             if (!res.ok) throw new Error(info.error || res.status);
         } catch (err) {
             info = null;
-            $("lect-fields").innerHTML = `<div class="text-xs text-red-300 font-mono">Could not load the lecturer schema: ${escapeHtml(err.message)}</div>`;
+            $("liq-fields").innerHTML = `<div class="text-xs text-red-300 font-mono">Could not load the active-liquid schema: ${escapeHtml(err.message)}</div>`;
             return;
         }
         const g = info.gpu || {};
         if (g.available) {
-            const note = $("lect-engine-note");
+            const note = $("liq-engine-note");
             note.textContent = `Engine: CPU. The GPU build is not used for this script: ${g.reason} ` +
                 "Measured on this machine: 24× slower at 1000 discs and no faster at 80 000. Parameter sweeps use all CPU cores instead.";
             note.classList.remove("hidden");
         }
-        const pre = $("lect-preflight");
+        const pre = $("liq-preflight");
         pre.classList.toggle("hidden", info.preflight.ok);
         pre.textContent = info.preflight.ok ? "" : info.preflight.error;
         buildForm();
@@ -240,22 +254,22 @@
     }
 
     // ── run, cancel ──────────────────────────────────────────────────────────
-    window.lectRun = function () {
+    window.liqRun = function () {
         if (!lastCheck || !lastCheck.ok) return;
         showError("");
         const params = values();
         run = { id: null, stage: null, verletRuns: 0, eqStartStep: null, total: lastCheck.estimates.total_steps,
                 header: null, series: {}, done: false };
         resetStages();
-        $("lect-run-btn").disabled = true;
-        $("lect-cancel-btn").classList.remove("hidden");
+        $("liq-run-btn").disabled = true;
+        $("liq-cancel-btn").classList.remove("hidden");
         executeFromChat(null, async () => {
-            const r = await postJSON("/api/lecturer/run", { params });
+            const r = await postJSON("/api/active-liquid/run", { params });
             if (!r.res.ok) {
                 run = null;
-                $("lect-cancel-btn").classList.add("hidden");
+                $("liq-cancel-btn").classList.add("hidden");
                 for (const [k, msg] of Object.entries(r.data.fields || {})) {
-                    const el = $(`lect-e-${k}`);
+                    const el = $(`liq-e-${k}`);
                     if (el) el.textContent = msg;
                 }
                 showError(r.data.error);
@@ -265,28 +279,28 @@
         });
     };
 
-    window.lectCancel = async function () {
+    window.liqCancel = async function () {
         if (!run || !run.id) return;
-        $("lect-cancel-btn").disabled = true;
+        $("liq-cancel-btn").disabled = true;
         const { data } = await postJSON("/api/run/cancel", { run_id: run.id });
         if (!data.success) showToast("Cancel: " + (data.error || "failed"), "error");
-        $("lect-cancel-btn").disabled = false;
+        $("liq-cancel-btn").disabled = false;
     };
 
     // ── stage indicator and progress from the console ────────────────────────
     function resetStages() {
         setStage(null);
-        $("lect-progress-fill").style.width = "0%";
-        $("lect-progress-text").textContent = "Starting…";
+        $("liq-progress-fill").style.width = "0%";
+        $("liq-progress-text").textContent = "Starting…";
         drawThermo();
     }
 
     function setStage(stage) {
         if (run) run.stage = stage;
         const idx = STAGES.indexOf(stage);
-        document.querySelectorAll("#lect-stages .lect-stage").forEach((el) => {
+        document.querySelectorAll("#liq-stages .liq-stage").forEach((el) => {
             const i = STAGES.indexOf(el.dataset.stage);
-            el.className = "lect-stage px-2 py-0.5 rounded border " + (
+            el.className = "liq-stage px-2 py-0.5 rounded border " + (
                 i < idx || stage === "done" ? "border-emerald-500/40 text-emerald-300 bg-emerald-500/10" :
                 i === idx ? "border-accent text-white bg-accent/20" : "border-white/10 text-gray-400");
         });
@@ -302,7 +316,7 @@
         }
         const toks = line.trim().split(/\s+/);
         if (toks[0] === "Step" && toks.length > 1) {
-            // only the lecturer's thermo_style (the minimizer prints its own default columns)
+            // only the reference script's thermo_style (the minimizer prints its own default columns)
             run.header = toks.includes("c_msd[4]") ? toks : null;
             return;
         }
@@ -315,9 +329,9 @@
         if (run.verletRuns >= 1 && run.eqStartStep === null) run.eqStartStep = step;
         if (run.eqStartStep !== null && run.total) {
             const done = Math.min(1, Math.max(0, (step - run.eqStartStep) / run.total));
-            $("lect-progress-fill").style.width = (100 * done).toFixed(1) + "%";
-            $("lect-progress-bar").setAttribute("aria-valuenow", (100 * done).toFixed(0));
-            $("lect-progress-text").textContent =
+            $("liq-progress-fill").style.width = (100 * done).toFixed(1) + "%";
+            $("liq-progress-bar").setAttribute("aria-valuenow", (100 * done).toFixed(0));
+            $("liq-progress-text").textContent =
                 `${run.stage === "production" ? "Production" : "Equilibration"}: step ${(step - run.eqStartStep).toLocaleString()} / ${run.total.toLocaleString()} ` +
                 `(${(100 * done).toFixed(1)}%), t = ${fmt((step - run.eqStartStep) * info.timestep)} τ`;
         }
@@ -329,7 +343,7 @@
         if (type === "start") { run.id = runId; return; }
         if (run.id !== runId) return;
         if (type === "handshake") {
-            if (payload.mode !== "lecturer_active_liquid") return;
+            if (payload.mode !== "active_liquid") return;
             const cmd = "lmp -in in.activeliquid.app -var … (see params.json)";
             const pre = $("runner-terminal-pre");
             if (pre) pre.innerText = pre.innerText.replace("lmp -in in.run -log log.lammps", cmd);
@@ -339,15 +353,15 @@
             if (type === "done") {
                 if (payload.status === "completed") {
                     setStage("done");
-                    $("lect-progress-fill").style.width = "100%";
-                    $("lect-progress-text").textContent = `Done in ${payload.runtime_seconds}s`;
+                    $("liq-progress-fill").style.width = "100%";
+                    $("liq-progress-text").textContent = `Done in ${payload.runtime_seconds}s`;
                 } else {
-                    $("lect-progress-text").textContent = `${(payload.status || "error").toUpperCase()}: ${payload.error || ""}`;
+                    $("liq-progress-text").textContent = `${(payload.status || "error").toUpperCase()}: ${payload.error || ""}`;
                 }
             }
             drawThermo();
             run = null;
-            $("lect-cancel-btn").classList.add("hidden");
+            $("liq-cancel-btn").classList.add("hidden");
             validateNow();
         }
     };
@@ -403,7 +417,7 @@
             txt = "Enter a_force and damp values (comma-separated, or start:stop:step).";
         } else {
             const runs = na * nd;
-            const check = await postJSON("/api/lecturer/validate", { params: { ...sweepBase(), a_force: 1, damp: 1 } }).catch(() => null);
+            const check = await postJSON("/api/active-liquid/validate", { params: { ...sweepBase(), a_force: 1, damp: 1 } }).catch(() => null);
             const steps = check && check.data.estimates ? check.data.estimates.total_steps : null;
             const waves = Math.ceil(runs / par);
             txt = `${na} × ${nd} = ${runs} runs, ${par} at a time (${waves} wave${waves > 1 ? "s" : ""})`;
@@ -428,7 +442,7 @@
         $("sweep-error").classList.add("hidden");
         const body = { params: sweepBase(), a_force: $("sweep-a_force").value, damp: $("sweep-damp").value,
                        parallel: parseInt($("sweep-parallel").value, 10) };
-        const { res, data } = await postJSON("/api/lecturer/sweep", body);
+        const { res, data } = await postJSON("/api/active-liquid/sweep", body);
         if (!res.ok) {
             $("sweep-error").textContent = `${data.error}: ` + Object.entries(data.fields || {}).map(([k, v]) => `${k}: ${v}`).join("; ");
             $("sweep-error").classList.remove("hidden");
@@ -444,12 +458,12 @@
 
     window.sweepCancel = async function () {
         if (!sweep) return;
-        await postJSON("/api/lecturer/sweep/cancel", { sweep_id: sweep.sweep_id });
+        await postJSON("/api/active-liquid/sweep/cancel", { sweep_id: sweep.sweep_id });
     };
 
     window.sweepCsv = async function () {
         if (!sweep) return;
-        const res = await fetch(`/api/lecturer/sweep?id=${encodeURIComponent(sweep.sweep_id)}&format=csv`,
+        const res = await fetch(`/api/active-liquid/sweep?id=${encodeURIComponent(sweep.sweep_id)}&format=csv`,
                                 { headers: { "X-Session-Token": token() } });
         const blob = await res.blob();
         const a = document.createElement("a");
@@ -463,7 +477,7 @@
     async function sweepPoll() {
         clearTimeout(sweepTimer);
         try {
-            const res = await fetch(`/api/lecturer/sweep?id=${encodeURIComponent(sweep.sweep_id)}`,
+            const res = await fetch(`/api/active-liquid/sweep?id=${encodeURIComponent(sweep.sweep_id)}`,
                                     { headers: { "X-Session-Token": token() } });
             if (res.ok) sweep = await res.json();
         } catch (e) { /* keep the last snapshot and try again */ }
@@ -502,7 +516,7 @@
     };
 
     function useRun(r) {
-        const set = (n, v) => { const e = $(`lect-f-${n}`); e.value = v; e.dispatchEvent(new Event("input")); };
+        const set = (n, v) => { const e = $(`liq-f-${n}`); e.value = v; e.dispatchEvent(new Event("input")); };
         set("a_force", r.a_force);
         set("damp", r.damp);
         showToast(`Loaded a_force = ${r.a_force}, damp = ${r.damp} into the form`);
@@ -572,9 +586,9 @@
 
     // ── live thermo plot ─────────────────────────────────────────────────────
     function buildThermoModes() {
-        $("lect-thermo-modes").innerHTML = PLOT_COLUMNS.map((c) =>
+        $("liq-thermo-modes").innerHTML = PLOT_COLUMNS.map((c) =>
             `<button type="button" class="pill-tab-btn${c === plotColumn ? " active" : ""}" data-col="${escapeHtml(c)}">${escapeHtml(THERMO_LABELS[c] || c)}</button>`).join("");
-        $("lect-thermo-modes").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+        $("liq-thermo-modes").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
             plotColumn = b.dataset.col;
             buildThermoModes();
             drawThermo();
@@ -590,7 +604,7 @@
 
     let lastSeries = {};
     function drawThermo() {
-        const canvas = $("lect-thermo-canvas");
+        const canvas = $("liq-thermo-canvas");
         if (!canvas) return;
         if (run) lastSeries = run.series;
         const ctx = canvas.getContext("2d");

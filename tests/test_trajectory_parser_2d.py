@@ -1,4 +1,4 @@
-"""Header-driven dump parsing: 2D lecturer dumps, column selection, partial frames, 3D legacy dumps."""
+"""Header-driven dump parsing: 2D active-liquid dumps, column selection, partial frames, 3D legacy dumps."""
 import base64
 import struct
 import tempfile
@@ -7,15 +7,15 @@ from pathlib import Path
 
 from app.lammps.trajectory_parser import parse_dump_frames, frame_payload, VIEWER_COLUMNS_2D
 
-LECTURER_HEADER = ("ITEM: ATOMS id type x y xs ys xu yu vx vy mux muy c_lstress[1] c_lstress[2] c_lstress[4] "
+ACTIVE_LIQUID_HEADER = ("ITEM: ATOMS id type x y xs ys xu yu vx vy mux muy c_lstress[1] c_lstress[2] c_lstress[4] "
                    "f_f5[1] f_f5[2] c_peratom")
 
 
-def lecturer_frame(step, rows):
+def active_liquid_frame(step, rows):
     lines = ["ITEM: TIMESTEP", str(step), "ITEM: NUMBER OF ATOMS", str(len(rows)),
              "ITEM: BOX BOUNDS pp pp pp", "0.0000000000000000e+00 4.8353700000000003e+01",
              "0.0000000000000000e+00 4.8353700000000003e+01", "-1.0000000000000001e-01 1.0000000000000001e-01",
-             LECTURER_HEADER]
+             ACTIVE_LIQUID_HEADER]
     for i, (x, y) in enumerate(rows, 1):
         # id type x y xs ys xu yu vx vy mux muy sxx syy sxy psi6re psi6im pe
         lines.append(f"{i} 1 {x} {y} {x / 48.3537} {y / 48.3537} {x - 967.074} {y} 0.3 -0.4 0.6 0.8 "
@@ -23,20 +23,20 @@ def lecturer_frame(step, rows):
     return "\n".join(lines) + "\n"
 
 
-class TestLecturer2D(unittest.TestCase):
+class TestActiveLiquid2D(unittest.TestCase):
     def setUp(self):
         self.dir = Path(tempfile.mkdtemp())
         self.dump = self.dir / "dump.activeliquid.lammpstrj"
 
     def test_columns_from_header_and_2d_detection(self):
-        self.dump.write_text(lecturer_frame(100, [(1.0, 2.0), (3.5, 4.5)]), encoding="utf-8")
+        self.dump.write_text(active_liquid_frame(100, [(1.0, 2.0), (3.5, 4.5)]), encoding="utf-8")
         frames, off = parse_dump_frames(self.dump, 0, columns=VIEWER_COLUMNS_2D)
         self.assertEqual(len(frames), 1)
         fr = frames[0]
         self.assertEqual(fr["dimension"], 2)
         self.assertEqual(fr["timestep"], 100)
         self.assertEqual(fr["box"][0], [0.0, 48.3537])
-        self.assertEqual(fr["columns_available"], LECTURER_HEADER.split()[2:])
+        self.assertEqual(fr["columns_available"], ACTIVE_LIQUID_HEADER.split()[2:])
         self.assertEqual(fr["missing_columns"], [])
         self.assertEqual(list(fr["fields"]), list(VIEWER_COLUMNS_2D))
         self.assertEqual(fr["fields"]["x"].typecode, "f")  # Float32
@@ -48,18 +48,18 @@ class TestLecturer2D(unittest.TestCase):
         self.assertEqual(off, self.dump.stat().st_size)
 
     def test_legacy_records_for_2d_use_wrapped_xy_and_zero_z(self):
-        self.dump.write_text(lecturer_frame(0, [(1.0, 2.0)]), encoding="utf-8")
+        self.dump.write_text(active_liquid_frame(0, [(1.0, 2.0)]), encoding="utf-8")
         frames, _ = parse_dump_frames(self.dump, 0)
         atom = frames[0]["atoms"][0]
         self.assertEqual((atom["x"], atom["y"], atom["z"]), (1.0, 2.0, 0.0))  # z is not xs
 
     def test_incomplete_trailing_frame_withheld_then_picked_up(self):
-        full = lecturer_frame(100, [(1.0, 2.0), (3.0, 4.0)]) + lecturer_frame(200, [(1.1, 2.1), (3.1, 4.1)])
+        full = active_liquid_frame(100, [(1.0, 2.0), (3.0, 4.0)]) + active_liquid_frame(200, [(1.1, 2.1), (3.1, 4.1)])
         cut = full.rindex("\n2 1 ")  # second frame missing its last atom line
         self.dump.write_text(full[:cut + 1], encoding="utf-8")
         frames, off = parse_dump_frames(self.dump, 0, columns=("id", "x"))
         self.assertEqual([f["timestep"] for f in frames], [100])
-        self.assertEqual(off, len(lecturer_frame(100, [(1.0, 2.0), (3.0, 4.0)]).encode()))
+        self.assertEqual(off, len(active_liquid_frame(100, [(1.0, 2.0), (3.0, 4.0)]).encode()))
         # a half-written line (no newline yet) must not be taken as complete
         with open(self.dump, "a", encoding="utf-8") as f:
             f.write(full[cut + 1:-5])
@@ -73,7 +73,7 @@ class TestLecturer2D(unittest.TestCase):
         self.assertEqual(off3, len(full.encode()))
 
     def test_missing_optional_column_falls_back(self):
-        text = lecturer_frame(0, [(1.0, 2.0)]).replace(" c_peratom", "")
+        text = active_liquid_frame(0, [(1.0, 2.0)]).replace(" c_peratom", "")
         text = text.replace(" -0.5 0.01\n", " -0.5\n")
         self.dump.write_text(text, encoding="utf-8")
         frames, _ = parse_dump_frames(self.dump, 0, columns=VIEWER_COLUMNS_2D)
@@ -92,7 +92,7 @@ class TestLecturer2D(unittest.TestCase):
         self.assertEqual((frames[0]["atoms"][0]["x"], frames[0]["atoms"][0]["y"]), (2.5, 0.0))
 
     def test_payload_is_float32_base64(self):
-        self.dump.write_text(lecturer_frame(0, [(1.0, 2.0), (3.5, 4.5)]), encoding="utf-8")
+        self.dump.write_text(active_liquid_frame(0, [(1.0, 2.0), (3.5, 4.5)]), encoding="utf-8")
         frames, _ = parse_dump_frames(self.dump, 0, columns=("id", "x"))
         p = frame_payload(frames[0])
         self.assertEqual(p["fields_encoding"], "float32-le-base64")

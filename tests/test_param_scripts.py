@@ -15,7 +15,7 @@ def _source():
     return ps._entry("active-liquid")[2]
 
 
-# The edited lecturer script lives in simulations/param_scripts/active-liquid/, which is
+# The edited reference script lives in simulations/param_scripts/active-liquid/, which is
 # git-ignored local state: tests that read it are skipped on a checkout that does not have it.
 HAVE_SCRIPT = (ps.PARAM_SCRIPTS_DIR / "active-liquid" / "in.activeliquid").exists()
 needs_script = unittest.skipUnless(HAVE_SCRIPT, "simulations/param_scripts/active-liquid/ is not present (untracked)")

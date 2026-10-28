@@ -1,4 +1,4 @@
-"""Static checks on the Runner UI files: 2D viewer wiring and the labelling rules for the lecturer model."""
+"""Static checks on the Runner UI files: 2D viewer wiring and the labelling rules for the active-liquid model."""
 import re
 import unittest
 from pathlib import Path
@@ -6,15 +6,15 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parent.parent / "app" / "ui" / "static"
 
 
-class TestLecturerUILabels(unittest.TestCase):
+class TestActiveLiquidUILabels(unittest.TestCase):
     def setUp(self):
         self.viewer2d = (STATIC / "trajectory-viewer-2d.js").read_text(encoding="utf-8")
-        self.lecturer = (STATIC / "lecturer-runner.js").read_text(encoding="utf-8")
+        self.runner_js = (STATIC / "active-liquid-runner.js").read_text(encoding="utf-8")
         self.index = (STATIC / "index.html").read_text(encoding="utf-8")
 
     def test_2d_viewer_is_loaded_and_has_its_canvas(self):
         self.assertIn('<script src="trajectory-viewer-2d.js"></script>', self.index)
-        self.assertIn('<script src="lecturer-runner.js"></script>', self.index)
+        self.assertIn('<script src="active-liquid-runner.js"></script>', self.index)
         self.assertIn('id="trajectory-canvas-2d"', self.index)
 
     def test_virial_is_not_called_pressure(self):
@@ -30,12 +30,12 @@ class TestLecturerUILabels(unittest.TestCase):
         self.assertFalse([l for l in labels if "temperature" in l.lower()])
 
     def test_msd_total_label_and_wrapped_coordinates(self):
-        self.assertIn('"c_msd[4]": "MSD (total)"', self.lecturer)
+        self.assertIn('"c_msd[4]": "MSD (total)"', self.runner_js)
         self.assertIn("fields.x", self.viewer2d)
         self.assertNotIn("fields.xu", self.viewer2d)
 
     def test_model_not_labelled_abp_or_mips(self):
-        for text in (self.viewer2d, self.lecturer, self.index):
+        for text in (self.viewer2d, self.runner_js, self.index):
             visible = re.sub(r"mips\.ss\.1000\.2026", "", text)  # the data file name is allowed
             self.assertNotRegex(visible, r"\bABP\b|\bMIPS\b|active Brownian")
 
@@ -49,7 +49,7 @@ class TestRunWithoutWebGL2(unittest.TestCase):
 
     def setUp(self):
         self.app = (STATIC / "app.js").read_text(encoding="utf-8")
-        self.lecturer = (STATIC / "lecturer-runner.js").read_text(encoding="utf-8")
+        self.runner_js = (STATIC / "active-liquid-runner.js").read_text(encoding="utf-8")
 
     def test_3d_viewer_without_gl_is_not_installed(self):
         body = self.app.split("function initTrajViewerIfNeeded()", 1)[1].split("\n}\n", 1)[0]
@@ -61,18 +61,18 @@ class TestRunWithoutWebGL2(unittest.TestCase):
         self.assertRegex(body, r"try \{\s*window\.traj2DViewer = new ActiveLiquidViewer2D")
 
     def test_unconfirmed_default_note_is_not_repeated_as_an_error(self):
-        self.assertIn('msg.startsWith("default unconfirmed")', self.lecturer)
+        self.assertIn('msg.startsWith("default unconfirmed")', self.runner_js)
 
     def test_reset_to_defaults_button(self):
         index = (STATIC / "index.html").read_text(encoding="utf-8")
-        self.assertIn('onclick="lectResetDefaults()"', index)
-        self.assertIn("window.lectResetDefaults = function", self.lecturer)
-        self.assertIn("not confirmed by the lecturer", self.lecturer)
+        self.assertIn('onclick="liqResetDefaults()"', index)
+        self.assertIn("window.liqResetDefaults = function", self.runner_js)
+        self.assertNotIn("lecturer", self.runner_js.lower())
 
     def test_rotational_noise_switch_is_optional_and_labelled(self):
-        self.assertIn('if (e.type === "bool")', self.lecturer)
-        self.assertIn("Turning it on changes the lecturer's dynamics", self.lecturer)
-        self.assertIn("info.script_rot_noise", self.lecturer)
+        self.assertIn('if (e.type === "bool")', self.runner_js)
+        self.assertIn("Turning it on changes the reference dynamics", self.runner_js)
+        self.assertIn("info.script_rot_noise", self.runner_js)
 
 
 class Test2DViewerLayout(unittest.TestCase):
@@ -89,3 +89,23 @@ class Test2DViewerLayout(unittest.TestCase):
         self.assertIn('show("btn-traj-run-sim", !is2d)', body)
         self.assertIn('show("traj-sim-preset-select", !is2d)', body)
         self.assertIn("2D Trajectory Viewer", body)
+
+
+class TestNoLecturerWording(unittest.TestCase):
+    """The app, README and docs describe the active-liquid model without reference to a lecturer."""
+
+    def test_no_lecturer_in_user_facing_files(self):
+        root = STATIC.parent.parent.parent
+        files = [*STATIC.glob("*.html"), *STATIC.glob("*.js"), root / "README.md", *(root / "docs").glob("*.md"),
+                 *(root / "app").rglob("*.py")]
+        hits = [str(f.relative_to(root)) for f in files if "lecturer" in f.read_text(encoding="utf-8").lower()]
+        self.assertEqual(hits, [])
+
+
+class TestDemoButton(unittest.TestCase):
+    def test_demo_button_fills_from_server_values(self):
+        index = (STATIC / "index.html").read_text(encoding="utf-8")
+        js = (STATIC / "active-liquid-runner.js").read_text(encoding="utf-8")
+        self.assertIn('onclick="liqDemoValues()"', index)
+        self.assertIn("window.liqDemoValues = function", js)
+        self.assertIn("info.demo", js)

@@ -18,17 +18,17 @@ from app.lammps.ovito_renderer import render_final_frame
 from app.lammps.parser import ThermoParser
 from app.chatbot.memory import ConversationMemory
 from app.lammps.validator import is_escaping_path, ScriptValidator
-from app.lammps import lecturer_params
+from app.lammps import active_liquid_params
 from app.lammps import accel
-from app.lammps.lecturer_script import build_app_script, add_rotational_noise, APP_SCRIPT_NAME
+from app.lammps.active_liquid_script import build_app_script, add_rotational_noise, APP_SCRIPT_NAME
 
 SYNTHETIC_ENGINE_NAME = "Local MD Physics Engine (100% Offline)"
 MAX_RETAINED_RUNS = 20
 TERMINAL_STATUSES = ("completed", "error", "timeout", "cancelled")
 CANCEL_GRACE_SECONDS = 5.0
-LECTURER_MODE = "lecturer_active_liquid"
-LECTURER_REQUIRED_PACKAGES = ("DIPOLE", "BROWNIAN")
-NO_BINARY_ERROR = "Lecturer script requires a real LAMMPS binary."
+ACTIVE_LIQUID_MODE = "active_liquid"
+ACTIVE_LIQUID_REQUIRED_PACKAGES = ("DIPOLE", "BROWNIAN")
+NO_BINARY_ERROR = "The active-liquid script requires a real LAMMPS binary."
 
 # Global registry for active and completed runs
 _run_states: Dict[str, Dict[str, Any]] = {}
@@ -391,8 +391,8 @@ class SimulationRunner:
             return None, "Security restriction: Invalid run_id path traversal."
         return work_dir, None
 
-    def lecturer_preflight(self) -> Dict[str, Any]:
-        """Binary + package check for the lecturer script, from the cached `lmp -h`. Never synthetic."""
+    def active_liquid_preflight(self) -> Dict[str, Any]:
+        """Binary + package check for the active-liquid script, from the cached `lmp -h`. Never synthetic."""
         if self.custom_executable == "builtin":
             return {"ok": False, "error": NO_BINARY_ERROR}
         det = detect_lammps(self.custom_executable)
@@ -400,42 +400,42 @@ class SimulationRunner:
         if not exe:
             return {"ok": False, "error": NO_BINARY_ERROR}
         installed = {p.upper() for p in det.get("packages") or []}
-        missing = [p for p in LECTURER_REQUIRED_PACKAGES if p not in installed]
+        missing = [p for p in ACTIVE_LIQUID_REQUIRED_PACKAGES if p not in installed]
         if missing:
             return {"ok": False, "executable": exe, "missing_packages": missing,
                     "error": (f"The installed LAMMPS ({Path(exe.split(':', 1)[-1]).name}) lacks the "
                               f"{' and '.join(missing)} package{'s' if len(missing) > 1 else ''}, which the "
-                              f"lecturer script needs (atom_style dipole, fix propel/self). Install or build "
+                              f"active-liquid script needs (atom_style dipole, fix propel/self). Install or build "
                               f"LAMMPS with {', '.join(missing)} enabled.")}
         return {"ok": True, "executable": exe}
 
-    def run_lecturer(self, params: Dict[str, Any], run_id: Optional[str] = None,
-                     conversation_id: str = "lecturer", sync: bool = False,
+    def run_active_liquid(self, params: Dict[str, Any], run_id: Optional[str] = None,
+                     conversation_id: str = "active_liquid", sync: bool = False,
                      stream_frames: bool = True, render: bool = True) -> Dict[str, Any]:
-        """Run mode lecturer_active_liquid: validated params -> sandbox -> real LAMMPS only."""
-        checked = lecturer_params.validate(params)
+        """Run mode active_liquid: validated params -> sandbox -> real LAMMPS only."""
+        checked = active_liquid_params.validate(params)
         if not checked["ok"]:
             return {"success": False, "error": "Invalid parameter values", "fields": checked["errors"]}
         values = checked["values"]
 
-        run_id = run_id or f"lecturer_{int(time.time())}_{random.getrandbits(24):06x}"
+        run_id = run_id or f"active_liquid_{int(time.time())}_{random.getrandbits(24):06x}"
         work_dir, err = self._resolve_work_dir(run_id)
         if err:
             return {"success": False, "error": err}
 
-        pre = self.lecturer_preflight()
+        pre = self.active_liquid_preflight()
         if not pre["ok"]:
             return {"success": False, "error": pre["error"], "missing_packages": pre.get("missing_packages", [])}
 
-        assets = lecturer_params.ASSETS_DIR
-        original = (assets / lecturer_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
+        assets = active_liquid_params.ASSETS_DIR
+        original = (assets / active_liquid_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
         app_text = build_app_script(original)
         if values.get("rot_noise"):
             app_text = add_rotational_noise(app_text)  # opt-in; changes the dynamics
 
         # Sandbox: helper lists unchanged, data file as a z = 0 run copy, derived script
         work_dir.mkdir(parents=True, exist_ok=True)
-        for name in lecturer_params.HELPER_FILES:
+        for name in active_liquid_params.HELPER_FILES:
             shutil.copy2(assets / name, work_dir / name)
         data_src = assets / values["input"]
         data_text = data_src.read_text(encoding="utf-8")
@@ -445,31 +445,31 @@ class SimulationRunner:
         script_path = work_dir / APP_SCRIPT_NAME
         script_path.write_text(app_text, encoding="utf-8")
 
-        cmd = lecturer_params.build_command(pre["executable"], values, input_name=data_name)
+        cmd = active_liquid_params.build_command(pre["executable"], values, input_name=data_name)
         var_values = {cmd[i + 1]: cmd[i + 2] for i, a in enumerate(cmd) if a == "-var"}
-        check = ScriptValidator().validate_lecturer_script(
-            app_text, allowed_inputs={data_name, *lecturer_params.HELPER_FILES}, variables=var_values)
+        check = ScriptValidator().validate_active_liquid_script(
+            app_text, allowed_inputs={data_name, *active_liquid_params.HELPER_FILES}, variables=var_values)
         if not check["valid"]:
-            return {"success": False, "error": "Lecturer script failed the security scan: " + "; ".join(check["errors"])}
+            return {"success": False, "error": "Active-liquid script failed the security scan: " + "; ".join(check["errors"])}
 
         script_sha = hashlib.sha256(app_text.encode("utf-8")).hexdigest()
-        (work_dir / "params.json").write_text(lecturer_params.params_record(values, script_sha, {
+        (work_dir / "params.json").write_text(active_liquid_params.params_record(values, script_sha, {
             "original_sha256": hashlib.sha256(original.encode("utf-8")).hexdigest(),
-            "model": ("lecturer model + optional rotational noise (dynamics changed)" if values.get("rot_noise")
-                      else "lecturer model (dynamics unchanged)"),
+            "model": ("reference model + optional rotational noise (dynamics changed)" if values.get("rot_noise")
+                      else "reference model (dynamics unchanged)"),
             "input_asset": values["input"], "input_run_copy": data_name,
             "input_run_copy_note": ("z coordinate set to 0 (2D; LAMMPS rejects non-zero z in 2D data files)"
                                     if data_name != values["input"] else "unchanged copy"),
             "command": cmd[1:], "estimates": checked["estimates"]}) + "\n", encoding="utf-8")
 
-        launch = {"mode": LECTURER_MODE, "executable": pre["executable"], "lmp_args": cmd[1:],
-                  "dump_name": lecturer_params.DUMP_FILE, "no_synthetic": True, "columns": VIEWER_COLUMNS_2D,
+        launch = {"mode": ACTIVE_LIQUID_MODE, "executable": pre["executable"], "lmp_args": cmd[1:],
+                  "dump_name": active_liquid_params.DUMP_FILE, "no_synthetic": True, "columns": VIEWER_COLUMNS_2D,
                   "stream_frames": stream_frames, "render": render}
         extra = {"params": values, "estimates": checked["estimates"], "warnings": checked["warnings"],
                  "total_steps": checked["estimates"].get("total_steps")}
         res = self._launch(run_id, work_dir, script_path, app_text, "lj", ["element"],
-                           {"system": ("Active liquid (lecturer model + rotational noise)" if values.get("rot_noise")
-                                       else "Active liquid (lecturer model)"),
+                           {"system": ("Active liquid (reference model + rotational noise)" if values.get("rot_noise")
+                                       else "Active liquid (reference model)"),
                             "types": {"1": {"name": "disc", "color": "#38bdf8", "radius": 0.5}},
                             "dimension": 2},
                            conversation_id, sync, launch=launch, extra_state=extra)
@@ -488,7 +488,7 @@ class SimulationRunner:
     ):
         """Worker thread executing the real binary or built-in engine.
 
-        launch (lecturer mode): {"executable", "lmp_args", "dump_name", "no_synthetic"}; the script
+        launch (active-liquid mode): {"executable", "lmp_args", "dump_name", "no_synthetic"}; the script
         and its inputs are already in work_dir and the synthetic engine is never used.
         """
         start_time = time.time()
@@ -704,7 +704,7 @@ class SimulationRunner:
                         })
 
         elif launch and launch.get("no_synthetic"):
-            # Never reached through run_lecturer (it checks first); kept as a hard stop
+            # Never reached through run_active_liquid (it checks first); kept as a hard stop
             with _run_states_lock:
                 if run_id in _run_states:
                     _run_states[run_id].update({"status": "error", "returncode": -1, "error": NO_BINARY_ERROR})

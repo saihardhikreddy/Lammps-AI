@@ -17,12 +17,12 @@ from app.chatbot.router import ChatbotRouter
 from app.lammps.detector import detect_lammps
 from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, TERMINAL_STATUSES
 from app.lammps import param_scripts
-from app.lammps import lecturer_params
+from app.lammps import active_liquid_params
 from app.lammps import sweep as sweeps
 from app.lammps import accel
 from app.lammps.trajectory_parser import frame_payload
 from app.env_file import update_env_file  # noqa: F401  (re-exported for older imports)
-from app.lammps.lecturer_script import build_app_script, add_rotational_noise, app_edit_lines, APP_SCRIPT_NAME
+from app.lammps.active_liquid_script import build_app_script, add_rotational_noise, app_edit_lines, APP_SCRIPT_NAME
 
 # Core singletons
 router = ChatbotRouter()
@@ -159,7 +159,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"tree": router.workspace_indexer.get_workspace_tree()})
             return
 
-        # 5b. Lecturer scripts with editable variable lines (Parameter Runs tab)
+        # 5b. Reference scripts with editable variable lines (Parameter Runs tab)
         if path == "/api/param-scripts":
             if not self._has_valid_token():
                 self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
@@ -167,16 +167,16 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"scripts": param_scripts.list_scripts()})
             return
 
-        # 5c. Lecturer active-liquid mode: parameter schema, derived script and preflight
-        if path == "/api/lecturer/schema":
+        # 5c. Active-liquid mode: parameter schema, derived script and preflight
+        if path == "/api/active-liquid/schema":
             if not self._has_valid_token():
                 self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
                 return
-            self._handle_lecturer_schema()
+            self._handle_active_liquid_schema()
             return
 
         # 5d. Parameter sweep status (and CSV export)
-        if path == "/api/lecturer/sweep":
+        if path == "/api/active-liquid/sweep":
             if not self._has_valid_token():
                 self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
                 return
@@ -274,21 +274,21 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                              "estimated_atoms": accel.estimate_atoms(script)})
             return
 
-        # 2b. Parameter run of a lecturer script (validated values -> edited copy in the run folder)
+        # 2b. Parameter run of a reference script (validated values -> edited copy in the run folder)
         if path == "/api/param-scripts/run":
             self._handle_param_run(data)
             return
 
-        # 2c. Lecturer active-liquid mode (values validated server-side again in the runner)
-        if path == "/api/lecturer/validate":
-            self._send_json(lecturer_params.validate(data.get("params")))
+        # 2c. Active-liquid mode (values validated server-side again in the runner)
+        if path == "/api/active-liquid/validate":
+            self._send_json(active_liquid_params.validate(data.get("params")))
             return
-        if path == "/api/lecturer/run":
-            self._handle_lecturer_run(data)
+        if path == "/api/active-liquid/run":
+            self._handle_active_liquid_run(data)
             return
 
         # 2e. Parameter sweeps (grid of a_force x damp, run in parallel)
-        if path == "/api/lecturer/sweep":
+        if path == "/api/active-liquid/sweep":
             try:
                 sw = sweep_manager.start(data.get("params") or {}, data.get("a_force"), data.get("damp"),
                                          data.get("parallel"))
@@ -297,7 +297,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                 return
             self._send_json({"sweep_id": sw.id, "total": len(sw.runs), "parallel": sw.parallel})
             return
-        if path == "/api/lecturer/sweep/cancel":
+        if path == "/api/active-liquid/sweep/cancel":
             sweep_id = data.get("sweep_id")
             ok = isinstance(sweep_id, str) and sweep_manager.cancel(sweep_id)
             self._send_json({"success": bool(ok)}, status=200 if ok else 409)
@@ -554,12 +554,13 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                          "viewer": prepared["viewer"],
                          "message": "Simulation started. Stream output via /api/run/stream."})
 
-    def _handle_lecturer_schema(self):
-        original = (lecturer_params.ASSETS_DIR / lecturer_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
+    def _handle_active_liquid_schema(self):
+        original = (active_liquid_params.ASSETS_DIR / active_liquid_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
         app_text = build_app_script(original)
-        pre = runner.lecturer_preflight()
+        pre = runner.active_liquid_preflight()
         self._send_json({
-            "schema": lecturer_params.schema(),
+            "schema": active_liquid_params.schema(),
+            "demo": active_liquid_params.DEMO_VALUES,
             "script_name": APP_SCRIPT_NAME,
             "script": app_text,
             "edited_lines": app_edit_lines(original, app_text),
@@ -567,21 +568,21 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "script_rot_noise": add_rotational_noise(app_text),
             "edited_lines_rot_noise": app_edit_lines(original, add_rotational_noise(app_text)),
             "preflight": {"ok": pre["ok"], "error": pre.get("error"), "missing_packages": pre.get("missing_packages", [])},
-            "timestep": lecturer_params.TIMESTEP,
-            "frame_warning": lecturer_params.FRAME_WARNING,
-            "max_step_displacement": lecturer_params.MAX_STEP_DISPLACEMENT,
+            "timestep": active_liquid_params.TIMESTEP,
+            "frame_warning": active_liquid_params.FRAME_WARNING,
+            "max_step_displacement": active_liquid_params.MAX_STEP_DISPLACEMENT,
             "gpu": accel.gpu_readiness(app_text),
             "sweep": {"cpu_count": sweeps.CPU_COUNT, "default_parallel": sweeps.DEFAULT_PARALLEL,
                       "max_runs": sweeps.MAX_SWEEP_RUNS, "max_values_per_axis": sweeps.MAX_VALUES_PER_AXIS},
         })
 
-    def _handle_lecturer_run(self, data: dict):
+    def _handle_active_liquid_run(self, data: dict):
         params = data.get("params")
-        checked = lecturer_params.validate(params)
+        checked = active_liquid_params.validate(params)
         if not checked["ok"]:
             self._send_json({"error": "Invalid parameter values", "fields": checked["errors"]}, status=400)
             return
-        res = runner.run_lecturer(params, conversation_id="lecturer", sync=False)
+        res = runner.run_active_liquid(params, conversation_id="active_liquid", sync=False)
         if not res.get("success"):
             self._send_json({"error": res.get("error", "Run failed to start"), "fields": res.get("fields", {}),
                              "missing_packages": res.get("missing_packages", [])}, status=400)

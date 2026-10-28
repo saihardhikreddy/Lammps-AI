@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report-only diagnostics for a lecturer active-liquid run folder (standard library only).
+"""Report-only diagnostics for an active-liquid run folder (standard library only).
 
 Usage: python scripts/active_liquid_diagnostics.py simulations/runs/<run_id>
 

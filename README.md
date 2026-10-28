@@ -195,14 +195,14 @@ The server binds to `127.0.0.1` by default and is meant for local, single-user u
 - **Timeout**: runs are killed, together with any child processes, after `LAMMPS_EXECUTION_TIMEOUT` seconds.
 - **Cloud use is opt-in**: nothing leaves the machine unless a Gemini API key is configured, and then only questions routed to Gemini (never script generation for supported liquids).
 
-> **Parameter runs need the lecturer's active-liquid files**, which are not included in this
+> **Parameter runs need the active-liquid reference files**, which are not included in this
 > repository. Copy `in.activeliquid`, `mips.ss.1000.2026`, `xl2` and `xlog.dt` into
 > `simulations/param_scripts/active-liquid/` before using parameter runs or running the
 > parameter-run tests.
 
-### 7. Lecturer assets
+### 7. Reference assets
 
-`app/assets/lecturer/` holds the lecturer's active-liquid files exactly as received:
+`app/assets/active_liquid/` holds the reference active-liquid files exactly as received:
 
 | File | What it is |
 |---|---|
@@ -211,15 +211,15 @@ The server binds to `127.0.0.1` by default and is meant for local, single-user u
 | `xlog.dt`, `xl2` | Log-spaced integer lists the script opens with `variable … file` (not otherwise used, but they must exist in the run folder) |
 
 These files are used **unmodified**. `MANIFEST.json` records each file's SHA-256 and size, and
-`tests/test_lecturer_assets.py` fails if any of them changes. The app never writes into this
+`tests/test_active_liquid_assets.py` fails if any of them changes. The app never writes into this
 folder: for every run it derives a run copy (`in.activeliquid.app`, see
-[Lecturer active-liquid mode](#8-lecturer-active-liquid-mode)) inside that run's own sandbox folder.
+[Active-liquid mode](#8-active-liquid-mode)) inside that run's own sandbox folder.
 
-### 8. Lecturer active-liquid mode
+### 8. Active-liquid mode
 
 **What it does.** The Runner tab has a mode switch: *Generated script* (the existing behaviour) and
-*Lecturer: active liquid*. The lecturer mode runs the lecturer's 2D active-liquid script
-(`app/assets/lecturer/in.activeliquid`; "active liquid (lecturer model)") on a real LAMMPS binary.
+*Active liquid*. This mode runs the reference 2D active-liquid script
+(`app/assets/active_liquid/in.activeliquid`; "active liquid (reference model)") on a real LAMMPS binary.
 The script is never edited by hand: for each run the app derives `in.activeliquid.app` in the run's
 sandbox folder, passes the parameters with `lmp -var`, streams the console, thermo and trajectory
 live, and shows the trajectory in a 2D viewer. Every run folder contains `params.json` (validated
@@ -229,10 +229,10 @@ values, SHA-256 of the derived and original scripts, the exact `lmp` arguments).
 The app checks the cached `lmp -h` output before starting and names any missing package.
 
 **No synthetic fallback.** Without a LAMMPS binary this mode stops with
-"Lecturer script requires a real LAMMPS binary." The built-in synthetic engine is never used here.
+"The active-liquid script requires a real LAMMPS binary." The built-in synthetic engine is never used here.
 
 **The derived script `in.activeliquid.app`** is the original plus exactly these output-control edits
-(`app/lammps/lecturer_script.py`; each must match exactly once or the run is refused):
+(`app/lammps/active_liquid_script.py`; each must match exactly once or the run is refused):
 
 1. a marked header defining `nequil` (500000), `nprod` (100000), `dump_every` (50) and
    `thermo_every` (100) as `index` variables, so `-var` overrides them and without overrides the
@@ -253,22 +253,22 @@ gets `mips.ss.1000.2026.z0`, identical except that the z column of the Atoms sec
 share one z and `fix enforce2d` keeps it fixed, so this does not change the dynamics. The original
 asset is unchanged.
 
-**Parameters** (`app/lammps/lecturer_params.py`; validated again on the server):
+**Parameters** (`app/lammps/active_liquid_params.py`; validated again on the server):
 
 | Name | Type | Range | Default | Meaning |
 |---|---|---|---|---|
-| `a_force` | float | > 0, ≤ 50 | 1.0 (project default, not lecturer-confirmed) | Self-propulsion force magnitude (LJ force units) |
-| `damp` | float | > 0, ≤ 100 | 1.0 (project default, not lecturer-confirmed) | Langevin damping time (LJ time). T = 0, so drag only |
+| `a_force` | float | > 0, ≤ 50 | 1.0 (project default) | Self-propulsion force magnitude (LJ force units) |
+| `damp` | float | > 0, ≤ 100 | 1.0 (project default) | Langevin damping time (LJ time). T = 0, so drag only |
 | `nequil` | int | 1 000 – 5 000 000 | 500 000 | Equilibration steps (not dumped) |
 | `nprod` | int | 1 000 – 2 000 000 | 100 000 | Production steps (dumped) |
 | `dump_every` | int | 10 – 100 000 | 1000 (app); the original uses 50 | Dump interval |
 | `thermo_every` | int | 10 – 100 000 | 100 | Thermo interval |
-| `input` | choice | lecturer data files | `mips.ss.1000.2026` | Initial configuration |
+| `input` | choice | reference data files | `mips.ss.1000.2026` | Initial configuration |
 | `rot_noise` | bool | true / false | **false** | Optional rotational noise (changes the dynamics, see below) |
 | `d_r` | float | > 0, ≤ 5 (1/τ) | none: enter a value | Rotational diffusion rate; used only when `rot_noise` is on |
 
-`a_force` and `damp` start at 1.0, a project choice (v0 = 1 σ/τ, 0.005 σ per step) that the lecturer
-has not confirmed. Every field can be changed before each run, and **Reset to defaults** puts them
+`a_force` and `damp` start at 1.0, a project choice (v0 = 1 σ/τ, 0.005 σ per step), not a value taken from the
+reference runs. Every field can be changed before each run, and **Reset to defaults** puts them
 back. `dumpfile` and `output` are
 fixed names (`dump.activeliquid.lammpstrj`, `final.activeliquid.data`). Unknown keys, non-numbers,
 NaN, ±inf, booleans and out-of-range values are rejected per field.
@@ -277,7 +277,7 @@ NaN, ±inf, booleans and out-of-range values are rejected per field.
 Δt = 0.005, a run is refused when v0 × Δt > 0.1 σ per step, because WCA discs (range 1.12 σ) could
 then jump into each other between force evaluations.
 
-**Optional rotational noise (off by default).** In the lecturer's script nothing turns the discs, so
+**Optional rotational noise (off by default).** In the reference script nothing turns the discs, so
 every heading stays fixed (see `docs/active_liquid_diagnostics.md`). The *Rotational noise* switch is an
 opt-in variant for when headings should diffuse. It is off unless ticked; with it off, the script and
 the command line are exactly as described above. When it is on, two more marked edits are made:
@@ -292,7 +292,7 @@ a sphere is m·d²/(3·damp), so D_r = 3·T·damp/(m·d²). Measured: D_r = 0.1 
 heading autocorrelation ⟨cos Δθ(t)⟩ = exp(−D_r t). The translational drag and v0 are unchanged, but
 LAMMPS has no rotation-only Langevin noise for spheres, so the same T also adds a small translational
 noise D_t = D_r·d²/3 (thermal speed √T; 0.18 σ/τ at D_r = 0.1, damp = 1). Fix IDs, damping time and
-seed are the lecturer's. `params.json` records `"model"`, `rot_noise`, `d_r` and `rot_temp`.
+seed are those of the reference script. `params.json` records `"model"`, `rot_noise`, `d_r` and `rot_temp`.
 
 **Frames and dump size.** Frames ≈ nprod / dump_every, and the dump is about
 frames × 1000 atoms × 18 columns × ~12 bytes. At the app default (nprod 100 000, every 1000) that is
@@ -356,4 +356,4 @@ This project is open-source under the MIT License (see `LICENSE`).
 - **OVITO** (GPL or commercial, depending on the edition) is an optional external dependency. It is
   imported at runtime in a separate worker process when installed (`requirements-visualization.txt`)
   and is not bundled with this project.
-- The lecturer's files in `app/assets/lecturer/` are course material, included unmodified.
+- The reference files in `app/assets/active_liquid/` are course material, included unmodified.

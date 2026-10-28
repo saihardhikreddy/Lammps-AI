@@ -1,5 +1,5 @@
 /**
- * 2D trajectory viewer for flat dumps (the lecturer active-liquid model and any dump without z).
+ * 2D trajectory viewer for flat dumps (the active-liquid model and any dump without z).
  *
  * - Top-down orthographic camera: drag to pan, wheel to zoom about the cursor. No orbit.
  * - Draws the WRAPPED x, y columns inside the box outline (unwrapped xu, yu drift many box lengths).
@@ -17,7 +17,7 @@
  */
 (function () {
   const DISC_DIAMETER = 1.0;
-  const TIMESTEP = 0.005;          // lecturer script: timestep 0.005 tau
+  const TIMESTEP = 0.005;          // reference script: timestep 0.005 tau
   const BASE_FPS = 8;              // dump frames per second at 1x
 
   // Colormap stops (matplotlib viridis / plasma / twilight), interpolated into 256-entry LUTs

@@ -1,4 +1,4 @@
-"""Parameter runs for a fixed set of lecturer scripts (simulations/param_scripts/<id>/).
+"""Parameter runs for a fixed set of reference scripts (simulations/param_scripts/<id>/).
 
 Each script's editable parameters are its own `variable NAME equal|index|string VALUE`
 lines before the first run/minimize. A student's value is validated and written only

@@ -1,13 +1,13 @@
-"""The lecturer's active-liquid files are kept byte-for-byte; MANIFEST.json records their hashes."""
+"""The reference active-liquid files are kept byte-for-byte; MANIFEST.json records their hashes."""
 import hashlib
 import json
 import unittest
 from pathlib import Path
 
-ASSETS = Path(__file__).resolve().parent.parent / "app" / "assets" / "lecturer"
+ASSETS = Path(__file__).resolve().parent.parent / "app" / "assets" / "active_liquid"
 
 
-class TestLecturerAssetIntegrity(unittest.TestCase):
+class TestActiveLiquidAssetIntegrity(unittest.TestCase):
     def test_manifest_lists_the_four_originals(self):
         manifest = json.loads((ASSETS / "MANIFEST.json").read_text(encoding="utf-8"))
         self.assertEqual(sorted(manifest["files"]), sorted(["in.activeliquid", "mips.ss.1000.2026", "xlog.dt", "xl2"]))

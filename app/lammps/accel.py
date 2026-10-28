@@ -4,7 +4,7 @@ KOKKOS only runs a style on the GPU when a `/kk` version of it exists. Any other
 script runs on the CPU, and the particle data is copied between GPU and CPU every step, which can
 make the run slower than the plain CPU build. Measured on an RTX 4050 laptop GPU against one CPU
 core: the LJ benchmark (all styles on the GPU) is 11x faster at 32 000 atoms and 16x at 256 000;
-the lecturer active-liquid script (fix propel/self, compute hexorder/atom and fix ave/atom have no
+the active-liquid reference script (fix propel/self, compute hexorder/atom and fix ave/atom have no
 GPU versions) is 24x slower at 1000 discs and no faster at 80 000. So the GPU is recommended only
 when every style of the script has a GPU version.
 """

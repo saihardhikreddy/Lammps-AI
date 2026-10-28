@@ -1,4 +1,4 @@
-"""Summary metrics of a finished lecturer active-liquid run folder (standard library only).
+"""Summary metrics of a finished active-liquid run folder (standard library only).
 
 Used by the diagnostics script and by parameter sweeps. Reads the run's params.json, dump and
 log; never modifies anything.
@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from app.lammps.lecturer_params import DUMP_FILE, LOG_FILE
+from app.lammps.active_liquid_params import DUMP_FILE, LOG_FILE
 from app.lammps.trajectory_parser import parse_dump_frames
 
 

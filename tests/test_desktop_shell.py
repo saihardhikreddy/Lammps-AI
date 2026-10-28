@@ -38,12 +38,12 @@ class TestDesktopShell(unittest.TestCase):
         self.assertIn('id="tab-runner"', html)
 
     def test_foreign_origin_and_missing_token_rejected(self):
-        req = urllib.request.Request(self.server.url + "api/lecturer/run", data=b"{}", method="POST",
+        req = urllib.request.Request(self.server.url + "api/active-liquid/run", data=b"{}", method="POST",
                                      headers={"Content-Type": "application/json", "Origin": "http://evil.example"})
         with self.assertRaises(urllib.error.HTTPError) as cm:
             urllib.request.urlopen(req, timeout=10)
         self.assertEqual(cm.exception.code, 403)
-        req = urllib.request.Request(self.server.url + "api/lecturer/run", data=json.dumps({"params": {}}).encode(),
+        req = urllib.request.Request(self.server.url + "api/active-liquid/run", data=json.dumps({"params": {}}).encode(),
                                      method="POST", headers={"Content-Type": "application/json"})
         with self.assertRaises(urllib.error.HTTPError) as cm:
             urllib.request.urlopen(req, timeout=10)

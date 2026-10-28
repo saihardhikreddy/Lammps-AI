@@ -1062,7 +1062,7 @@ async function executeFromChat(script, startRun) {
         }
 
         const runId = data.run_id;
-        // Optional subscriber (lecturer-runner.js): stage, progress and live thermo from the same stream
+        // Optional subscriber (active-liquid-runner.js): stage, progress and live thermo from the same stream
         const emit = (type, payload) => {
             try { if (window.onRunnerEvent) window.onRunnerEvent(type, payload, runId); }
             catch (err) { console.warn("Runner event hook error", err); }
@@ -1077,7 +1077,7 @@ async function executeFromChat(script, startRun) {
                 emit("handshake", handshake);
                 setTrajViewerDimension((handshake.visual_metadata || {}).dimension === 2 ? 2 : 3);
                 if (terminalStatus) terminalStatus.innerText = `Connected: ${handshake.engine}`;
-                if (terminalPre && handshake.mode !== "lecturer_active_liquid") {
+                if (terminalPre && handshake.mode !== "active_liquid") {
                     const g = handshake.gpu_readiness || {};
                     const why = g.auto_note || g.reason || "";
                     terminalPre.innerText += `[Engine: ${handshake.accelerator === "gpu" ? "GPU (KOKKOS/CUDA)" : "CPU"}${why ? " — " + why : ""}]\n`;

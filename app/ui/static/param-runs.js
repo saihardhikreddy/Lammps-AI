@@ -1,4 +1,4 @@
-// Parameter Runs tab: edit a lecturer script's variable values, preview the edited copy,
+// Parameter Runs tab: edit a reference script's variable values, preview the edited copy,
 // then run it through the existing Runner (terminal, thermo, 3D viewer via /api/run/stream).
 (function () {
     const NUMBER_RE = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;

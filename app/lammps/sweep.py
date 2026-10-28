@@ -1,8 +1,8 @@
-"""Parameter sweeps of the lecturer active-liquid script: a grid of a_force x damp values run in
+"""Parameter sweeps of the active-liquid script: a grid of a_force x damp values run in
 parallel, one serial LAMMPS process per run, each summarised when it finishes.
 
 Every combination goes through the same validation and runner path as a single run
-(lecturer_params.validate, SimulationRunner.run_lecturer): same sandbox, same derived script, real
+(active_liquid_params.validate, SimulationRunner.run_active_liquid): same sandbox, same derived script, real
 LAMMPS only. Sweep runs do not keep frames in memory and skip the OVITO render.
 """
 import math
@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from app.config import RUNS_DIR
-from app.lammps import lecturer_params
+from app.lammps import active_liquid_params
 from app.lammps.active_liquid_analysis import summarize_run
 from app.lammps.runner import SimulationRunner, TERMINAL_STATUSES, cancel_run, get_run_state
 
@@ -99,7 +99,7 @@ def plan(base: Dict[str, Any], a_force: Any, damp: Any) -> List[Dict[str, Any]]:
     for af in axes["a_force"]:
         for dm in axes["damp"]:
             params = {**base, "a_force": af, "damp": dm}
-            res = lecturer_params.validate(params)
+            res = active_liquid_params.validate(params)
             if not res["ok"]:
                 raise SweepError({f"a_force={af:g}, damp={dm:g}": "; ".join(f"{k}: {v}" for k, v in res["errors"].items())})
             combos.append({"a_force": af, "damp": dm, "params": params, "values": res["values"],
@@ -149,7 +149,7 @@ class SweepManager:
         if isinstance(parallel, bool) or not isinstance(parallel, int) or not 1 <= parallel <= CPU_COUNT:
             raise SweepError({"parallel": f"must be a whole number from 1 to {CPU_COUNT}"})
         combos = plan(base if base is not None else {}, a_force, damp)
-        pre = self.runner.lecturer_preflight()
+        pre = self.runner.active_liquid_preflight()
         if not pre["ok"]:
             raise SweepError({"lammps": pre["error"]})
         sweep = Sweep(combos, parallel)
@@ -198,7 +198,7 @@ class SweepManager:
 
     def _launch(self, r: Dict[str, Any]):
         r["started"] = time.time()
-        res = self.runner.run_lecturer(r["params"], run_id=r["run_id"], conversation_id="sweep",
+        res = self.runner.run_active_liquid(r["params"], run_id=r["run_id"], conversation_id="sweep",
                                        sync=False, stream_frames=False, render=False)
         if res.get("success"):
             r["status"] = "running"
@@ -210,7 +210,7 @@ class SweepManager:
         st = get_run_state(r["run_id"])
         if st is None:
             # evicted from the in-memory registry: fall back to what is on disk
-            done = (RUNS_DIR / r["run_id"] / lecturer_params.OUTPUT_FILE).exists()
+            done = (RUNS_DIR / r["run_id"] / active_liquid_params.OUTPUT_FILE).exists()
             status, err, runtime = ("completed", None, None) if done else ("error", "run state lost", None)
         elif st.get("status") in TERMINAL_STATUSES and st.get("runtime_seconds"):
             status, err, runtime = st["status"], st.get("error"), st.get("runtime_seconds")

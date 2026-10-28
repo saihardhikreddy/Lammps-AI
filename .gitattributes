@@ -5,4 +5,4 @@
 *.png binary
 *.zip binary
 *.bundle binary
-app/assets/lecturer/** -text
+app/assets/active_liquid/** -text

@@ -48,7 +48,7 @@ class AtomRecord(list):
 
 
 
-# Columns the 2D viewer needs from the lecturer active-liquid dump
+# Columns the 2D viewer needs from the active-liquid dump
 VIEWER_COLUMNS_2D = ("id", "x", "y", "vx", "vy", "mux", "muy", "c_lstress[1]", "c_lstress[2]", "c_lstress[4]",
                      "f_f5[1]", "f_f5[2]", "c_peratom")
 FLAT_Z_EXTENT = 1.0  # a box thinner than this in z (e.g. -0.1..0.1) is a 2D system

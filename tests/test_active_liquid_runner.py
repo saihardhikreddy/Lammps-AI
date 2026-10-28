@@ -1,4 +1,4 @@
-"""Runner mode lecturer_active_liquid and the validator's lecturer_script mode."""
+"""Runner mode active_liquid and the validator's active_liquid_script mode."""
 import json
 import shutil
 import sys
@@ -9,8 +9,8 @@ from pathlib import Path
 from unittest import mock
 
 from app.lammps import runner as runner_mod
-from app.lammps import lecturer_params as lp
-from app.lammps.lecturer_script import build_app_script, add_rotational_noise
+from app.lammps import active_liquid_params as lp
+from app.lammps.active_liquid_script import build_app_script, add_rotational_noise
 from app.lammps.runner import SimulationRunner, cancel_run, get_run_state, zero_z_data_copy, NO_BINARY_ERROR
 from app.lammps.validator import ScriptValidator
 
@@ -38,20 +38,20 @@ class TestPreflight(_TmpRuns):
     def test_no_binary_is_an_error_not_synthetic(self):
         with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection(exe=None)), \
                 mock.patch.object(SimulationRunner, "_run_builtin_md_engine") as synth:
-            res = SimulationRunner().run_lecturer(GOOD, run_id="lect_nobin")
+            res = SimulationRunner().run_active_liquid(GOOD, run_id="liq_nobin")
         self.assertFalse(res["success"])
         self.assertEqual(res["error"], NO_BINARY_ERROR)
         synth.assert_not_called()
-        self.assertIsNone(get_run_state("lect_nobin"))
-        self.assertFalse((self.runs / "lect_nobin").exists())
+        self.assertIsNone(get_run_state("liq_nobin"))
+        self.assertFalse((self.runs / "liq_nobin").exists())
 
     def test_builtin_engine_setting_is_refused(self):
-        res = SimulationRunner("builtin").run_lecturer(GOOD, run_id="lect_builtin")
+        res = SimulationRunner("builtin").run_active_liquid(GOOD, run_id="liq_builtin")
         self.assertEqual(res["error"], NO_BINARY_ERROR)
 
     def test_missing_package_named(self):
         with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection(packages=["MOLECULE", "DIPOLE"])):
-            res = SimulationRunner().run_lecturer(GOOD, run_id="lect_nopkg")
+            res = SimulationRunner().run_active_liquid(GOOD, run_id="liq_nopkg")
         self.assertFalse(res["success"])
         self.assertEqual(res["missing_packages"], ["BROWNIAN"])
         self.assertIn("BROWNIAN package", res["error"])
@@ -59,22 +59,22 @@ class TestPreflight(_TmpRuns):
         self.assertNotIn("Unrecognized", res["error"])
 
     def test_invalid_params_rejected_before_anything(self):
-        res = SimulationRunner().run_lecturer({"a_force": "1; shell rm", "damp": 1.0})
+        res = SimulationRunner().run_active_liquid({"a_force": "1; shell rm", "damp": 1.0})
         self.assertFalse(res["success"])
         self.assertIn("a_force", res["fields"])
 
     def test_bad_run_id(self):
         with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection()):
-            self.assertFalse(SimulationRunner().run_lecturer(GOOD, run_id="../x")["success"])
+            self.assertFalse(SimulationRunner().run_active_liquid(GOOD, run_id="../x")["success"])
 
 
 class TestSandbox(_TmpRuns):
     def test_files_copied_and_written(self):
         with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection()), \
                 mock.patch.object(SimulationRunner, "_launch", return_value={"success": True}) as launch:
-            res = SimulationRunner().run_lecturer(GOOD, run_id="lect_files")
+            res = SimulationRunner().run_active_liquid(GOOD, run_id="liq_files")
         self.assertTrue(res["success"])
-        d = self.runs / "lect_files"
+        d = self.runs / "liq_files"
         self.assertEqual(sorted(p.name for p in d.iterdir()),
                          ["in.activeliquid.app", "mips.ss.1000.2026.z0", "params.json", "xl2", "xlog.dt"])
         for name in ("xl2", "xlog.dt"):
@@ -110,9 +110,9 @@ class TestSandbox(_TmpRuns):
     def test_rotational_noise_sandbox(self):
         with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection()), \
                 mock.patch.object(SimulationRunner, "_launch", return_value={"success": True}) as launch:
-            res = SimulationRunner().run_lecturer({**GOOD, "rot_noise": True, "d_r": 0.3}, run_id="lect_rot")
+            res = SimulationRunner().run_active_liquid({**GOOD, "rot_noise": True, "d_r": 0.3}, run_id="liq_rot")
         self.assertTrue(res["success"], res)
-        d = self.runs / "lect_rot"
+        d = self.runs / "liq_rot"
         self.assertEqual((d / "in.activeliquid.app").read_text(encoding="utf-8"),
                          add_rotational_noise(build_app_script(ORIGINAL)))
         params = json.loads((d / "params.json").read_text(encoding="utf-8"))
@@ -124,17 +124,17 @@ class TestSandbox(_TmpRuns):
     def test_default_run_records_unchanged_model(self):
         with mock.patch.object(runner_mod, "detect_lammps", return_value=_detection()), \
                 mock.patch.object(SimulationRunner, "_launch", return_value={"success": True}):
-            SimulationRunner().run_lecturer(GOOD, run_id="lect_plain")
-        params = json.loads((self.runs / "lect_plain" / "params.json").read_text(encoding="utf-8"))
-        self.assertEqual(params["model"], "lecturer model (dynamics unchanged)")
+            SimulationRunner().run_active_liquid(GOOD, run_id="liq_plain")
+        params = json.loads((self.runs / "liq_plain" / "params.json").read_text(encoding="utf-8"))
+        self.assertEqual(params["model"], "reference model (dynamics unchanged)")
 
 
-class TestLecturerValidatorMode(unittest.TestCase):
+class TestActiveLiquidValidatorMode(unittest.TestCase):
     ALLOWED = {"mips.ss.1000.2026.z0", "xlog.dt", "xl2"}
     VARS = {"input": "mips.ss.1000.2026.z0", "dumpfile": lp.DUMP_FILE, "output": lp.OUTPUT_FILE}
 
     def check(self, text):
-        return ScriptValidator().validate_lecturer_script(text, self.ALLOWED, self.VARS)
+        return ScriptValidator().validate_active_liquid_script(text, self.ALLOWED, self.VARS)
 
     def test_derived_script_passes(self):
         res = self.check(build_app_script(ORIGINAL))
@@ -142,7 +142,7 @@ class TestLecturerValidatorMode(unittest.TestCase):
         self.assertEqual(res["warnings"], [])  # no liquid-protocol heuristics
 
     def test_rotational_noise_script_passes(self):
-        res = ScriptValidator().validate_lecturer_script(add_rotational_noise(build_app_script(ORIGINAL)),
+        res = ScriptValidator().validate_active_liquid_script(add_rotational_noise(build_app_script(ORIGINAL)),
                                                          self.ALLOWED, {**self.VARS, "rot_temp": "0.1"})
         self.assertTrue(res["valid"], res["errors"])
 
@@ -163,64 +163,64 @@ class TestLecturerValidatorMode(unittest.TestCase):
         self.assertTrue(self.check("units lj\nquit 0\n")["valid"])
 
     def test_unresolved_input_variable_fails(self):
-        res = ScriptValidator().validate_lecturer_script("read_data ${input}\n", self.ALLOWED, {})
+        res = ScriptValidator().validate_active_liquid_script("read_data ${input}\n", self.ALLOWED, {})
         self.assertFalse(res["valid"])
 
 
 class TestCancel(_TmpRuns):
     def test_cancel_terminates_and_marks_cancelled(self):
-        work = self.runs / "lect_cancel"
+        work = self.runs / "liq_cancel"
         work.mkdir()
-        launch = {"mode": "lecturer_active_liquid", "executable": sys.executable, "no_synthetic": True,
+        launch = {"mode": "active_liquid", "executable": sys.executable, "no_synthetic": True,
                   "dump_name": "dump.x", "lmp_args": ["-c", "import time\nprint('Step 0', flush=True)\ntime.sleep(60)"]}
         with mock.patch.object(runner_mod, "render_final_frame", return_value={"available": False}):
-            SimulationRunner()._launch("lect_cancel", work, work / "in.x", "units lj\n", "lj", ["element"], {},
+            SimulationRunner()._launch("liq_cancel", work, work / "in.x", "units lj\n", "lj", ["element"], {},
                                        "t", False, launch=launch)
             for _ in range(100):
-                st = get_run_state("lect_cancel")
+                st = get_run_state("liq_cancel")
                 if st["stdout_lines"]:
                     break
                 time.sleep(0.05)
             t0 = time.time()
-            res = cancel_run("lect_cancel", grace_seconds=2)
+            res = cancel_run("liq_cancel", grace_seconds=2)
             self.assertTrue(res["success"], res)
             self.assertLess(time.time() - t0, 10)
             for _ in range(100):
-                if not runner_mod._procs.get("lect_cancel") and get_run_state("lect_cancel").get("runtime_seconds"):
+                if not runner_mod._procs.get("liq_cancel") and get_run_state("liq_cancel").get("runtime_seconds"):
                     break
                 time.sleep(0.05)
-        st = get_run_state("lect_cancel")
+        st = get_run_state("liq_cancel")
         self.assertEqual(st["status"], "cancelled")
         self.assertIn("cancelled", st["error"])
-        self.assertFalse(cancel_run("lect_cancel")["success"])  # already finished
+        self.assertFalse(cancel_run("liq_cancel")["success"])  # already finished
         self.assertFalse(cancel_run("no_such_run")["success"])
 
 
-@unittest.skipUnless(runner_mod.detect_lammps().get("detected") and SimulationRunner().lecturer_preflight()["ok"],
+@unittest.skipUnless(runner_mod.detect_lammps().get("detected") and SimulationRunner().active_liquid_preflight()["ok"],
                      "no LAMMPS binary with DIPOLE and BROWNIAN")
-class TestRealLecturerRun(_TmpRuns):
+class TestRealActiveLiquidRun(_TmpRuns):
     def test_short_run_on_real_binary(self):
-        res = SimulationRunner().run_lecturer(GOOD, run_id="lect_real", sync=True)
+        res = SimulationRunner().run_active_liquid(GOOD, run_id="liq_real", sync=True)
         self.assertEqual(res["status"], "completed", res.get("error"))
         self.assertFalse(res["is_synthetic"])
         self.assertTrue(res["engine"].startswith("Local Binary"))
-        d = self.runs / "lect_real"
+        d = self.runs / "liq_real"
         self.assertTrue((d / "final.activeliquid.data").exists())
         self.assertTrue((d / "dump.activeliquid.lammpstrj").exists())
-        st = get_run_state("lect_real")
+        st = get_run_state("liq_real")
         self.assertGreaterEqual(len(st["frames"]), 9)
         self.assertTrue(any("Step" in l for l in st["stdout_lines"]))
 
     def test_headings_frozen_by_default_and_diffuse_with_rotational_noise(self):
         from app.lammps.active_liquid_analysis import summarize_run
         changes = {}
-        for rid, extra in (("lect_frozen", {}), ("lect_rotating", {"rot_noise": True, "d_r": 1.0})):
-            res = SimulationRunner().run_lecturer({**GOOD, **extra}, run_id=rid, sync=True, render=False)
+        for rid, extra in (("liq_frozen", {}), ("liq_rotating", {"rot_noise": True, "d_r": 1.0})):
+            res = SimulationRunner().run_active_liquid({**GOOD, **extra}, run_id=rid, sync=True, render=False)
             self.assertEqual(res["status"], "completed", res.get("error"))
             changes[rid] = summarize_run(self.runs / rid)["heading_first_to_last_deg"]
-        self.assertEqual(changes["lect_frozen"]["max"], 0.0)
+        self.assertEqual(changes["liq_frozen"]["max"], 0.0)
         # D_r = 1 over 4.5 tau: rms angle sqrt(2 D_r t) = 3 rad, so the mean change is tens of degrees
-        self.assertGreater(changes["lect_rotating"]["mean"], 20.0)
+        self.assertGreater(changes["liq_rotating"]["mean"], 20.0)
 
 
 if __name__ == "__main__":

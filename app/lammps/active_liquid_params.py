@@ -1,4 +1,4 @@
-"""Typed parameter schema, validation and command line for the lecturer active-liquid mode.
+"""Typed parameter schema, validation and command line for the active-liquid mode.
 
 Values reach LAMMPS only as `-var NAME VALUE` arguments built here from validated numbers
 (never a shell string). dumpfile and output are fixed, app-generated names.
@@ -9,9 +9,9 @@ import re
 from typing import Any, Dict, List, Optional
 
 from app.config import APP_DIR
-from app.lammps.lecturer_script import APP_SCRIPT_NAME
+from app.lammps.active_liquid_script import APP_SCRIPT_NAME
 
-ASSETS_DIR = APP_DIR / "assets" / "lecturer"
+ASSETS_DIR = APP_DIR / "assets" / "active_liquid"
 ORIGINAL_SCRIPT = "in.activeliquid"
 HELPER_FILES = ("xlog.dt", "xl2")  # opened by `variable ... file`; must exist in the run folder
 DEFAULT_INPUT = "mips.ss.1000.2026"
@@ -20,7 +20,7 @@ DUMP_FILE = "dump.activeliquid.lammpstrj"
 OUTPUT_FILE = "final.activeliquid.data"
 LOG_FILE = "log.lammps"
 
-TIMESTEP = 0.005     # from the lecturer script
+TIMESTEP = 0.005     # from the reference script
 MASS = 1.0           # `set group all mass 1.0`
 N_ATOMS = 1000       # mips.ss.1000.2026
 DUMP_COLUMNS = 18    # id type x y xs ys xu yu vx vy mux muy c_lstress[1,2,4] f_f5[1,2] c_peratom
@@ -39,21 +39,19 @@ INT_RE = re.compile(r"^[+-]?\d+$")
 
 
 def data_files() -> List[str]:
-    """Data files among the lecturer assets (the choices for `input`)."""
+    """Data files among the reference assets (the choices for `input`)."""
     skip = {ORIGINAL_SCRIPT, "MANIFEST.json", *HELPER_FILES}
     return sorted(p.name for p in ASSETS_DIR.iterdir() if p.is_file() and p.name not in skip)
 
 
 SCHEMA: List[Dict[str, Any]] = [
     {"name": "a_force", "type": "float", "min": 0.0, "min_exclusive": True, "max": 50.0,
-     # Project default chosen by the user (tested value), not confirmed by the lecturer.
-     # TODO(lecturer): confirm default
+     # Project default chosen by the user (tested value), not taken from the reference runs.
      "default": 1.0, "default_confirmed": False, "default_source": "project",
      "label": "Self-propulsion force", "units": "LJ force (ε/σ)",
      "help": "Magnitude of the force along each disc's dipole (fix propel/self dipole)."},
     {"name": "damp", "type": "float", "min": 0.0, "min_exclusive": True, "max": 100.0,
-     # Project default chosen by the user (tested value), not confirmed by the lecturer.
-     # TODO(lecturer): confirm default
+     # Project default chosen by the user (tested value), not taken from the reference runs.
      "default": 1.0, "default_confirmed": False, "default_source": "project",
      "label": "Langevin damping time", "units": "LJ time (τ)",
      "help": "Damping time of fix langevin. The target temperature is 0, so this is drag only (no noise)."},
@@ -63,25 +61,30 @@ SCHEMA: List[Dict[str, Any]] = [
      "label": "Production steps", "units": "steps", "help": "Second run; this one is dumped."},
     {"name": "dump_every", "type": "int", "min": 10, "max": 100_000, "default": 1000, "default_confirmed": True,
      "label": "Dump interval", "units": "steps",
-     "help": "Steps between dump frames. ~100 frames at nprod = 100 000. The lecturer's original value is 50."},
+     "help": "Steps between dump frames. ~100 frames at nprod = 100 000. The reference script's value is 50."},
     {"name": "thermo_every", "type": "int", "min": 10, "max": 100_000, "default": 100, "default_confirmed": True,
      "label": "Thermo interval", "units": "steps", "help": "Steps between thermo lines in both runs."},
     {"name": "input", "type": "enum", "default": DEFAULT_INPUT, "default_confirmed": True,
-     "label": "Data file", "units": "", "help": "Initial configuration (read_data). Lecturer assets only."},
-    # Optional, OFF by default: changes the dynamics (see lecturer_script.add_rotational_noise)
+     "label": "Data file", "units": "", "help": "Initial configuration (read_data). Reference data files only."},
+    # Optional, OFF by default: changes the dynamics (see active_liquid_script.add_rotational_noise)
     {"name": "rot_noise", "type": "bool", "default": False, "default_confirmed": True, "optional_dynamics": True,
      "label": "Rotational noise (headings diffuse)", "units": "",
-     "help": "Off: the lecturer's model, every heading stays fixed. On: adds `update dipole` and rotational "
+     "help": "Off: the reference model, every heading stays fixed. On: adds `update dipole` and rotational "
              "Langevin noise so headings diffuse at rate D_r. Changes the dynamics; also adds a small "
              "translational noise D_t = D_r·d²/3."},
     {"name": "d_r", "type": "float", "min": 0.0, "min_exclusive": True, "max": 5.0, "requires": "rot_noise",
-     # No default: the rate is for the lecturer to choose
+     # No default: the rate is a modelling choice the user enters
      "default": None, "default_confirmed": False,
      "label": "Rotational diffusion rate D_r", "units": "1/τ",
      "help": "How fast headings randomise: <cos Δθ(t)> = exp(−D_r t), persistence time 1/D_r. "
              "Used only when rotational noise is on."},
 ]
 _BY_NAME = {e["name"]: e for e in SCHEMA}
+
+# "Demo values" button: a full-length run (500 000 + 100 000 steps, 100 frames, ~70 s on one core here)
+# with the tested a_force = damp = 1.0. Kept separate from the defaults so either can change on its own.
+DEMO_VALUES: Dict[str, Any] = {"a_force": 1.0, "damp": 1.0, "nequil": 500_000, "nprod": 100_000,
+                               "dump_every": 1000, "thermo_every": 100, "input": DEFAULT_INPUT, "rot_noise": False}
 
 
 def schema() -> List[Dict[str, Any]]:
@@ -160,8 +163,8 @@ def validate(params: Any) -> Dict[str, Any]:
     """Validate submitted parameters.
 
     Returns {"ok", "values", "errors": {field: message}, "warnings": [...], "estimates": {...}}.
-    Missing fields take their default (a_force and damp: the project default 1.0, which is not
-    lecturer-confirmed); a field without a default must be given.
+    Missing fields take their default (a_force and damp: the project default 1.0, a project
+    choice); a field without a default must be given.
     """
     errors: Dict[str, str] = {}
     warnings: List[str] = []
@@ -195,7 +198,7 @@ def validate(params: Any) -> Dict[str, Any]:
             continue
         if entry["type"] == "enum":
             if not isinstance(raw, str) or raw not in data_files():
-                errors[name] = "choose one of the lecturer data files"
+                errors[name] = "choose one of the reference data files"
             else:
                 values[name] = raw
             continue
@@ -243,5 +246,5 @@ def build_command(lmp: str, values: Dict[str, Any], input_name: Optional[str] = 
 
 def params_record(values: Dict[str, Any], script_sha256: str, extra: Optional[Dict[str, Any]] = None) -> str:
     """params.json content saved in the run folder."""
-    return json.dumps({"mode": "lecturer_active_liquid", "values": values,
+    return json.dumps({"mode": "active_liquid", "values": values,
                        "script": APP_SCRIPT_NAME, "script_sha256": script_sha256, **(extra or {})}, indent=2)

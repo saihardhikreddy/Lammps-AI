@@ -1,13 +1,13 @@
-# Active liquid (lecturer model): run diagnostics
+# Active liquid (reference model): run diagnostics
 
-Report only. Nothing in the lecturer script or its dynamics was changed to obtain these numbers.
+Report only. Nothing in the reference script or its dynamics was changed to obtain these numbers.
 The values `a_force = 1.0` and `damp = 1.0` are **development test values**, not confirmed defaults.
 
 Environment: LAMMPS 22 Jul 2025 (Update 6, serial, DIPOLE + BROWNIAN installed), Linux, 2026-10-24.
 
 ## Commands
 
-Runs were started through the app's HTTP API (`POST /api/lecturer/run`), exactly as the Runner
+Runs were started through the app's HTTP API (`POST /api/active-liquid/run`), exactly as the Runner
 page does, and the SSE stream was recorded. The analysis is
 [`scripts/active_liquid_diagnostics.py`](../scripts/active_liquid_diagnostics.py) (standard library only):
 
@@ -43,7 +43,7 @@ Why, from the script:
   keyword, so it gives no rotational noise or drag either.
 
 So each disc is pushed along a fixed direction for the whole run. As asked, this has **not** been
-changed. It needs confirming with the lecturer whether that is intended. Typical ways to add
+changed. Whether that is intended is an open modelling question. Typical ways to add
 reorientation are `update dipole` together with rotational noise (for example `fix langevin ...
 angmom` at T > 0, or `fix brownian/sphere`). Any of these changes the dynamics, so none is applied.
 
@@ -91,7 +91,7 @@ neighbours in the last frame with periodic images:
 
 A cutoff between the first and second neighbour shells (for example `compute ord all hexorder/atom
 cutoff 1.5`, or one taken from the first g(r) minimum, 1.56–1.69 σ here) would give a meaningful
-|ψ6|. This needs the lecturer's decision.
+|ψ6|. This is a script change, so it is left as an open choice.
 
 **Per-atom virial `c_lstress[*]` (and the thermo `Press`) are dominated by the self-propulsion
 force acting at unwrapped positions.** `compute lstress all stress/atom NULL virial` includes the
@@ -107,9 +107,9 @@ the last frame: xu = 1088.68, F = a_force·μ = (0.99938, −0.03521):
 These values grow as discs travel (headings are frozen, so the motion is ballistic) and depend on
 where the unwrapped coordinates started. The global pressure in the thermo output rises steadily for
 the same reason (215 → 426 over the original-length run). The app's "per-atom virial" colour modes
-show these columns as they are. To exclude the fix contribution the lecturer could, for example,
+show these columns as they are. To exclude the fix contribution one could, for example,
 switch off the fix's virial (`fix_modify active virial no`, if that fix supports it) or use
-`compute stress/atom NULL pair`; again a script change for the lecturer to decide.
+`compute stress/atom NULL pair`; again a script change, left as an open choice.
 
 ## 5. Optional rotational noise (opt-in; changes the dynamics)
 
@@ -127,7 +127,7 @@ all 1000 discs for t ≥ 5 τ:
 |---|---|---|---|
 | Direct `lmp`, damp 1, 40 000 production steps | 0.01 | 0.030 | 0.0299 |
 | Direct `lmp`, damp 1, 40 000 production steps | 0.002 | 0.006 | 0.0056 |
-| App run (`POST /api/lecturer/run`), d_r = 0.1 | 0.0333 | 0.100 | **0.1005** |
+| App run (`POST /api/active-liquid/run`), d_r = 0.1 | 0.0333 | 0.100 | **0.1005** |
 
 **App run with rotational noise** (a_force 1.0, damp 1.0, d_r 0.1, nequil 20 000, nprod 20 000,
 dump_every 100; 200 frames):
@@ -142,8 +142,8 @@ dump_every 100; 200 frames):
 With headings that decorrelate (persistence time 1/D_r = 10 τ) the MSD is far below the ballistic
 value and crosses over towards diffusive growth. The side effect is a translational noise
 D_t = D_r·d²/3 = 0.033 σ²/τ (thermal speed 0.18 σ/τ), small next to the active contribution
-v0²/(2 D_r) = 5 σ²/τ. Whether this is the model the lecturer wants, and with which D_r, is still
-their decision.
+v0²/(2 D_r) = 5 σ²/τ. Whether this is the intended model, and with which D_r, is still an open
+modelling choice.
 
 ## Other observations
 
