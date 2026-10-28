@@ -319,12 +319,21 @@ views are drawn with WebGL on the GPU.
 
 ```bash
 sudo apt install python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-webkit-6.0   # once
-python3 run_desktop.py                      # start (use the system Python)
+./run_desktop.py                            # start (uses the system Python)
 scripts/install_desktop.sh                  # add it to the app launcher (--uninstall to remove)
 ```
 
+**Ubuntu 23.10 and later.** These releases block unprivileged user namespaces for programs without
+an AppArmor profile (`kernel.apparmor_restrict_unprivileged_userns = 1`). WebKitGTK needs one for its
+sandbox, so without a profile the window stays empty (`bwrap: setting up uid map: Permission
+denied` in the log) and the app shows a message instead. `scripts/install_desktop.sh` writes a profile
+for this app's launcher file only, identical in form to Ubuntu's own profile for GNOME Web
+(`/etc/apparmor.d/epiphany`: unconfined, plus `userns`), and prints the one `sudo` command that
+installs it. WebKit's sandbox stays on. The launcher runs `run_desktop.py` directly so the profile
+applies; `--uninstall` prints the command that removes the profile.
+
 Set `LAMMPS_POTENTIALS` before running the install script if your metal potentials live outside the
-standard folders; it is written into the launcher. `python3 run_desktop.py --inspect` enables the
+standard folders; it is written into the launcher. `./run_desktop.py --inspect` enables the
 WebKit inspector, and `--screenshot DIR` saves every tab as a PNG and quits.
 
 ---

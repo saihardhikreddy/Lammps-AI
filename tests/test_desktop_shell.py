@@ -59,3 +59,29 @@ class TestDesktopShell(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestLauncherAndAppArmor(unittest.TestCase):
+    """Ubuntu 23.10+: the launcher starts run_desktop.py itself so a path-attached AppArmor profile applies."""
+
+    def setUp(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parent.parent
+        self.install = (root / "scripts" / "install_desktop.sh").read_text(encoding="utf-8")
+        self.launcher = root / "run_desktop.py"
+        self.shell_src = (root / "app" / "desktop" / "shell.py").read_text(encoding="utf-8")
+
+    def test_launcher_runs_the_script_directly_with_system_python(self):
+        self.assertIn('Exec=$ENV_PREFIX "$REPO/run_desktop.py"', self.install)
+        self.assertTrue(self.launcher.read_text(encoding="utf-8").startswith("#!/usr/bin/python3\n"))
+
+    def test_profile_only_adds_userns_for_the_launcher_and_is_not_installed_by_the_script(self):
+        self.assertIn('profile $APP_ID "$REPO/run_desktop.py" flags=(unconfined) {', self.install)
+        self.assertIn("  userns,", self.install)
+        for line in self.install.splitlines():
+            if line.strip().startswith(("sudo ", "pkexec ")):
+                self.fail(f"install script must print, not run, privileged commands: {line}")
+
+    def test_window_explains_a_dead_web_process(self):
+        self.assertIn('"web-process-terminated"', self.shell_src)
+        self.assertIn("install_desktop.sh", self.shell_src)

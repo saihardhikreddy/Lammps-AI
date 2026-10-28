@@ -1,5 +1,8 @@
-#!/usr/bin/env python3
-"""Start the native Linux app (GTK 4 + WebKitGTK). Run with the system Python: python3 run_desktop.py
+#!/usr/bin/python3
+"""Start the native Linux app (GTK 4 + WebKitGTK). Run with the system Python: ./run_desktop.py
+
+The launcher starts this file directly (not `python3 run_desktop.py`) so that the optional AppArmor
+profile written by scripts/install_desktop.sh, which is attached to this path, applies.
 
 Options: --inspect (enable the WebKit inspector), --screenshot DIR (save every tab as PNG and quit).
 """

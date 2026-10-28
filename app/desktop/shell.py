@@ -20,6 +20,14 @@ TABS = ["tab-overview", "tab-workspace", "tab-chatbot", "tab-studio", "tab-param
         "tab-visualizer", "tab-docs"]
 
 
+SANDBOX_HELP = (
+    "WebKit's page process stopped. On Ubuntu 23.10 and later this usually means its sandbox was "
+    "not allowed to create a user namespace.\n\n"
+    "Run <tt>scripts/install_desktop.sh</tt> in the project folder and then the one <tt>sudo</tt> "
+    "command it prints (it installs a small AppArmor profile for this app only). Start the app again "
+    "from the app grid afterwards.")
+
+
 def is_app_uri(uri: str, origin) -> bool:
     """True for the app's own pages; anything else (docs, GitHub, ...) opens in the user's browser."""
     u = urlparse(uri)
@@ -65,6 +73,7 @@ class ShellWindow(Adw.ApplicationWindow):
         self.view.connect("decide-policy", self._decide_policy)
         self.view.connect("create", self._create_window)
         self.view.connect("load-failed", self._load_failed)
+        self.view.connect("web-process-terminated", self._web_process_terminated)
         self.view.get_network_session().connect("download-started", self._download_started)
         if not inspect:
             self.view.connect("context-menu", lambda *_: True)  # no "Reload / Back" menu: it is an app
@@ -115,6 +124,17 @@ class ShellWindow(Adw.ApplicationWindow):
             download.set_destination(f.get_path())
         dialog.save(self, None, done)
         return True  # destination is set asynchronously
+
+    def _web_process_terminated(self, _view, reason):
+        """WebKit's page process could not start or died. On Ubuntu 23.10+ this is usually the
+        bubblewrap sandbox being refused a user namespace; explain the fix instead of an empty window."""
+        print(f"WebKit web process terminated: {reason.value_nick}", file=sys.stderr)
+        page = Adw.StatusPage(
+            icon_name="dialog-warning-symbolic",
+            title="The interface could not start",
+            description=SANDBOX_HELP)
+        page.set_vexpand(True)
+        self.get_content().set_content(page)
 
     def _load_failed(self, _view, _event, uri, error):
         self.view.load_html(
