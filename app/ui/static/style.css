@@ -1326,3 +1326,41 @@ pre.code-block {
   height: 740px !important;
 }
 
+
+
+/* ── LAMMPS status indicator (navigation bar, right) ─────────────────────── */
+.lmp-status { position: relative; margin-left: auto; flex-shrink: 0; }
+.lmp-pill {
+  display: flex; align-items: center; gap: 8px; max-width: 170px;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  font: 600 12px/1 var(--font-primary); color: #e5e7eb; white-space: nowrap;
+  background: rgba(255, 255, 255, 0.06); border: 1px solid var(--border-glass);
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+.lmp-pill:hover, .lmp-pill[aria-expanded="true"] { background: rgba(255, 255, 255, 0.12); }
+.lmp-pill:focus-visible { outline: 2px solid #e040fb; outline-offset: 2px; }
+#lmp-status-text { overflow: hidden; text-overflow: ellipsis; }
+.lmp-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+.lmp-dot-unknown { background: #6b7280; }
+.lmp-dot-ok { background: #34d399; box-shadow: 0 0 8px #34d399; }
+.lmp-dot-warn { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
+.lmp-dot-bad { background: #f87171; box-shadow: 0 0 8px #f87171; }
+.lmp-dot-run { background: #38bdf8; box-shadow: 0 0 10px #38bdf8; animation: lmpPulse 1.2s ease-in-out infinite; }
+@keyframes lmpPulse { 50% { opacity: 0.35; transform: scale(0.8); } }
+@media (prefers-reduced-motion: reduce) { .lmp-dot-run { animation: none; } }
+.lmp-panel {
+  position: absolute; right: 0; top: calc(100% + 10px); width: 360px; max-width: calc(100vw - 28px);
+  padding: 14px 16px; border-radius: 16px; z-index: 1100;
+  background: rgba(14, 7, 26, 0.97); border: 1px solid var(--border-glass);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.6); font-size: 12px; color: #d1d5db;
+}
+.lmp-panel h4 { margin: 0 0 8px; font-size: 13px; font-weight: 700; color: #fff; }
+.lmp-panel .lmp-row { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.lmp-panel .lmp-row > span:first-child { color: #9ca3af; }
+.lmp-panel .lmp-mono { font-family: var(--font-mono, monospace); font-size: 11px; word-break: break-all; text-align: right; }
+.lmp-panel .lmp-run { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.lmp-panel .lmp-bar { height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.1); overflow: hidden; margin: 6px 0 2px; }
+.lmp-panel .lmp-bar > div { height: 100%; background: #38bdf8; transition: width 0.4s; }
+.lmp-panel .lmp-actions { display: flex; gap: 8px; margin-top: 12px; }
+@media (max-width: 1280px) { .lmp-pill { max-width: 128px; padding: 7px 11px; } }
+@media (max-width: 768px) { .lmp-status { order: 2; } }

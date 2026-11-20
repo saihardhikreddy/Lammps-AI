@@ -328,12 +328,13 @@
         const step = nums[0];
         if (run.verletRuns >= 1 && run.eqStartStep === null) run.eqStartStep = step;
         if (run.eqStartStep !== null && run.total) {
+            // shown in the next animation frame with the chart (not once per console line)
             const done = Math.min(1, Math.max(0, (step - run.eqStartStep) / run.total));
-            $("liq-progress-fill").style.width = (100 * done).toFixed(1) + "%";
-            $("liq-progress-bar").setAttribute("aria-valuenow", (100 * done).toFixed(0));
-            $("liq-progress-text").textContent =
-                `${run.stage === "production" ? "Production" : "Equilibration"}: step ${(step - run.eqStartStep).toLocaleString()} / ${run.total.toLocaleString()} ` +
-                `(${(100 * done).toFixed(1)}%), t = ${fmt((step - run.eqStartStep) * info.timestep)} τ`;
+            run.progress = {
+                pct: 100 * done,
+                text: `${run.stage === "production" ? "Production" : "Equilibration"}: step ${(step - run.eqStartStep).toLocaleString()} / ${run.total.toLocaleString()} ` +
+                      `(${(100 * done).toFixed(1)}%), t = ${fmt((step - run.eqStartStep) * info.timestep)} τ`,
+            };
         }
         scheduleDraw();
     }
@@ -350,6 +351,7 @@
         } else if (type === "log") {
             if (payload.line) onLog(payload.line);
         } else if (type === "done" || type === "closed") {
+            run.progress = null;   // a queued progress update must not overwrite the final state
             if (type === "done") {
                 if (payload.status === "completed") {
                     setStage("done");
@@ -599,7 +601,16 @@
     function scheduleDraw() {
         if (drawPending) return;
         drawPending = true;
-        requestAnimationFrame(() => { drawPending = false; drawThermo(); });
+        requestAnimationFrame(() => {
+            drawPending = false;
+            if (run && run.progress) {
+                $("liq-progress-fill").style.width = run.progress.pct.toFixed(1) + "%";
+                $("liq-progress-bar").setAttribute("aria-valuenow", run.progress.pct.toFixed(0));
+                $("liq-progress-text").textContent = run.progress.text;
+                run.progress = null;
+            }
+            drawThermo();
+        });
     }
 
     let lastSeries = {};

@@ -488,6 +488,42 @@
       gl.bindVertexArray(null);
     }
 
+    // ── export helpers (viewer-export.js) ───────────────────────────────────
+    // Draw simulated frame idx right now (no interpolation), so the canvas can be copied in the same task
+    renderFrameNow(idx) {
+      this.isPlaying = false;
+      this.currentIndex = Math.max(0, Math.min(this.frames.length - 1, Math.round(Number(idx) || 0)));
+      this._emitFrame(false);
+      this._draw();
+      this.dirty = false;
+    }
+
+    // The simulation box on the canvas in canvas pixels (plus a margin), clipped to the canvas.
+    // Same projection as _draw: css px = centre + (world - view) / s, with the playback-bar offset.
+    boxRectPx(marginCss = 10) {
+      const W = this.canvas.width, H = this.canvas.height;
+      const box = this._box();
+      const rect = this.canvas.getBoundingClientRect();
+      if (!box || !rect.width) return { x: 0, y: 0, w: W, h: H };
+      const dpr = W / rect.width;
+      const s = this._pxToWorld();
+      const cy = this.view.cy - this._bottomInset(rect) / 2 * s;
+      const px = (x) => rect.width / 2 + (x - this.view.cx) / s;
+      const py = (y) => rect.height / 2 - (y - cy) / s;
+      const l = Math.max(0, (px(box[0][0]) - marginCss) * dpr), r = Math.min(W, (px(box[0][1]) + marginCss) * dpr);
+      const t = Math.max(0, (py(box[1][1]) - marginCss) * dpr), b = Math.min(H, (py(box[1][0]) + marginCss) * dpr);
+      return { x: Math.round(l), y: Math.round(t), w: Math.max(1, Math.round(r - l)), h: Math.max(1, Math.round(b - t)) };
+    }
+
+    // What the current frame shows, for export captions
+    frameInfo() {
+      const i = Math.min(Math.floor(this.currentIndex), this.frames.length - 1);
+      const f = this.frames[i];
+      const m = MODES[this.colorMode] || MODES.uniform;
+      return { index: i, total: this.frames.length, timestep: f ? f.timestep : 0, time: f ? f.timestep * TIMESTEP : 0,
+               mode: this.colorMode, label: m.label, units: m.units || "", isSynthetic: this.isSynthetic };
+    }
+
     _emitColorbar(st) {
       if (!this.options.onColorbar2D) return;
       const m = MODES[st.mode];

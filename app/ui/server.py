@@ -15,7 +15,7 @@ from app import config as app_config
 from app.config import HOST, PORT, GENERATED_DIR, BASE_DIR, RUNS_DIR
 from app.chatbot.router import ChatbotRouter
 from app.lammps.detector import detect_lammps
-from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, TERMINAL_STATUSES
+from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, live_runs, TERMINAL_STATUSES, ACTIVE_LIQUID_REQUIRED_PACKAGES
 from app.lammps import active_liquid_params
 from app.lammps import sweep as sweeps
 from app.lammps import accel
@@ -156,6 +156,14 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
         if path == "/api/project/tree":
             self._send_json({"tree": router.workspace_indexer.get_workspace_tree()})
+            return
+
+        # 5b. LAMMPS connection and live runs, for the status indicator in the navigation bar
+        if path == "/api/lammps/status":
+            if not self._has_valid_token():
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            self._send_json(lammps_status(refresh=qs.get("refresh", ["0"])[0] == "1"))
             return
 
         # 5c. Active-liquid mode: parameter schema, derived script and preflight
@@ -747,6 +755,31 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(content_bytes)
         except Exception as e:
             self._send_error_json(f"Error reading file: {str(e)}", 500)
+
+
+def lammps_status(refresh: bool = False) -> Dict[str, Any]:
+    """Is LAMMPS installed, which version, are the active-liquid packages there, and what is running."""
+    det = detect_lammps(force_refresh=refresh)
+    exe = det.get("executable") or ""
+    packages = sorted({p.upper() for p in det.get("packages") or []})
+    required = {p: p in packages for p in ACTIVE_LIQUID_REQUIRED_PACKAGES}
+    builtin_only = runner.custom_executable == "builtin"
+    return {
+        "lammps": {
+            "detected": bool(det.get("detected") and exe),
+            "executable": exe or None,
+            "name": Path(exe.split(":", 1)[-1]).name if exe else None,
+            "version": det.get("version") if exe else None,
+            "version_short": (m.group(1) if exe and (m := re.search(r"(\d{1,2} \w{3} \d{4}(?: - Update \d+)?)",
+                                                                       det.get("version") or "")) else None),
+            "package_count": len(packages),
+            "required_packages": required,
+            "active_liquid_ready": bool(exe) and all(required.values()) and not builtin_only,
+            "builtin_engine_selected": builtin_only,
+        },
+        "runs": live_runs(),
+        "checked_at": time.time(),
+    }
 
 
 def start_server(host: str = HOST, port: int = PORT):

@@ -1070,6 +1070,7 @@ async function executeFromChat(script, startRun) {
         emit("start", data);
         const sseUrl = `/api/run/stream?run_id=${encodeURIComponent(runId)}&token=${encodeURIComponent(sessionToken)}`;
         const es = new EventSource(sseUrl);
+        if (window.lmpStatusPoke) window.lmpStatusPoke();  // navbar LAMMPS indicator: show the run now
 
         es.addEventListener("handshake", (e) => {
             try {
@@ -1080,7 +1081,7 @@ async function executeFromChat(script, startRun) {
                 if (terminalPre && handshake.mode !== "active_liquid") {
                     const g = handshake.gpu_readiness || {};
                     const why = g.auto_note || g.reason || "";
-                    terminalPre.innerText += `[Engine: ${handshake.accelerator === "gpu" ? "GPU (KOKKOS/CUDA)" : "CPU"}${why ? " — " + why : ""}]\n`;
+                    terminalWrite(`[Engine: ${handshake.accelerator === "gpu" ? "GPU (KOKKOS/CUDA)" : "CPU"}${why ? " — " + why : ""}]\n`);
                 }
                 if (handshake.is_synthetic && syntheticBanner) {
                     syntheticBanner.classList.remove("hidden");
@@ -1103,10 +1104,7 @@ async function executeFromChat(script, startRun) {
             try {
                 const logData = JSON.parse(e.data);
                 emit("log", logData);
-                if (terminalPre && logData.line) {
-                    terminalPre.innerText += logData.line + "\n";
-                    terminalPre.scrollTop = terminalPre.scrollHeight;
-                }
+                if (terminalPre && logData.line) terminalWrite(logData.line + "\n");
             } catch (err) {
                 console.warn("Log parse error", err);
             }
@@ -2947,8 +2945,48 @@ function setTerminalHeight(mode) {
     }
 }
 
+// Console mirror. Lines are queued and appended once per animation frame as one text node.
+// `pre.innerText += line` re-rendered the whole console for every line: a full-length active-liquid
+// run prints ~6000 lines, and the window froze for tens of seconds at a time. The console keeps the
+// last TERMINAL_MAX_LINES lines (the complete output is always in the run's log.lammps).
+const TERMINAL_MAX_LINES = 5000;
+const terminalQueue = { parts: [], lines: 0, scheduled: false, shown: 0 };
+
+function terminalWrite(text) {
+    terminalQueue.parts.push(text);
+    terminalQueue.lines += 1;
+    if (terminalQueue.lines > TERMINAL_MAX_LINES * 2) {   // window hidden for a long time: keep the tail
+        const tail = terminalQueue.parts.join("").split("\n").slice(-TERMINAL_MAX_LINES).join("\n");
+        terminalQueue.parts = [tail];
+        terminalQueue.lines = TERMINAL_MAX_LINES;
+    }
+    if (terminalQueue.scheduled) return;
+    terminalQueue.scheduled = true;
+    requestAnimationFrame(terminalFlush);
+}
+
+function terminalFlush() {
+    terminalQueue.scheduled = false;
+    const pre = document.getElementById("runner-terminal-pre");
+    if (!pre || !terminalQueue.parts.length) return;
+    const follow = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 80;
+    pre.appendChild(document.createTextNode(terminalQueue.parts.join("")));
+    terminalQueue.shown += terminalQueue.lines;
+    terminalQueue.parts = [];
+    terminalQueue.lines = 0;
+    if (terminalQueue.shown > TERMINAL_MAX_LINES * 1.2) {   // trim now and then, not on every line
+        const kept = pre.textContent.split("\n").slice(-TERMINAL_MAX_LINES);
+        pre.textContent = "[… earlier lines trimmed here; the full output is in the run's log.lammps]\n" + kept.join("\n");
+        terminalQueue.shown = TERMINAL_MAX_LINES;
+    }
+    if (follow) pre.scrollTop = pre.scrollHeight;
+}
+
 function clearTerminalOutput() {
     const pre = document.getElementById("runner-terminal-pre");
+    terminalQueue.parts = [];
+    terminalQueue.lines = 0;
+    terminalQueue.shown = 0;
     if (pre) {
         pre.innerText = "┌──(lammps㉿wsl2)-[~/simulations]\n└─$ lmp -in in.run -log log.lammps\n[Console mirror cleared]\n";
     }

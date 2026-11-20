@@ -79,6 +79,46 @@ def get_run_state(run_id: str) -> Optional[Dict[str, Any]]:
         }
 
 
+_THERMO_ROW = re.compile(r"^\s*\d+(\s+[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?){2,}\s*$")
+
+
+def _run_progress(mode: str, lines: List[str]) -> Dict[str, Any]:
+    """Stage and latest step of a run, read from its console lines."""
+    step = None
+    for line in reversed(lines):
+        if _THERMO_ROW.match(line):
+            step = int(line.split()[0])
+            break
+    verlet = sum(1 for l in lines if l.startswith("Setting up Verlet run"))
+    if mode == ACTIVE_LIQUID_MODE:
+        if verlet == 0:
+            stage = "Minimize" if any(l.startswith("Setting up cg") for l in lines) else "Starting"
+        else:
+            stage = "Equilibration" if verlet == 1 else "Production"
+    else:
+        stage = "Running" if verlet or step is not None else "Starting"
+    return {"stage": stage, "step": step}
+
+
+def live_runs() -> List[Dict[str, Any]]:
+    """Runs that have not finished yet, with stage, step and elapsed time (for the status indicator)."""
+    with _run_states_lock:
+        snap = [(rid, st.get("mode", "generated"), st.get("engine"), st.get("is_synthetic"), st.get("start_time"),
+                 st.get("total_steps"), list(st.get("stdout_lines", [])), len(st.get("frames", [])))
+                for rid, st in _run_states.items() if st.get("status") not in TERMINAL_STATUSES]
+    out = []
+    now = time.time()
+    for rid, mode, engine, synthetic, started, total, lines, frames in snap:
+        prog = _run_progress(mode, lines)
+        pct = None
+        if total and prog["step"] is not None:
+            pct = max(0.0, min(100.0, 100.0 * prog["step"] / total))
+        out.append({"run_id": rid, "mode": mode, "engine": engine, "is_synthetic": bool(synthetic),
+                    "elapsed_seconds": round(now - (started or now), 1), "stage": prog["stage"],
+                    "step": prog["step"], "total_steps": total, "percent": pct, "frames": frames})
+    return sorted(out, key=lambda r: -r["elapsed_seconds"])
+
+
 def cancel_run(run_id: str, grace_seconds: float = CANCEL_GRACE_SECONDS) -> Dict[str, Any]:
     """Terminate a running LAMMPS process, kill it if it is still alive after grace_seconds."""
     with _run_states_lock:
@@ -165,8 +205,28 @@ class SimulationRunner:
             exe_path.parent / "Potentials",
             exe_path.parent.parent / "share" / "lammps" / "potentials",  # Linux / conda / pip
             exe_path.parent / "share" / "lammps" / "potentials",
-            Path("/usr/share/lammps/potentials"),
         ])
+        # lmp is often a symlink (e.g. ~/.local/bin/lmp -> <env>/bin/lmp): check the real install too
+        real = exe_path.resolve() if exe_path.exists() else exe_path
+        if real != exe_path:
+            candidates.extend([real.parent.parent / "share" / "lammps" / "potentials",
+                               real.parent / "share" / "lammps" / "potentials"])
+        if os.environ.get("CONDA_PREFIX"):
+            candidates.append(Path(os.environ["CONDA_PREFIX"]) / "share" / "lammps" / "potentials")
+        candidates.append(Path("/usr/share/lammps/potentials"))
+        # pip-installed LAMMPS ("pip install lammps") ships the potentials inside the package; the
+        # desktop launcher does not set LAMMPS_POTENTIALS, so look in this Python and in user venvs
+        try:
+            import importlib.util
+            spec = importlib.util.find_spec("lammps")
+            if spec and spec.origin:
+                candidates.append(Path(spec.origin).parent / "share" / "lammps" / "potentials")
+        except (ImportError, ValueError):
+            pass
+        for pattern in (".venvs/*/lib/python3*/site-packages/lammps/share/lammps/potentials",
+                        ".venv/lib/python3*/site-packages/lammps/share/lammps/potentials",
+                        ".local/lib/python3*/site-packages/lammps/share/lammps/potentials"):
+            candidates.extend(sorted(Path.home().glob(pattern)))
         for c in candidates:
             if c.exists() and c.is_dir():
                 return c

@@ -370,9 +370,9 @@ class TestTemplatesRunInRealLAMMPS(unittest.TestCase):
         shutil.rmtree(d)
 
     def test_nickel_and_iron_potentials_load(self):
-        pots = os.environ.get("LAMMPS_POTENTIALS", "")
+        pots = SimulationRunner()._find_potentials_dir(_find_lmp())
         if not pots or not Path(pots, "Ni_u3.eam").exists():
-            self.skipTest("LAMMPS_POTENTIALS with Ni_u3.eam not available")
+            self.skipTest("Ni_u3.eam not found (set LAMMPS_POTENTIALS to the LAMMPS potentials folder)")
         for kwargs in [
             dict(material="Nickel", element="Ni", lattice_a=3.52, mass=58.69, pot_file="Ni_u3.eam",
                  pair_style="eam", t_stop=1900, t_melt=1728),

@@ -69,6 +69,15 @@
       </ul>
     </div>
 
+    <!-- LAMMPS connection and live-run indicator (lammps-status.js) -->
+    <div class="lmp-status" id="lmp-status">
+      <button type="button" id="lmp-status-pill" class="lmp-pill" onclick="lmpStatusToggle()" aria-expanded="false"
+              aria-controls="lmp-status-panel" title="LAMMPS status">
+        <span id="lmp-status-dot" class="lmp-dot lmp-dot-unknown" aria-hidden="true"></span>
+        <span id="lmp-status-text">Checking LAMMPS…</span>
+      </button>
+      <div id="lmp-status-panel" class="lmp-panel hidden" role="dialog" aria-label="LAMMPS status details"></div>
+    </div>
   </nav>
 
   <!-- Main Viewport Stage -->
@@ -666,6 +675,10 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
                 <select id="traj-2d-mode" class="input-glass text-xs py-1 px-2 font-mono" onchange="setTraj2DMode(this.value)"></select></label>
               <label class="flex items-center gap-1.5 cursor-pointer"><input type="checkbox" id="traj-2d-arrows" onchange="window.traj2DViewer && window.traj2DViewer.setShowArrows(this.checked)"> Heading arrows</label>
               <label class="flex items-center gap-1.5 cursor-pointer" title="Freeze the current colour range so colours do not change between frames"><input type="checkbox" id="traj-2d-lock" onchange="window.traj2DViewer && window.traj2DViewer.setLockRange(this.checked)"> Lock range</label>
+              <span class="flex items-center gap-1.5 ml-auto">
+                <button type="button" id="traj-save-png" class="btn btn-secondary btn-sm" onclick="trajSavePNG()" title="Save the current frame as a PNG, with caption and colourbar">⤓ Save PNG</button>
+                <button type="button" id="traj-save-gif" class="btn btn-secondary btn-sm" onclick="trajSaveGIF()" title="Save every simulated frame as an animated GIF">⏺ Save GIF</button>
+              </span>
             </div>
 
             <div class="flex items-center gap-1.5 text-xs font-mono hidden" id="traj-norm-controls">
@@ -1050,6 +1063,9 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   <script src="trajectory-viewer-2d.js"></script>
   <script src="app.js"></script>
   <script src="active-liquid-runner.js"></script>
+  <script src="lammps-status.js"></script>
+  <script src="gif-encoder.js"></script>
+  <script src="viewer-export.js"></script>
 </body>
 </html>
 
