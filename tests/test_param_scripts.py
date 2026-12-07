@@ -11,17 +11,26 @@ from app.lammps.detector import detect_lammps
 from app.ui.server import LAMMPSRequestHandler, SESSION_TOKEN
 
 
+# The lecturer's script lives under simulations/, which is git-ignored, so a fresh clone does not have
+# it. Tests that read it are skipped there instead of failing (27 failures in a clean checkout).
+_SCRIPT_FILE = ps.PARAM_SCRIPTS_DIR / "active-liquid" / "in.activeliquid"
+needs_script = unittest.skipUnless(
+    _SCRIPT_FILE.is_file(), "simulations/param_scripts/active-liquid/in.activeliquid is not in this checkout")
+
+
 def _source():
     return ps._entry("active-liquid")[2]
 
 
 class TestDetection(unittest.TestCase):
+    @needs_script
     def test_detects_only_literal_variables_before_first_run(self):
         names = [v["name"] for v in ps.detect_variables(_source())]
         self.assertEqual(names, ["input", "damp", "a_force", "relax_steps", "prod_steps", "dump_every",
                                  "dumpfile", "output"])
         # formulas such as next(nf), logfreq(...) and -c_myVirial[1] are not parameters
 
+    @needs_script
     def test_types_styles_labels_and_locks(self):
         v = {x["name"]: x for x in ps.detect_variables(_source())}
         self.assertEqual((v["damp"]["style"], v["damp"]["type"], v["damp"]["default"]), ("equal", "float", "1.0"))
@@ -35,6 +44,7 @@ class TestDetection(unittest.TestCase):
         text = "variable a equal 1\nvariable b equal &\n 2\nvariable c string x # note\nrun 10\nvariable d equal 4\n"
         self.assertEqual([v["name"] for v in ps.detect_variables(text)], ["a", "c"])
 
+    @needs_script
     def test_viewer_dump_report(self):
         self.assertTrue(ps.find_viewer_dump(_source())["ok"])
         self.assertIn("no z", ps.find_viewer_dump(_source())["message"])
@@ -43,6 +53,7 @@ class TestDetection(unittest.TestCase):
 
 
 class TestRendering(unittest.TestCase):
+    @needs_script
     def test_only_target_lines_change_and_style_is_kept(self):
         src = _source()
         out = ps.prepare("active-liquid", {"a_force": 2.5, "relax_steps": "1000"})
@@ -54,11 +65,13 @@ class TestRendering(unittest.TestCase):
         self.assertTrue(after[diff[0] - 1].startswith("variable        a_force     equal  2.5      #"))
         self.assertTrue(after[diff[1] - 1].startswith("variable        relax_steps equal  1000    #"))
 
+    @needs_script
     def test_unchanged_values_render_identically(self):
         out = ps.prepare("active-liquid", {"damp": "1", "relax_steps": 50000.0})
         self.assertEqual(out["text"], _source())
         self.assertEqual(out["changed_lines"], [])
 
+    @needs_script
     def test_bad_values_rejected(self):
         bad = {"damp": [float("nan"), "nan", "inf", "1e999", "300\nshell ls", "1 # x", True, None, [1], "abc"],
                "relax_steps": [1.5, "10 20"], "nope": [1], "input": ["../x", "/etc/passwd", "a b", "x;rm"],
@@ -74,6 +87,7 @@ class TestRendering(unittest.TestCase):
         with self.assertRaises(KeyError):
             ps.prepare("../etc", {})
 
+    @needs_script
     def test_original_file_untouched(self):
         path = ps.PARAM_SCRIPTS_DIR / "active-liquid" / "in.activeliquid"
         before = path.read_bytes()
@@ -81,6 +95,7 @@ class TestRendering(unittest.TestCase):
         self.assertEqual(path.read_bytes(), before)
 
 
+@needs_script
 class TestEndpoints(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
