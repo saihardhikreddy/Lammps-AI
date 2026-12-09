@@ -1,7 +1,14 @@
 import sys
 from pathlib import Path
 import tempfile
-import yaml
+import unittest
+
+try:
+    import numpy  # noqa: F401  (scripts/parse_dump.py needs it)
+    import yaml
+except ImportError as e:
+    # The workflow helpers are optional extras; the core runs on the standard library alone.
+    raise unittest.SkipTest(f"workflow tests need numpy and PyYAML ({e.name} missing)")
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
