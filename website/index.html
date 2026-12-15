@@ -1,0 +1,1518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAMMPS-AI</title>
+<meta name="claude:search" content="Product website for LAMMPS-AI, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. A live 2D Lennard-Jones fluid runs behind frosted liquid-glass panels and reacts to the cursor; visitors can try the script generator, a live script validator and crash diagnosis, then follow the installation steps. Dark petrol and aqua look with a molecular cursor, like a landing page for a scientific software tool.">
+<meta name="description" content="LAMMPS-AI: describe a liquid in plain English and get a validated LAMMPS simulation with transport properties computed by LAMMPS itself.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@200..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#03161c;--bg2:#06232b;--bg3:#0a2f39;
+  --ink:#e9f7f8;--mute:#9cc0c6;--dim:#6d939a;
+  --aqua:#5ce1e6;--aqua2:#1fb5c4;--coral:#ff7a59;--mint:#7cf0b4;--warn:#ffc46b;--bad:#ff6b6b;
+  --line:rgba(180,240,245,.14);
+  --r:24px;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --disp:Sora,Inter,system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:88px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--aqua);text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{font-family:var(--disp);line-height:1.05;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(32px,4.4vw,52px);font-weight:700;max-width:18ch}
+h3{font-size:19px;font-weight:600;line-height:1.25;letter-spacing:-.01em}
+p{margin:0}
+code,pre,kbd{font-family:var(--mono)}
+code{overflow-wrap:anywhere}
+pre{overflow-x:auto;margin:0}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--aqua);outline-offset:3px;border-radius:8px}
+::selection{background:var(--coral);color:#1a0b06}
+.wrap{max-width:1240px;margin:0 auto}
+.band{padding-block:clamp(56px,8vw,120px);padding-inline:max(5vw,16px)}
+.lede{color:var(--mute);font-size:17px;max-width:62ch;margin-top:16px}
+.kick{color:var(--aqua);font-weight:600;font-size:15px;margin-bottom:14px;display:flex;align-items:center;gap:10px}
+.kick::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--aqua);box-shadow:0 0 12px var(--aqua)}
+
+/* ---------- Liquid glass ---------- */
+.glass{
+  position:relative;isolation:isolate;border-radius:var(--r);
+  background:linear-gradient(150deg,rgba(255,255,255,.13),rgba(255,255,255,.035) 45%,rgba(120,230,240,.05));
+  -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.45),
+    inset 0 -1px 0 rgba(255,255,255,.10),
+    inset 1px 0 0 rgba(255,255,255,.14),
+    inset -1px 0 0 rgba(255,255,255,.06),
+    inset 0 0 22px rgba(140,240,250,.06),
+    0 30px 60px -28px rgba(0,0,0,.75);
+}
+html.refract .glass{-webkit-backdrop-filter:url(#lg) blur(14px) saturate(175%);backdrop-filter:url(#lg) blur(14px) saturate(175%)}
+.glass::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;pointer-events:none;z-index:-1;
+  background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.04) 35%,rgba(255,255,255,0) 60%,rgba(92,225,230,.35));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;
+}
+.glass::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;opacity:var(--spec,0);transition:opacity .35s;
+  background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),rgba(255,255,255,.16),rgba(255,255,255,.04) 30%,transparent 55%);
+}
+.glass:hover{--spec:1}
+
+/* ---------- Nav ---------- */
+.nav{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:50;width:min(1180px,calc(100% - 24px));
+  display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-radius:999px}
+.brand{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:700;color:var(--ink);font-size:17px;flex:none}
+.brand:hover{text-decoration:none}
+.brand svg{width:28px;height:28px}
+.links{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-inline:auto;padding:2px}
+.links::-webkit-scrollbar{display:none}
+.links a{flex:none;color:var(--mute);font-size:14px;padding:9px 13px;border-radius:999px;transition:color .2s,background .2s}
+.links a:hover,.links a.on{color:var(--ink);background:rgba(255,255,255,.08);text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;border:0;
+  font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap;transition:transform .25s cubic-bezier(.2,.9,.3,1.4),background .2s,box-shadow .2s}
+.btn:hover{text-decoration:none}
+.btn.pri{background:var(--aqua);color:#032026;box-shadow:0 10px 30px -10px rgba(92,225,230,.8),inset 0 1px 0 rgba(255,255,255,.6)}
+.btn.pri:hover{background:#8ff0f3}
+.btn.ghost{color:var(--ink);background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.btn.ghost:hover{background:rgba(255,255,255,.13)}
+.btn.sm{min-height:40px;padding:0 16px;font-size:14px}
+.nav .btn{flex:none}
+@media(max-width:860px){.nav .gh-txt{display:none}.links{margin-inline:4px}}
+@media(max-width:560px){.brand span{display:none}}
+
+/* ---------- Hero ---------- */
+.hero{position:relative;min-height:max(720px,100svh);display:grid;align-items:end;overflow:hidden;
+  padding:110px max(5vw,16px) clamp(28px,5vw,56px);background:radial-gradient(120% 90% at 75% 30%,#0b3a45 0%,var(--bg) 60%)}
+#simHero{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:pan-y}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(90deg,rgba(3,22,28,.92) 0%,rgba(3,22,28,.55) 38%,rgba(3,22,28,0) 65%),linear-gradient(0deg,var(--bg) 0%,rgba(3,22,28,0) 26%)}
+.hero-in{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.85fr);gap:clamp(20px,4vw,56px);align-items:end;max-width:1240px;margin:0 auto;width:100%;pointer-events:none}
+.hero-in > *{pointer-events:auto}
+.hero h1{font-size:clamp(40px,6.6vw,92px);font-weight:300;letter-spacing:-.035em;line-height:1}
+.hero h1 .ch{display:inline-block;transition:font-weight .25s ease-out;font-variation-settings:inherit}
+.hero h1 .w{display:inline-block;white-space:nowrap}
+.hero .lede{font-size:clamp(17px,1.5vw,19px);color:#c6e2e6}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.hint{margin-top:22px;color:var(--mute);font-size:14px;display:flex;gap:10px;align-items:center}
+.hint i{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--aqua);display:inline-grid;place-items:center;flex:none}
+.hint i::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--coral)}
+
+.console{padding:20px;display:grid;gap:14px}
+.console header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--mint);font-weight:600}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mint);box-shadow:0 0 10px var(--mint);animation:blink 1.6s infinite}
+@keyframes blink{50%{opacity:.25}}
+.readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ro{padding:10px 12px;border-radius:14px;background:rgba(0,0,0,.22);box-shadow:inset 0 0 0 1px rgba(255,255,255,.07)}
+.ro b{display:block;font-family:var(--mono);font-size:20px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ro span{font-size:13px;color:var(--mute)}
+.phase{font-family:var(--disp);font-weight:600;font-size:15px}
+.phase.solid{color:var(--aqua)}.phase.fluid{color:var(--coral)}
+.slider{display:grid;gap:6px}
+.slider label{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+.slider output{font-family:var(--mono);color:var(--ink)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:transparent;cursor:pointer;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(90deg,#0e5566,var(--aqua2) 30%,#c8f7f3 55%,#ffb08f 75%,var(--coral))}
+input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:linear-gradient(90deg,#0e5566,var(--aqua2) 30%,#c8f7f3 55%,#ffb08f 75%,var(--coral))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;margin-top:-9px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#bdf3f5 45%,#5ce1e6);box-shadow:0 0 0 4px rgba(92,225,230,.25),0 6px 16px rgba(0,0,0,.5)}
+input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,#bdf3f5 45%,#5ce1e6);box-shadow:0 0 0 4px rgba(92,225,230,.25)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.small{font-size:13px;color:var(--dim)}
+@media(max-width:900px){.hero-in{grid-template-columns:minmax(0,1fr)}.hero::after{background:linear-gradient(0deg,var(--bg) 8%,rgba(3,22,28,.75) 55%,rgba(3,22,28,.25) 100%)}}
+
+/* ---------- Stats strip ---------- */
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border-block:1px solid var(--line)}
+.stat{background:var(--bg);padding:28px max(2vw,16px)}
+.stat b{display:block;font-family:var(--disp);font-size:clamp(34px,4vw,52px);font-weight:700;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums}
+.stat b em{font-style:normal;color:var(--aqua)}
+.stat span{display:block;color:var(--mute);font-size:15px;margin-top:10px;max-width:30ch}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ---------- Lab ---------- */
+.lab{background:linear-gradient(180deg,var(--bg),var(--bg2))}
+.lab-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px;margin-top:40px}
+.lab-view{position:relative;border-radius:var(--r);overflow:hidden;min-height:420px;background:#021015;box-shadow:inset 0 0 0 1px var(--line)}
+#simLab{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.lab-view .tag{position:absolute;left:14px;top:14px;padding:8px 12px;border-radius:12px;font-size:13px;color:var(--ink)}
+.lab-view .ctl{position:absolute;left:14px;right:14px;bottom:14px;padding:12px 14px;border-radius:18px;display:grid;gap:4px}
+.charts{display:grid;gap:14px}
+.chart{padding:16px 18px 12px;border-radius:20px;background:rgba(255,255,255,.035);box-shadow:inset 0 0 0 1px var(--line)}
+.chart header{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.chart h3{font-size:16px}
+.chart .val{font-family:var(--mono);font-size:14px;color:var(--aqua)}
+.chart canvas{display:block;width:100%;height:120px;margin-top:8px}
+.chart p{font-size:13px;color:var(--dim);margin-top:6px}
+@media(max-width:900px){.lab-grid{grid-template-columns:minmax(0,1fr)}.lab-view{min-height:360px}}
+
+/* ---------- Assistant ---------- */
+.asst{background:var(--bg2);position:relative;overflow:hidden}
+.asst::before{content:"";position:absolute;width:900px;height:900px;right:-300px;top:-200px;border-radius:50%;
+  background:radial-gradient(circle,rgba(92,225,230,.16),transparent 60%);pointer-events:none}
+.asst::after{content:"";position:absolute;width:700px;height:700px;left:-250px;bottom:-300px;border-radius:50%;
+  background:radial-gradient(circle,rgba(255,122,89,.14),transparent 60%);pointer-events:none}
+.app{margin-top:40px;display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.3fr);gap:0;overflow:hidden;position:relative;z-index:1}
+.app .side{padding:22px;border-right:1px solid var(--line);display:grid;gap:16px;align-content:start}
+.app .main{padding:22px;display:grid;gap:14px;align-content:start;min-height:560px}
+.chips{display:grid;gap:8px}
+.chip{text-align:left;padding:12px 14px;min-height:44px;border-radius:14px;border:0;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.09);cursor:pointer;color:var(--ink);font-size:14px;line-height:1.4;transition:background .2s,box-shadow .2s}
+.chip:hover{background:rgba(92,225,230,.1);box-shadow:inset 0 0 0 1px rgba(92,225,230,.45)}
+.chip small{display:block;color:var(--aqua);font-size:13px;font-weight:600;margin-bottom:2px}
+.ask{display:flex;gap:8px}
+.ask input{flex:1;min-height:48px;border-radius:14px;border:0;padding:0 14px;font:16px var(--sans);color:var(--ink);background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.ask input::placeholder{color:var(--dim)}
+.ask input:focus{outline:none;box-shadow:inset 0 0 0 2px var(--aqua)}
+.bubble{justify-self:end;max-width:85%;padding:12px 16px;border-radius:18px 18px 4px 18px;background:var(--aqua);color:#032026;font-weight:500}
+.steps{display:flex;flex-wrap:wrap;gap:8px}
+.step{display:inline-flex;align-items:center;gap:8px;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.05);color:var(--dim);transition:color .3s,background .3s}
+.step::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.step.ok{color:var(--mint);background:rgba(124,240,180,.08)}
+.step.no{color:var(--coral);background:rgba(255,122,89,.1)}
+.plan{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.kv{padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.22)}
+.kv span{display:block;font-size:13px;color:var(--dim)}
+.kv b{font-weight:600;font-size:15px}
+.notes{display:grid;gap:6px}
+.note{font-size:14px;padding:10px 12px;border-radius:12px;background:rgba(255,196,107,.08);color:#ffe1b0;box-shadow:inset 0 0 0 1px rgba(255,196,107,.2)}
+.note.info{background:rgba(92,225,230,.07);color:#c9f3f5;box-shadow:inset 0 0 0 1px rgba(92,225,230,.18)}
+.note.stop{background:rgba(255,107,107,.08);color:#ffd0d0;box-shadow:inset 0 0 0 1px rgba(255,107,107,.25)}
+.code{position:relative;border-radius:16px;background:#021015;box-shadow:inset 0 0 0 1px var(--line)}
+.code header{display:flex;justify-content:space-between;align-items:center;padding:8px 8px 8px 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--mute);gap:8px}
+.code pre{padding:14px;font-size:13px;line-height:1.6;max-height:380px;overflow:auto;color:#cfe9ec}
+.code .c{color:#5f8790;font-style:italic}.code .k{color:var(--aqua)}.code .n{color:#ffb08f}.code .s{color:var(--mint)}
+.empty{display:grid;place-items:center;text-align:center;gap:10px;color:var(--dim);min-height:300px;border-radius:16px;box-shadow:inset 0 0 0 1px dashed var(--line);border:1px dashed var(--line)}
+.mark{font-size:13px;color:var(--dim)}
+@media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)}.app .side{border-right:0;border-bottom:1px solid var(--line)}.app .main{min-height:0}}
+
+/* ---------- Doctor ---------- */
+.doc-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:20px;margin-top:40px}
+.tabs{display:inline-flex;padding:5px;border-radius:999px;gap:4px;margin-top:28px;flex-wrap:wrap}
+.tab{min-height:40px;padding:0 18px;border:0;border-radius:999px;background:transparent;color:var(--mute);cursor:pointer;font-weight:600;font-size:14px}
+.tab[aria-selected=true]{background:rgba(255,255,255,.14);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.editor{border-radius:var(--r);overflow:hidden;background:#021015;box-shadow:inset 0 0 0 1px var(--line);display:grid;grid-template-rows:auto 1fr}
+.editor header{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;padding:10px 10px 10px 16px;border-bottom:1px solid var(--line)}
+.editor textarea{width:100%;min-height:420px;resize:vertical;border:0;background:transparent;color:#cfe9ec;font:14px/1.65 var(--mono);padding:16px;outline:none;tab-size:4;white-space:pre;overflow:auto}
+.report{padding:20px;display:grid;gap:12px;align-content:start}
+.verdict{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;font-weight:600;font-size:14px}
+.pill.ok{background:rgba(124,240,180,.12);color:var(--mint)}
+.pill.bad{background:rgba(255,107,107,.12);color:var(--bad)}
+.runbtn[disabled]{opacity:.35;cursor:not-allowed;filter:grayscale(1)}
+.checks{display:grid;gap:8px;list-style:none;margin:0;padding:0;max-height:420px;overflow:auto}
+.checks li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;font-size:14px;padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.2);line-height:1.45}
+.checks li::before{content:"";width:10px;height:10px;border-radius:50%;margin-top:5px}
+.checks .e::before{background:var(--bad);box-shadow:0 0 10px var(--bad)}
+.checks .w::before{background:var(--warn)}
+.checks .a::before{background:var(--aqua2)}
+.checks .e{color:#ffd6d6}.checks .w{color:#ffe7c2}.checks .a{color:var(--mute)}
+.diag{display:grid;gap:12px}
+.diag .log{font-family:var(--mono);font-size:13px;padding:12px 14px;border-radius:12px;background:#021015;color:#ff9a9a;box-shadow:inset 0 0 0 1px rgba(255,107,107,.25);overflow-x:auto;white-space:pre}
+.diag h3{color:var(--ink)}
+.diag dl{margin:0;display:grid;gap:10px}
+.diag dt{font-size:13px;color:var(--aqua);font-weight:600}
+.diag dd{margin:2px 0 0;color:#cfe3e6;font-size:15px;white-space:pre-line}
+@media(max-width:900px){.doc-grid{grid-template-columns:minmax(0,1fr)}.editor textarea{min-height:320px}}
+
+/* ---------- Features ---------- */
+.feat{background:linear-gradient(180deg,var(--bg),#041d24)}
+.bento{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:40px}
+.card{padding:22px;display:grid;gap:10px;align-content:start}
+.card p{color:var(--mute);font-size:15px}
+.card.w2{grid-column:span 2}
+.card .ico{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;background:rgba(92,225,230,.1);box-shadow:inset 0 0 0 1px rgba(92,225,230,.25)}
+.card .ico svg{width:24px;height:24px;stroke:var(--aqua);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.term{font-family:var(--mono);font-size:12.5px;line-height:1.55;background:#021015;border-radius:14px;padding:12px 14px;height:178px;overflow:hidden;color:#9fd7dc;box-shadow:inset 0 0 0 1px var(--line);white-space:pre;position:relative}
+.term .h{color:var(--aqua)}
+.ens{display:flex;height:40px;border-radius:12px;overflow:hidden;font-size:13px;font-weight:600;margin-top:6px}
+.ens div{display:grid;place-items:center;padding:0 8px;text-align:center;line-height:1.2}
+.formula{font-family:var(--mono);font-size:14px;color:var(--ink);padding:10px 12px;border-radius:12px;background:rgba(0,0,0,.25)}
+.formula em{font-style:normal;color:var(--coral)}
+@media(max-width:1000px){.bento{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.bento{grid-template-columns:minmax(0,1fr)}.card.w2{grid-column:auto}}
+
+/* ---------- Architecture ---------- */
+.arch-grid{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:40px;align-items:start;margin-top:12px}
+.stack{position:relative;display:grid;gap:14px;padding-left:34px}
+.stack::before{content:"";position:absolute;left:11px;top:20px;bottom:20px;width:2px;background:linear-gradient(var(--aqua),var(--coral));opacity:.5;border-radius:2px}
+.packet{position:absolute;left:5px;top:20px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(92,225,230,.3),0 0 20px var(--aqua);animation:pk 5s cubic-bezier(.6,0,.4,1) infinite}
+@keyframes pk{0%{transform:translateY(0)}45%,55%{transform:translateY(var(--h,400px));background:var(--coral);box-shadow:0 0 0 4px rgba(255,122,89,.3),0 0 20px var(--coral)}100%{transform:translateY(0)}}
+.layer{padding:16px 18px;border-radius:18px;display:grid;gap:8px}
+.layer::marker{content:none}
+.layer h3{font-size:17px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.layer h3 small{font-family:var(--sans);font-weight:500;font-size:13px;color:var(--aqua)}
+.layer p{font-size:14px;color:var(--mute)}
+.files{display:flex;flex-wrap:wrap;gap:6px}
+.files code{font-size:12.5px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.28);color:#bfe3e7}
+.trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:900px){.arch-grid{grid-template-columns:minmax(0,1fr)}.trio{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Install ---------- */
+.inst{background:var(--bg2)}
+.inst-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:20px;margin-top:28px}
+.term-win{border-radius:var(--r);overflow:hidden}
+.term-win .bar{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.term-win .bar i{width:12px;height:12px;border-radius:50%;background:#ff6b6b}.term-win .bar i:nth-child(2){background:#ffc46b}.term-win .bar i:nth-child(3){background:#7cf0b4}
+.term-win .bar span{margin-left:8px;font-size:13px;color:var(--mute)}
+.cmds{padding:8px 16px 16px;display:grid;gap:4px}
+.cmd{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.cmd:last-child{border-bottom:0}
+.cmd .n{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:rgba(92,225,230,.12);color:var(--aqua)}
+.cmd p{font-size:14px;color:var(--mute);margin-bottom:6px}
+.cmd pre{font-size:14px;color:#e6fbfc;padding:10px 12px;border-radius:10px;background:rgba(0,0,0,.35)}
+.cmd pre::before{content:"$ ";color:var(--coral)}
+.cmd.ps pre::before{content:"PS> "}
+.copy{min-height:40px;padding:0 12px;border-radius:10px;border:0;background:rgba(255,255,255,.07);color:var(--mute);cursor:pointer;font-size:13px;font-weight:600;align-self:end}
+.copy:hover{color:var(--ink);background:rgba(255,255,255,.13)}
+.copy.done{color:var(--mint)}
+.req{padding:22px;display:grid;gap:12px;align-content:start}
+.req ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.req li{font-size:14px;color:var(--mute);padding-left:18px;position:relative}
+.req li::before{content:"";position:absolute;left:0;top:8px;width:7px;height:7px;border-radius:2px;background:var(--aqua);transform:rotate(45deg)}
+.req li b{color:var(--ink);font-weight:600}
+.open{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-radius:16px;background:rgba(124,240,180,.07);box-shadow:inset 0 0 0 1px rgba(124,240,180,.2);font-size:15px}
+.open code{color:var(--mint)}
+@media(max-width:900px){.inst-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Security ---------- */
+.sec-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;margin-top:40px;border-radius:var(--r);overflow:hidden;background:var(--line);box-shadow:0 0 0 1px var(--line)}
+.sec{background:var(--bg);padding:22px;display:grid;gap:8px;align-content:start}
+.sec p{font-size:14px;color:var(--mute)}
+.sec h3{font-size:16px}
+@media(max-width:1000px){.sec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.sec-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* ---------- Roadmap ---------- */
+.road{background:linear-gradient(180deg,var(--bg),var(--bg2))}
+.road-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;margin-top:40px}
+.tl{list-style:none;margin:0;padding:0;display:grid;gap:0}
+.tl li{position:relative;padding:0 0 22px 34px}
+.tl li::before{content:"";position:absolute;left:7px;top:22px;bottom:-4px;width:2px;background:var(--line)}
+.tl li:last-child::before{display:none}
+.tl li::after{content:"";position:absolute;left:0;top:4px;width:16px;height:16px;border-radius:50%;border:2px solid var(--dim);background:var(--bg)}
+.tl li.done::after{border-color:var(--mint);background:var(--mint);box-shadow:0 0 12px rgba(124,240,180,.6)}
+.tl li.next::after{border-color:var(--aqua)}
+.tl b{display:block;font-weight:600}
+.tl span{font-size:14px;color:var(--mute)}
+.tl em{font-style:normal;font-size:13px;font-weight:600;color:var(--mint)}
+.tl li.next em{color:var(--aqua)}.tl li.res em{color:var(--coral)}
+.wont{padding:24px;display:grid;gap:14px;align-content:start}
+.wont ul{margin:0;padding:0;list-style:none;display:grid;gap:12px}
+.wont li{padding:12px 14px;border-radius:14px;background:rgba(0,0,0,.2);font-size:15px;color:#d2e8eb}
+.wont li b{color:var(--coral);font-weight:600}
+
+/* ---------- Footer ---------- */
+.foot{background:#020f13;border-top:1px solid var(--line)}
+.foot-big{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:30px;align-items:end}
+.foot-big h2{max-width:16ch}
+.foot-links{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
+.foot-bot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:56px;padding-top:24px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
+@media(max-width:800px){.foot-big{grid-template-columns:minmax(0,1fr)}.foot-links{justify-content:flex-start}}
+
+/* ---------- Cursor ---------- */
+html.fine,html.fine *{cursor:none!important}
+html.fine input[type=text],html.fine textarea{cursor:text!important}
+#trail{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:98}
+.cur{position:fixed;left:0;top:0;pointer-events:none;z-index:99;display:none}
+html.fine .cur{display:block}
+#dot{width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:#fff;box-shadow:0 0 12px #fff,0 0 24px var(--aqua)}
+#ring{width:44px;height:44px;margin:-22px 0 0 -22px;transition:width .3s cubic-bezier(.2,.9,.3,1.3),height .3s cubic-bezier(.2,.9,.3,1.3),margin .3s cubic-bezier(.2,.9,.3,1.3)}
+#ring .orb{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(92,225,230,.7);animation:spin 3.2s linear infinite}
+#ring .orb::before{content:"";position:absolute;width:6px;height:6px;border-radius:50%;background:var(--coral);top:-3.5px;left:50%;margin-left:-3px;box-shadow:0 0 8px var(--coral)}
+#ring .orb.o2{inset:6px;border-color:rgba(255,255,255,.22);animation-duration:2.1s;animation-direction:reverse}
+#ring .orb.o2::before{background:var(--aqua);box-shadow:0 0 8px var(--aqua)}
+#ring.hov{width:76px;height:76px;margin:-38px 0 0 -38px}
+#ring.hov .orb{border-color:var(--coral)}
+#ring.down .orb{border-width:3px}
+#clabel{position:absolute;left:50%;top:calc(100% + 8px);transform:translateX(-50%);white-space:nowrap;font-size:12.5px;font-weight:600;color:#032026;background:var(--aqua);padding:3px 9px;border-radius:999px;opacity:0;transition:opacity .2s}
+#ring.lab #clabel{opacity:1}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+.prog{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);z-index:60;background:linear-gradient(90deg,var(--aqua2),#c8f7f3,var(--coral))}
+
+@media(prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="lg" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feImage id="lgmap" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="38" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="prog" id="prog"></div>
+<canvas id="trail" aria-hidden="true"></canvas>
+<div class="cur" id="ring" aria-hidden="true"><div class="orb"></div><div class="orb o2"></div><span id="clabel"></span></div>
+<div class="cur" id="dot" aria-hidden="true"></div>
+
+<nav class="nav glass" aria-label="Main">
+  <a class="brand" href="#top" data-cur="Top">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="#5ce1e6" stroke-width="1.6"><ellipse cx="16" cy="16" rx="13" ry="5.2"/><ellipse cx="16" cy="16" rx="13" ry="5.2" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="13" ry="5.2" transform="rotate(120 16 16)"/></g><circle cx="16" cy="16" r="3.2" fill="#ff7a59"/></svg>
+    <span>LAMMPS-AI</span>
+  </a>
+  <div class="links">
+    <a href="#lab">Live lab</a>
+    <a href="#assistant">Assistant</a>
+    <a href="#doctor">Script doctor</a>
+    <a href="#features">Features</a>
+    <a href="#architecture">How it works</a>
+    <a href="#install">Install</a>
+    <a href="#security">Security</a>
+    <a href="#roadmap">Roadmap</a>
+  </div>
+  <a class="btn pri sm mag" href="https://github.com/saihardhikreddy/Lammps-AI" data-cur="GitHub">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+    <span class="gh-txt">GitHub</span>
+  </a>
+</nav>
+
+<header class="hero" id="top">
+  <canvas id="simHero" aria-label="Live two-dimensional Lennard-Jones fluid simulation. Move the pointer to push atoms; click to inject heat."></canvas>
+  <div class="hero-in">
+    <div>
+      <h1 id="headline">Describe a liquid. Get a LAMMPS run you can trust.</h1>
+      <p class="lede">LAMMPS-AI turns plain-English requests into validated molecular dynamics scripts for water, argon, Lennard-Jones fluids and molten metals, runs them on your machine with live streaming, and computes diffusion and viscosity inside LAMMPS itself.</p>
+      <div class="cta">
+        <a class="btn pri mag" href="#assistant" data-cur="Try it">Try the assistant</a>
+        <a class="btn ghost mag" href="#install" data-cur="3 commands">Install in three commands</a>
+      </div>
+      <p class="hint"><i></i>The atoms behind this text are a real Lennard-Jones fluid. Your pointer pushes them; a click injects heat.</p>
+    </div>
+    <aside class="console glass" aria-label="Simulation console">
+      <header><span class="live">Simulating in your browser</span><span class="phase fluid" id="phase">Fluid</span></header>
+      <div class="readouts">
+        <div class="ro"><b id="roT">1.00</b><span>T*, temperature</span></div>
+        <div class="ro"><b id="roPE">-2.10</b><span>PE per atom</span></div>
+        <div class="ro"><b id="roPsi">0.45</b><span>ψ₆, hexatic order</span></div>
+      </div>
+      <div class="slider">
+        <label for="temp">Thermostat target <output id="tOut">T* = 1.00</output></label>
+        <input type="range" id="temp" min="0.10" max="2.50" step="0.01" value="1.00">
+      </div>
+      <div class="row">
+        <button class="btn ghost sm" id="bCool" data-cur="Freeze">Quench to T* 0.15</button>
+        <button class="btn ghost sm" id="bHeat" data-cur="Melt">Heat to T* 1.6</button>
+        <button class="btn ghost sm" id="bReset" data-cur="Reset">Reset lattice</button>
+      </div>
+      <p class="small" id="simInfo">2D Lennard-Jones fluid, ρ* = 0.80, velocity Verlet, Berendsen thermostat.</p>
+    </aside>
+  </div>
+</header>
+
+<section class="stats" aria-label="Project in numbers">
+  <div class="stat"><b>184</b><span>automated tests, run in CI on Python 3.9 and 3.12</span></div>
+  <div class="stat"><b><em>0</em></b><span>third-party packages needed by the core: Python standard library only</span></div>
+  <div class="stat"><b>6</b><span>liquids with validated templates: LJ fluid, argon, SPC/E water, molten Al, Cu, Ni, Fe</span></div>
+  <div class="stat"><b>22 Jul 2025</b><span>LAMMPS release every template was run against</span></div>
+</section>
+
+<section class="band lab" id="lab">
+  <div class="wrap">
+    <p class="kick">Live lab</p>
+    <h2>Watch a liquid freeze, melt and diffuse.</h2>
+    <p class="lede">The same quantities LAMMPS-AI asks LAMMPS to compute, measured here from the simulation running at the top of the page. Cool it below T* ≈ 0.5 and the atoms lock into a hexagonal crystal; heat it and the mean squared displacement starts to climb.</p>
+    <div class="lab-grid">
+      <div class="lab-view">
+        <canvas id="simLab" aria-label="Close-up view of the same simulation"></canvas>
+        <span class="tag glass">Close-up · colour = kinetic energy per atom</span>
+        <div class="ctl glass">
+          <div class="slider">
+            <label for="temp2">Temperature <output id="tOut2">T* = 1.00</output></label>
+            <input type="range" id="temp2" min="0.10" max="2.50" step="0.01" value="1.00">
+          </div>
+        </div>
+      </div>
+      <div class="charts">
+        <div class="chart">
+          <header><h3>Radial distribution g(r)</h3><span class="val" id="gVal">first peak at r = 1.10 σ</span></header>
+          <canvas id="cG"></canvas>
+          <p>Sharp, split peaks mean a crystal; a damped oscillation means a liquid.</p>
+        </div>
+        <div class="chart">
+          <header><h3>Mean squared displacement</h3><span class="val" id="dVal">D* = 0.000</span></header>
+          <canvas id="cM"></canvas>
+          <p>D = slope / 4 in two dimensions (LAMMPS-AI fits slope / 6 in 3D). Resets when you change the temperature.</p>
+        </div>
+        <div class="chart">
+          <header><h3>Temperature and potential energy</h3><span class="val" id="eVal">step 0</span></header>
+          <canvas id="cE"></canvas>
+          <p><span style="color:var(--coral)">Temperature</span> and <span style="color:var(--aqua)">PE per atom</span>, last 400 samples.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band asst" id="assistant">
+  <div class="wrap">
+    <p class="kick">The assistant</p>
+    <h2>Ask in plain English. Read every parameter it chose.</h2>
+    <p class="lede">Requests for supported liquids always go to deterministic templates, never to a language model. Every stated parameter is used or reported as overridden, with the reason, and the plan always matches the script.</p>
+    <div class="app glass">
+      <div class="side">
+        <div class="chips" id="chips"></div>
+        <form class="ask" id="askForm" autocomplete="off">
+          <label for="askIn" class="small" style="position:absolute;left:-9999px">Your request</label>
+          <input id="askIn" type="text" placeholder="e.g. molten aluminium at 1200 K, diffusion">
+          <button class="btn pri" type="submit" data-cur="Send">Send</button>
+        </form>
+        <p class="mark">This preview runs a browser copy of the templates for LJ, argon, SPC/E water and molten metals. The full assistant adds model answers, runs LAMMPS and streams the trajectory.</p>
+      </div>
+      <div class="main" id="chat">
+        <div class="empty"><div><h3 style="color:var(--ink)">Pick a request on the left</h3><p style="margin-top:8px">or type your own: a liquid, a temperature, and what you want to measure.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="doctor">
+  <div class="wrap">
+    <p class="kick">Script doctor</p>
+    <h2>Catches the mistake before LAMMPS does.</h2>
+    <p class="lede">Static validation runs on every script before the Run button unlocks. When a run still fails, the error log is matched to a cause, the physics behind it and a patch.</p>
+    <div class="tabs glass" role="tablist" aria-label="Doctor mode">
+      <button class="tab" role="tab" id="tabV" aria-selected="true" aria-controls="paneV">Validate a script</button>
+      <button class="tab" role="tab" id="tabD" aria-selected="false" aria-controls="paneD">Diagnose a crash</button>
+    </div>
+    <div id="paneV" role="tabpanel" aria-labelledby="tabV" class="doc-grid">
+      <div class="editor">
+        <header>
+          <span class="small">in.water · edit freely, checks run as you type</span>
+          <span class="row"><button class="btn ghost sm" id="loadBad">Buggy example</button><button class="btn ghost sm" id="loadGood">Clean template</button></span>
+        </header>
+        <textarea id="src" spellcheck="false" aria-label="LAMMPS input script"></textarea>
+      </div>
+      <div class="report glass">
+        <div class="verdict"><span class="pill" id="verdict"></span><button class="btn pri sm runbtn" id="runBtn" data-cur="Run">Run in LAMMPS</button></div>
+        <ul class="checks" id="checks"></ul>
+        <p class="mark">A browser port of the checks in app/lammps/validator.py and the runner's command blocklist.</p>
+      </div>
+    </div>
+    <div id="paneD" role="tabpanel" aria-labelledby="tabD" class="doc-grid" hidden>
+      <div class="glass" style="padding:22px;display:grid;gap:10px;align-content:start">
+        <h3>Pick a failure</h3>
+        <div class="chips" id="errChips"></div>
+      </div>
+      <div class="glass diag" id="diag" style="padding:22px"></div>
+    </div>
+  </div>
+</section>
+
+<section class="band feat" id="features">
+  <div class="wrap">
+    <p class="kick">Features</p>
+    <h2>Physics first, honest by default.</h2>
+    <div class="bento">
+      <article class="card glass w2">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 3 7-8"/><path d="M4 4v16h16"/></svg></div>
+        <h3>Transport properties computed by LAMMPS itself</h3>
+        <p>Self-diffusion is fitted in-run from the MSD slope and printed as v_D_fit. Shear viscosity comes from the Green-Kubo stress autocorrelation, integrated in-run and printed as v_eta.</p>
+        <div class="formula">D = slope(<em>MSD</em>) / 6 &nbsp;·&nbsp; η = V / (k<sub>B</sub>T) ∫ ⟨<em>P<sub>xy</sub>(0) P<sub>xy</sub>(t)</em>⟩ dt</div>
+      </article>
+      <article class="card glass w2">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg></div>
+        <h3>Live execution, streamed</h3>
+        <p>Server-Sent Events stream LAMMPS output and full trajectory frames while the run is going. This terminal shows thermo output from the fluid at the top of this page.</p>
+        <div class="term" id="term" aria-live="off"></div>
+      </article>
+      <article class="card glass w2">
+        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+        <h3>Transport-aware ensembles</h3>
+        <p>A thermostat perturbs the dynamics being measured, so diffusion and viscosity runs equilibrate under NVT and measure under NVE. Ask for NVT production and you get it, flagged as biased.</p>
+        <div class="ens"><div style="flex:1;background:rgba(92,225,230,.16);color:var(--aqua)">Minimize</div><div style="flex:2;background:rgba(92,225,230,.28);color:#c9f7f9">NVT equilibration</div><div style="flex:3;background:rgba(255,122,89,.28);color:#ffd6c9">NVE production · MSD, Green-Kubo</div></div>
+      </article>
+      <article class="card glass">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3v12"/><circle cx="12" cy="18" r="3"/><path d="M8 7h3M8 11h3"/></svg></div>
+        <h3>Phase sanity checks</h3>
+        <p>Ask for copper at 900 K and you are told it is a solid there; the liquid is simulated just above its melting point, and the answer says which temperature was used.</p>
+      </article>
+      <article class="card glass">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 12l9 4 9-4M3 17l9 4 9-4"/></svg></div>
+        <h3>WebGL2 trajectory player</h3>
+        <p>Instanced rendering of every frame, with play, pause, scrub, orbit, pan, zoom, and colour by element or per-atom kinetic energy.</p>
+      </article>
+      <article class="card glass">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div>
+        <h3>Labels what it can't vouch for</h3>
+        <p>Scripts written by a model for unsupported systems are marked "Unverified script". Demo data made without a LAMMPS binary carries a persistent synthetic-data banner.</p>
+      </article>
+      <article class="card glass">
+        <div class="ico"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div>
+        <h3>Local first, AI optional</h3>
+        <p>Script generation, validation, execution and analysis run offline. Gemini or a local Ollama model can answer documentation questions if you switch them on.</p>
+      </article>
+      <article class="card glass">
+        <div class="ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="7" r="2"/><circle cx="17" cy="19" r="2"/><path d="M7 7l3 3M17 8l-3 2.5M16 17.5l-2.3-3.5"/></svg></div>
+        <h3>Optional OVITO rendering</h3>
+        <p>With OVITO installed, a final-frame image and coordination histogram are added after each run; without it, the step is skipped quietly.</p>
+      </article>
+      <article class="card glass w2">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></div>
+        <h3>Error diagnostics for real LAMMPS failures</h3>
+        <p>Lost atoms, PPPM out-of-range atoms, illegal fix or pair_style lines, missing potential files, NaN coordinates, a style from a package your binary lacks, bond atoms missing, atoms outside the data-file box: each gets a cause, the physics, and a patch.</p>
+      </article>
+      <article class="card glass w2">
+        <div class="ico"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h16"/><path d="M7 15c3-8 6-8 13-9"/></svg></div>
+        <h3>Analysis for files you already have</h3>
+        <p>diffusion.py and viscosity.py read a fix ave/time MSD file or a fix ave/correlate output such as profile.gk.2d, ready for the same Einstein and Green-Kubo calculations after the run.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="architecture">
+  <div class="wrap">
+    <div class="arch-grid">
+      <div style="position:sticky;top:110px">
+        <p class="kick">How it works</p>
+        <h2>Five layers, from sentence to trajectory.</h2>
+        <p class="lede">A request travels down through the router to the generator and validator, into the transport core, and out to a sandboxed LAMMPS process. Output streams back up the same path.</p>
+        <div class="trio" style="margin-top:28px">
+          <div class="kv"><span>Transport</span><b>REST + SSE</b></div>
+          <div class="kv"><span>UI</span><b>Vanilla JS, WebGL2</b></div>
+          <div class="kv"><span>Core</span><b>Python 3.9+</b></div>
+        </div>
+      </div>
+      <div class="stack" id="stack">
+        <span class="packet" id="packet"></span>
+        <div class="layer glass"><h3>Web chatbot UI <small>/api/chat · /api/run · /api/run/stream · /api/preset</small></h3><p>Chat, confirmation modal with the script and validation result, trajectory player.</p><div class="files"><code>index.html</code><code>app.js</code><code>trajectory-viewer.js</code><code>param-runs.js</code></div></div>
+        <div class="layer glass"><h3>Chatbot router <small>templates first, model optional</small></h3><p>Parses intent (temperatures in K or °C, "32k atoms", timesteps in fs or ps) and picks a path.</p><div class="files"><code>router.py</code><code>intent.py</code><code>gemini_adapter.py</code><code>llm_adapter.py</code></div></div>
+        <div class="layer glass"><h3>Knowledge, generation, validation</h3><p>Retriever over built-in LAMMPS knowledge; script generator and planner; static validator and error diagnostics.</p><div class="files"><code>retriever.py</code><code>generator.py</code><code>planner.py</code><code>validator.py</code><code>error_analyzer.py</code></div></div>
+        <div class="layer glass"><h3>Liquid transport core</h3><p>Einstein MSD diffusion, Green-Kubo viscosity, thermo and dump parsers.</p><div class="files"><code>diffusion.py</code><code>viscosity.py</code><code>parser.py</code><code>trajectory_parser.py</code></div></div>
+        <div class="layer glass"><h3>Local LAMMPS engine</h3><p>Binary and package detection, sandboxed runner, timeout watchdog that kills the whole process tree, clearly labelled synthetic fallback.</p><div class="files"><code>detector.py</code><code>runner.py</code><code>ovito_renderer.py</code></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band inst" id="install">
+  <div class="wrap">
+    <p class="kick">Install</p>
+    <h2>Running on your machine in three commands.</h2>
+    <div class="tabs glass" role="tablist" aria-label="Operating system" id="osTabs"></div>
+    <div class="inst-grid">
+      <div class="term-win glass">
+        <div class="bar"><i></i><i></i><i></i><span id="osName">bash</span></div>
+        <div class="cmds" id="cmds"></div>
+      </div>
+      <div class="req glass">
+        <h3>What you need</h3>
+        <ul>
+          <li><b>Python 3.9 or newer.</b> The core uses the standard library only.</li>
+          <li><b>LAMMPS, optional.</b> lmp, lmp_serial, lmp_mpi, a WSL2 install, or a path in LAMMPS_EXECUTABLE. Without it, a labelled synthetic engine drives the viewer.</li>
+          <li><b>For SPC/E water:</b> the MOLECULE, RIGID and KSPACE packages. Without KSPACE the script falls back to truncated Coulomb and says so.</li>
+          <li><b>Optional extras:</b> requirements.txt for Gemini and .env support, requirements-visualization.txt for OVITO.</li>
+        </ul>
+        <div class="open">Then open <code>http://127.0.0.1:8000</code></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="security">
+  <div class="wrap">
+    <p class="kick">Security</p>
+    <h2>Built to run on a lab machine.</h2>
+    <p class="lede">The server binds to 127.0.0.1 by default and is meant for one person at a time. Nothing leaves the machine unless you add a Gemini key, and even then script generation for supported liquids stays local.</p>
+    <div class="sec-grid" id="secGrid"></div>
+  </div>
+</section>
+
+<section class="band road" id="roadmap">
+  <div class="wrap">
+    <p class="kick">Roadmap</p>
+    <h2>Where the research goes next.</h2>
+    <div class="road-grid">
+      <ol class="tl" id="tl"></ol>
+      <div class="wont glass">
+        <h3>What it won't do, on purpose</h3>
+        <ul>
+          <li><b>No solid mechanics.</b> Tensile tests and stress-strain curves are refused, with the supported liquid workflows listed instead.</li>
+          <li><b>No quench protocols yet.</b> A cooling-rate request gets a liquid equilibration at the final temperature, and the answer says so.</li>
+          <li><b>Viewer limits.</b> No bonds, clipping planes, or colouring by properties other than kinetic energy.</li>
+          <li><b>Single Green-Kubo runs are rough.</b> Converge viscosity with longer runs and several seeds.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer class="band foot">
+  <div class="wrap">
+    <div class="foot-big">
+      <h2>Bring your next liquid simulation.</h2>
+      <div class="foot-links">
+        <a class="btn pri mag" href="https://github.com/saihardhikreddy/Lammps-AI" data-cur="Star">View the source</a>
+        <a class="btn ghost mag" href="#install" data-cur="Go">Install</a>
+      </div>
+    </div>
+    <div class="foot-bot">
+      <span>LAMMPS-AI · open source under the MIT License</span>
+      <span>LAMMPS is developed by Sandia National Laboratories and Temple University; this project is independent of it.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FINE=matchMedia('(pointer: fine)').matches && !RM;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=v=>String(+(+v).toFixed(2));
+
+/* ---------- Liquid glass refraction map (Chromium only) ---------- */
+const isChromium=!!(navigator.userAgentData&&navigator.userAgentData.brands&&navigator.userAgentData.brands.some(b=>/Chromium|Chrome|Edge/.test(b.brand)));
+if(isChromium&&!RM){
+  const S=256,c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),im=x.createImageData(S,S);
+  for(let j=0;j<S;j++)for(let i=0;i<S;i++){
+    const u=i/(S-1)*2-1,v=j/(S-1)*2-1;
+    const ex=Math.max(0,Math.abs(u)-.72)/.28, ey=Math.max(0,Math.abs(v)-.72)/.28;
+    const k=e=>e*e*(3-2*e);
+    const dx=-Math.sign(u)*k(Math.min(ex,1)), dy=-Math.sign(v)*k(Math.min(ey,1));
+    const p=(j*S+i)*4;im.data[p]=128+dx*127;im.data[p+1]=128+dy*127;im.data[p+2]=128;im.data[p+3]=255;
+  }
+  x.putImageData(im,0,0);
+  $('#lgmap').setAttribute('href',c.toDataURL());
+  document.documentElement.classList.add('refract');
+}
+if(FINE)document.documentElement.classList.add('fine');
+
+/* ---------- 2D Lennard-Jones simulation ---------- */
+const sim={};
+const RHO=0.8, RC=2.5, RC2=RC*RC, ECUT=4*(1/RC2**6-1/RC2**3), DT=0.005;
+function simInit(aspect){
+  const a=Math.sqrt(2/(Math.sqrt(3)*RHO)), hy=a*Math.sqrt(3)/2;
+  const targetLy=innerWidth<700?14:17;
+  let ny=Math.round(targetLy/hy); if(ny%2)ny++;
+  const nx=Math.max(8,Math.round(targetLy*aspect/a));
+  const N=nx*ny;
+  Object.assign(sim,{N,Lx:nx*a,Ly:ny*hy,x:new Float32Array(N),y:new Float32Array(N),vx:new Float32Array(N),vy:new Float32Array(N),
+    fx:new Float32Array(N),fy:new Float32Array(N),ux:new Float32Array(N),uy:new Float32Array(N),x0:new Float32Array(N),y0:new Float32Array(N),
+    T0:sim.T0||1.0,pe:0,vir:0,step:0,probe:null,pairs:[],msd:[],tMsd:0,psi:0,g:null,eHist:[]});
+  let n=0;
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+    sim.x[n]=(i+(j%2?.5:0)+.25)*a; sim.y[n]=(j+.5)*hy; n++;
+  }
+  let sx=0,sy=0;
+  for(let i=0;i<N;i++){const g1=gauss(),g2=gauss();sim.vx[i]=g1;sim.vy[i]=g2;sx+=g1;sy+=g2}
+  sx/=N;sy/=N;let ke=0;
+  for(let i=0;i<N;i++){sim.vx[i]-=sx;sim.vy[i]-=sy;ke+=sim.vx[i]**2+sim.vy[i]**2}
+  const s=Math.sqrt(sim.T0*2*N/ke);
+  for(let i=0;i<N;i++){sim.vx[i]*=s;sim.vy[i]*=s}
+  const ncx=Math.max(3,Math.floor(sim.Lx/RC)),ncy=Math.max(3,Math.floor(sim.Ly/RC));
+  Object.assign(sim,{ncx,ncy,head:new Int32Array(ncx*ncy),next:new Int32Array(N)});
+  forces(true);resetMsd();
+}
+function gauss(){let u=0,v=0;while(!u)u=Math.random();while(!v)v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function forces(keepPairs){
+  const {N,x,y,fx,fy,Lx,Ly,ncx,ncy,head,next}=sim;
+  fx.fill(0);fy.fill(0);head.fill(-1);
+  const cw=Lx/ncx,ch=Ly/ncy;
+  for(let i=0;i<N;i++){const cx=Math.min(ncx-1,Math.floor(x[i]/cw)),cy=Math.min(ncy-1,Math.floor(y[i]/ch)),c=cy*ncx+cx;next[i]=head[c];head[c]=i}
+  let pe=0,vir=0;const pairs=keepPairs?[]:null;
+  const hx=Lx/2,hy=Ly/2;
+  for(let cy=0;cy<ncy;cy++)for(let cx=0;cx<ncx;cx++){
+    const c=cy*ncx+cx;
+    for(let oy=-1;oy<=1;oy++)for(let ox=-1;ox<=1;ox++){
+      const nc=((cy+oy+ncy)%ncy)*ncx+((cx+ox+ncx)%ncx);
+      if(nc<c)continue;
+      for(let i=head[c];i>=0;i=next[i]){
+        for(let j=(nc===c?next[i]:head[nc]);j>=0;j=next[j]){
+          let dx=x[i]-x[j],dy=y[i]-y[j];
+          if(dx>hx)dx-=Lx;else if(dx<-hx)dx+=Lx;
+          if(dy>hy)dy-=Ly;else if(dy<-hy)dy+=Ly;
+          const r2=dx*dx+dy*dy;
+          if(r2<RC2){
+            const i2=1/Math.max(r2,.5),i6=i2*i2*i2,f=24*i2*i6*(2*i6-1);
+            fx[i]+=f*dx;fy[i]+=f*dy;fx[j]-=f*dx;fy[j]-=f*dy;
+            pe+=4*i6*(i6-1)-ECUT;vir+=f*r2;
+            if(pairs&&r2<1.44)pairs.push(i,j);
+          }
+        }
+      }
+    }
+  }
+  const p=sim.probe;
+  if(p){
+    const R=2.6,K=60;
+    for(let i=0;i<N;i++){
+      let dx=x[i]-p.x,dy=y[i]-p.y;
+      if(dx>hx)dx-=Lx;else if(dx<-hx)dx+=Lx;
+      if(dy>hy)dy-=Ly;else if(dy<-hy)dy+=Ly;
+      const r=Math.hypot(dx,dy);
+      if(r<R&&r>1e-3){const f=K*(1-r/R)**2/r;fx[i]+=f*dx;fy[i]+=f*dy}
+    }
+  }
+  sim.pe=pe/N;sim.vir=vir;if(pairs)sim.pairs=pairs;
+}
+function step(n){
+  const {N,x,y,vx,vy,fx,fy,ux,uy,Lx,Ly}=sim,h=DT/2,VM=7;
+  for(let s=0;s<n;s++){
+    for(let i=0;i<N;i++){
+      vx[i]+=h*fx[i];vy[i]+=h*fy[i];
+      const sp=vx[i]*vx[i]+vy[i]*vy[i];if(sp>VM*VM){const k=VM/Math.sqrt(sp);vx[i]*=k;vy[i]*=k}
+      const ddx=DT*vx[i],ddy=DT*vy[i];
+      x[i]+=ddx;y[i]+=ddy;ux[i]+=ddx;uy[i]+=ddy;
+      if(x[i]<0)x[i]+=Lx;else if(x[i]>=Lx)x[i]-=Lx;
+      if(y[i]<0)y[i]+=Ly;else if(y[i]>=Ly)y[i]-=Ly;
+    }
+    forces(s===n-1);
+    let ke=0;
+    for(let i=0;i<N;i++){vx[i]+=h*fx[i];vy[i]+=h*fy[i];ke+=vx[i]*vx[i]+vy[i]*vy[i]}
+    const T=ke/(2*N);
+    const lam=Math.sqrt(Math.max(.8,Math.min(1.25,1+DT/0.4*(sim.T0/Math.max(T,1e-4)-1))));
+    for(let i=0;i<N;i++){vx[i]*=lam;vy[i]*=lam}
+    sim.T=T*lam*lam;sim.step++;sim.tMsd+=DT;
+    if(sim.step%10===0){
+      let m=0;for(let i=0;i<N;i++)m+=(ux[i]-sim.x0[i])**2+(uy[i]-sim.y0[i])**2;
+      sim.msd.push([sim.tMsd,m/N]);if(sim.msd.length>600)sim.msd.splice(0,sim.msd.length-600);
+    }
+  }
+  sim.P=(N*sim.T+sim.vir/2)/(Lx*Ly);
+}
+function resetMsd(){sim.x0.set(sim.ux);sim.y0.set(sim.uy);sim.msd=[];sim.tMsd=0}
+function analyse(){
+  const {N,x,y,Lx,Ly}=sim,rmax=Math.min(4,Lx/2,Ly/2),dr=.04,nb=Math.floor(rmax/dr),h=new Float32Array(nb);
+  const cr=new Float32Array(N),ci=new Float32Array(N),cn=new Uint8Array(N);
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+    let dx=x[j]-x[i],dy=y[j]-y[i];
+    if(dx>Lx/2)dx-=Lx;else if(dx<-Lx/2)dx+=Lx;
+    if(dy>Ly/2)dy-=Ly;else if(dy<-Ly/2)dy+=Ly;
+    const r2=dx*dx+dy*dy;if(r2>=rmax*rmax)continue;
+    const r=Math.sqrt(r2);h[(r/dr)|0]+=2;
+    if(r<1.5){const t=6*Math.atan2(dy,dx),c=Math.cos(t),s=Math.sin(t);cr[i]+=c;ci[i]+=s;cn[i]++;cr[j]+=c;ci[j]+=s;cn[j]++}
+  }
+  const rho=N/(Lx*Ly),g=new Float32Array(nb);
+  for(let b=0;b<nb;b++){const r=(b+.5)*dr;g[b]=h[b]/(N*rho*2*Math.PI*r*dr)}
+  if(!sim.g||sim.g.length!==nb)sim.g=g;else for(let b=0;b<nb;b++)sim.g[b]=sim.g[b]*.7+g[b]*.3;
+  sim.dr=dr;
+  let ps=0;for(let i=0;i<N;i++)if(cn[i])ps+=Math.hypot(cr[i],ci[i])/cn[i];
+  sim.psi=sim.psi*.6+(ps/N)*.4;
+}
+
+/* ---------- Rendering ---------- */
+const STOPS=[[0,[14,77,92]],[.3,[31,181,196]],[.55,[200,247,243]],[.78,[255,176,143]],[1,[255,90,60]]];
+function cmap(t){t=Math.max(0,Math.min(1,t));for(let k=1;k<STOPS.length;k++){if(t<=STOPS[k][0]){const [a,ca]=STOPS[k-1],[b,cb]=STOPS[k],u=(t-a)/(b-a);return ca.map((v,i)=>Math.round(v+(cb[i]-v)*u))}}return STOPS[4][1]}
+const NB=28;
+function makeSprites(rad){
+  const out=[];const R=Math.max(2,rad),pad=R*1.4,S=Math.ceil(2*(R+pad));
+  for(let b=0;b<NB;b++){
+    const [r,g,bb]=cmap(b/(NB-1)),c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d'),m=S/2;
+    const halo=x.createRadialGradient(m,m,R*.6,m,m,R+pad);halo.addColorStop(0,`rgba(${r},${g},${bb},.35)`);halo.addColorStop(1,`rgba(${r},${g},${bb},0)`);
+    x.fillStyle=halo;x.fillRect(0,0,S,S);
+    const body=x.createRadialGradient(m-R*.35,m-R*.4,R*.1,m,m,R);
+    body.addColorStop(0,`rgb(${Math.min(255,r+90)},${Math.min(255,g+90)},${Math.min(255,bb+90)})`);
+    body.addColorStop(.55,`rgb(${r},${g},${bb})`);body.addColorStop(1,`rgb(${r*.45|0},${g*.45|0},${bb*.45|0})`);
+    x.fillStyle=body;x.beginPath();x.arc(m,m,R,0,7);x.fill();
+    out.push(c);
+  }
+  return {img:out,S};
+}
+function makeView(cv,zoom,label){
+  const v={cv,ctx:cv.getContext('2d'),zoom,vis:true,label,W:0,H:0,s:1,ox:0,oy:0,spr:null};
+  const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);v.W=r.width;v.H=r.height;cv.width=Math.max(1,r.width*d|0);cv.height=Math.max(1,r.height*d|0);v.d=d;v.spr=null};
+  v.fit=fit;fit();
+  const ro=new ResizeObserver(fit);ro.observe(cv);
+  const io=new IntersectionObserver(e=>{v.vis=e[0].isIntersecting});io.observe(cv);
+  const toSim=e=>{const r=cv.getBoundingClientRect();return{x:((e.clientX-r.left)-v.ox)/v.s,y:((e.clientY-r.top)-v.oy)/v.s}};
+  const wrapP=p=>({x:((p.x%sim.Lx)+sim.Lx)%sim.Lx,y:((p.y%sim.Ly)+sim.Ly)%sim.Ly});
+  const host=label==='hero'?cv.parentElement:cv;
+  host.addEventListener('pointermove',e=>{if(e.pointerType==='touch'&&label==='hero')return;sim.probe=wrapP(toSim(e))});
+  host.addEventListener('pointerleave',()=>{sim.probe=null});
+  host.addEventListener('pointerdown',e=>{if(e.target.closest('.console,a,button,input'))return;heat(wrapP(toSim(e)))});
+  return v;
+}
+function heat(p){
+  const {N,x,y,vx,vy,Lx,Ly}=sim;
+  for(let i=0;i<N;i++){
+    let dx=x[i]-p.x,dy=y[i]-p.y;
+    if(dx>Lx/2)dx-=Lx;else if(dx<-Lx/2)dx+=Lx;if(dy>Ly/2)dy-=Ly;else if(dy<-Ly/2)dy+=Ly;
+    const r=Math.hypot(dx,dy);if(r<3.2){const k=3.2*(1-r/3.2);vx[i]+=gauss()*k;vy[i]+=gauss()*k}
+  }
+  resetMsd();
+}
+function draw(v){
+  const {ctx,W,H,d}=v,{N,x,y,vx,vy,Lx,Ly,pairs}=sim;
+  if(!W||!H)return;
+  const s=Math.max(W/Lx,H/Ly)*v.zoom;v.s=s;
+  v.ox=(W-Lx*s)/2;v.oy=(H-Ly*s)/2;
+  const rad=.42*s;
+  if(!v.spr||v.spr.rad!==rad){v.spr=makeSprites(rad*d);v.spr.rad=rad}
+  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);
+  const ox=v.ox,oy=v.oy,kscale=1/2.6;
+  ctx.lineWidth=Math.max(.6,s*.05);ctx.strokeStyle='rgba(150,235,240,.13)';ctx.beginPath();
+  for(let k=0;k<pairs.length;k+=2){
+    const i=pairs[k],j=pairs[k+1];const dx=x[i]-x[j],dy=y[i]-y[j];if(dx*dx+dy*dy>2)continue;
+    const ax=ox+x[i]*s,ay=oy+y[i]*s;if(ax<-20||ax>W+20||ay<-20||ay>H+20)continue;
+    ctx.moveTo(ax,ay);ctx.lineTo(ox+x[j]*s,oy+y[j]*s);
+  }
+  ctx.stroke();
+  const S=v.spr.S/d,half=S/2;
+  for(let i=0;i<N;i++){
+    const px=ox+x[i]*s,py=oy+y[i]*s;
+    if(px<-S||px>W+S||py<-S||py>H+S)continue;
+    const ke=.5*(vx[i]*vx[i]+vy[i]*vy[i]);
+    const b=Math.min(NB-1,(ke*kscale*(NB-1))|0);
+    ctx.drawImage(v.spr.img[b],px-half,py-half,S,S);
+  }
+  if(sim.probe&&v.label==='lab'){
+    ctx.strokeStyle='rgba(255,122,89,.6)';ctx.lineWidth=1.5;ctx.beginPath();ctx.arc(ox+sim.probe.x*s,oy+sim.probe.y*s,2.6*s,0,7);ctx.stroke();
+  }
+}
+
+/* ---------- Charts ---------- */
+function chart(cv){
+  const c={cv,ctx:cv.getContext('2d')};
+  const fit=()=>{const r=cv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);c.W=r.width;c.H=r.height;c.d=d;cv.width=r.width*d|0;cv.height=r.height*d|0};
+  fit();const ro=new ResizeObserver(fit);ro.observe(cv);return c;
+}
+function axes(c,xl){
+  const {ctx,W,H,d}=c;ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,W,H);
+  ctx.strokeStyle='rgba(180,240,245,.12)';ctx.lineWidth=1;ctx.beginPath();
+  for(let k=1;k<4;k++){const yy=Math.round(H*k/4)+.5;ctx.moveTo(0,yy);ctx.lineTo(W,yy)}
+  ctx.stroke();
+  if(xl){ctx.fillStyle='#6d939a';ctx.font='12px Inter,sans-serif';ctx.textAlign='right';ctx.fillText(xl,W-2,H-4)}
+}
+function line(c,pts,col,fill){
+  const {ctx}=c;if(pts.length<2)return;
+  ctx.beginPath();pts.forEach(([a,b],k)=>k?ctx.lineTo(a,b):ctx.moveTo(a,b));
+  if(fill){ctx.save();ctx.lineTo(pts[pts.length-1][0],c.H);ctx.lineTo(pts[0][0],c.H);ctx.closePath();const g=ctx.createLinearGradient(0,0,0,c.H);g.addColorStop(0,fill);g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.fill();ctx.restore();
+    ctx.beginPath();pts.forEach(([a,b],k)=>k?ctx.lineTo(a,b):ctx.moveTo(a,b))}
+  ctx.strokeStyle=col;ctx.lineWidth=2;ctx.lineJoin='round';ctx.stroke();
+}
+const cG=chart($('#cG')),cM=chart($('#cM')),cE=chart($('#cE'));
+function drawCharts(){
+  if(sim.g){
+    const g=sim.g,n=g.length,gmax=Math.max(3,...g);axes(cG,'r / σ');
+    line(cG,Array.from(g,(v,b)=>[b/(n-1)*cG.W,cG.H-6-v/gmax*(cG.H-14)]),'#5ce1e6','rgba(92,225,230,.25)');
+    let pk=0;for(let b=1;b<n;b++)if(g[b]>g[pk])pk=b;
+    const r=(pk+.5)*sim.dr;$('#gVal').textContent=`first peak at r = ${r.toFixed(2)} σ, height ${g[pk].toFixed(1)}`;
+    const ctx=cG.ctx;ctx.strokeStyle='rgba(255,255,255,.25)';ctx.setLineDash([3,4]);ctx.beginPath();const yy=cG.H-6-1/gmax*(cG.H-14);ctx.moveTo(0,yy);ctx.lineTo(cG.W,yy);ctx.stroke();ctx.setLineDash([]);
+  }
+  const m=sim.msd;axes(cM,'t / τ');
+  if(m.length>2){
+    const tmax=Math.max(2,m[m.length-1][0]),mmax=Math.max(.5,...m.map(p=>p[1]));
+    line(cM,m.map(([t,v])=>[t/tmax*cM.W,cM.H-6-v/mmax*(cM.H-14)]),'#ff7a59','rgba(255,122,89,.22)');
+    const h=m.slice(Math.floor(m.length*.4));let st=0,sv=0,stt=0,stv=0;
+    h.forEach(([t,v])=>{st+=t;sv+=v;stt+=t*t;stv+=t*v});const n=h.length,den=n*stt-st*st;
+    const slope=den>1e-9?(n*stv-st*sv)/den:0;
+    $('#dVal').textContent=`D* = ${Math.max(0,slope/4).toFixed(3)} σ²/τ`;
+  }
+  const e=sim.eHist;axes(cE,'');
+  if(e.length>2){
+    const n=400;const tmax=Math.max(2.6,...e.map(p=>p[0]));const pmin=Math.min(...e.map(p=>p[1])),pmax=Math.max(...e.map(p=>p[1]));
+    line(cE,e.map(([T],k)=>[(k+n-e.length)/(n-1)*cE.W,cE.H-6-T/tmax*(cE.H-14)]),'#ff7a59');
+    line(cE,e.map(([,p],k)=>[(k+n-e.length)/(n-1)*cE.W,cE.H-6-(p-pmin)/Math.max(.2,pmax-pmin)*(cE.H-14)]),'#5ce1e6');
+    $('#eVal').textContent=`step ${sim.step.toLocaleString('en-US')}`;
+  }
+}
+
+/* ---------- Thermo terminal ---------- */
+const term=$('#term'),tlines=[];
+const pad=(v,n)=>String(v).padStart(n);
+function thermoLine(){
+  const ke=sim.T,et=sim.pe+ke;
+  tlines.push(`${pad(sim.step,9)} ${pad(sim.T.toFixed(4),9)} ${pad(sim.pe.toFixed(4),10)} ${pad(ke.toFixed(4),9)} ${pad(et.toFixed(4),10)} ${pad(sim.P.toFixed(4),9)}`);
+  if(tlines.length>8)tlines.shift();
+  term.innerHTML=`<span class="h">     Step      Temp     PotEng    KinEng     TotEng     Press</span>\n`+tlines.map(esc).join('\n');
+}
+
+/* ---------- Controls ---------- */
+const tIn=$('#temp'),tIn2=$('#temp2');
+function setT(v,from){
+  v=Math.max(.1,Math.min(2.5,+v));sim.T0=v;
+  tIn.value=v;tIn2.value=v;
+  $('#tOut').textContent=$('#tOut2').textContent=`T* = ${v.toFixed(2)}`;
+  resetMsd();
+}
+tIn.addEventListener('input',()=>setT(tIn.value));
+tIn2.addEventListener('input',()=>setT(tIn2.value));
+$('#bCool').addEventListener('click',()=>setT(.15));
+$('#bHeat').addEventListener('click',()=>setT(1.6));
+$('#bReset').addEventListener('click',()=>{const T=sim.T0;simInit(heroV.W/Math.max(1,heroV.H));sim.T0=T});
+
+/* ---------- Boot simulation ---------- */
+const heroCv=$('#simHero'),labCv=$('#simLab');
+const heroV=makeView(heroCv,1,'hero');
+simInit(Math.max(1,heroV.W)/Math.max(1,heroV.H));
+const labV=makeView(labCv,2.2,'lab');
+let frame=0,last=performance.now(),tabVis=true;
+document.addEventListener('visibilitychange',()=>{tabVis=!document.hidden});
+let rsT;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{const a=heroV.W/Math.max(1,heroV.H),b=sim.Lx/sim.Ly;if(Math.abs(a-b)/b>.25){const T=sim.T0;simInit(a);sim.T0=T}},300)});
+for(let k=0;k<40;k++)step(5);
+analyse();
+function loop(now){
+  requestAnimationFrame(loop);
+  if(!tabVis)return;
+  const active=heroV.vis||labV.vis||$('#features').getBoundingClientRect().top<innerHeight;
+  if(!active)return;
+  step(RM?2:4);frame++;
+  if(frame%12===0){analyse();sim.eHist.push([sim.T,sim.pe]);if(sim.eHist.length>400)sim.eHist.shift()}
+  if(heroV.vis)draw(heroV);
+  if(labV.vis){draw(labV);if(frame%3===0)drawCharts()}
+  if(frame%8===0){
+    $('#roT').textContent=sim.T.toFixed(2);$('#roPE').textContent=sim.pe.toFixed(2);$('#roPsi').textContent=sim.psi.toFixed(2);
+    const ph=$('#phase'),solid=sim.psi>.72;ph.textContent=solid?'Crystalline':'Fluid';ph.className='phase '+(solid?'solid':'fluid');
+  }
+  if(frame%20===0)thermoLine();
+}
+draw(heroV);draw(labV);drawCharts();thermoLine();
+$('#simInfo').textContent=`2D Lennard-Jones fluid, ${sim.N} atoms, ρ* = 0.80, velocity Verlet, Berendsen thermostat.`;
+requestAnimationFrame(loop);
+
+/* ---------- Headline: letters gain weight near the pointer ---------- */
+const h1=$('#headline');
+h1.innerHTML=h1.textContent.split(' ').map(w=>`<span class="w">${[...w].map(c=>`<span class="ch">${esc(c)}</span>`).join('')}</span>`).join(' ');
+const chs=[...h1.querySelectorAll('.ch')];
+if(FINE){
+  let rects=null;const cache=()=>{rects=chs.map(c=>{const r=c.getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})};
+  addEventListener('scroll',()=>{rects=null},{passive:true});addEventListener('resize',()=>{rects=null});
+  $('.hero').addEventListener('pointermove',e=>{
+    if(!rects)cache();
+    chs.forEach((c,i)=>{const d=Math.hypot(e.clientX-rects[i][0],e.clientY-rects[i][1]);const w=300+500*Math.max(0,1-d/220);c.style.fontWeight=w|0});
+  });
+  $('.hero').addEventListener('pointerleave',()=>chs.forEach(c=>c.style.fontWeight=''));
+}
+
+/* ---------- Cursor: atom with orbit, polymer chain trail ---------- */
+if(FINE){
+  const dot=$('#dot'),ring=$('#ring'),lab=$('#clabel'),tc=$('#trail'),tx=tc.getContext('2d');
+  let mx=innerWidth/2,my=innerHeight/2,rx=mx,ry=my;const NBEAD=14,L0=9;
+  const beads=Array.from({length:NBEAD},()=>({x:mx,y:my,px:mx,py:my}));
+  const ripples=[];
+  const fitT=()=>{const d=Math.min(2,devicePixelRatio||1);tc.width=innerWidth*d;tc.height=innerHeight*d;tx.setTransform(d,0,0,d,0,0)};fitT();addEventListener('resize',fitT);
+  addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;dot.style.transform=`translate(${mx}px,${my}px)`},{passive:true});
+  addEventListener('pointerdown',()=>{ring.classList.add('down');ripples.push({x:mx,y:my,t:0})});
+  addEventListener('pointerup',()=>ring.classList.remove('down'));
+  document.addEventListener('pointerover',e=>{
+    const t=e.target.closest('a,button,input,[data-cur],.chip,#simHero,.hero,#simLab');
+    const inter=t&&t.matches('a,button,input[type=range],.chip,[data-cur]');
+    ring.classList.toggle('hov',!!inter);
+    let txt=t&&t.dataset.cur||'';
+    if(!txt&&t&&(t.id==='simLab'||(t.classList.contains('hero')&&!e.target.closest('.console,a,button,h1,p'))))txt='push · click to heat';
+    lab.textContent=txt;ring.classList.toggle('lab',!!txt);
+  });
+  (function tick(){
+    rx+=(mx-rx)*.2;ry+=(my-ry)*.2;ring.style.transform=`translate(${rx}px,${ry}px)`;
+    beads[0].x=mx;beads[0].y=my;
+    for(let i=1;i<NBEAD;i++){const b=beads[i],vx=(b.x-b.px)*.86,vy=(b.y-b.py)*.86+.15;b.px=b.x;b.py=b.y;b.x+=vx;b.y+=vy}
+    for(let it=0;it<3;it++)for(let i=1;i<NBEAD;i++){const a=beads[i-1],b=beads[i],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy)||1,k=(d-L0)/d;if(i>1){a.x+=dx*k*.5;a.y+=dy*k*.5;b.x-=dx*k*.5;b.y-=dy*k*.5}else{b.x-=dx*k;b.y-=dy*k}}
+    tx.clearRect(0,0,innerWidth,innerHeight);
+    tx.lineWidth=1.5;
+    for(let i=1;i<NBEAD;i++){const a=beads[i-1],b=beads[i],f=1-i/NBEAD;tx.strokeStyle=`rgba(150,235,240,${.35*f})`;tx.beginPath();tx.moveTo(a.x,a.y);tx.lineTo(b.x,b.y);tx.stroke()}
+    for(let i=1;i<NBEAD;i++){const b=beads[i],f=1-i/NBEAD,[r,g,bb]=cmap(1-i/NBEAD);tx.fillStyle=`rgba(${r},${g},${bb},${.85*f+.1})`;tx.beginPath();tx.arc(b.x,b.y,1.5+3.5*f,0,7);tx.fill()}
+    for(let k=ripples.length-1;k>=0;k--){const r=ripples[k];r.t+=.035;if(r.t>1){ripples.splice(k,1);continue}
+      tx.strokeStyle=`rgba(255,122,89,${.7*(1-r.t)})`;tx.lineWidth=2*(1-r.t)+.5;tx.beginPath();tx.arc(r.x,r.y,8+70*r.t,0,7);tx.stroke();
+      tx.strokeStyle=`rgba(92,225,230,${.5*(1-r.t)})`;tx.beginPath();tx.arc(r.x,r.y,4+40*r.t,0,7);tx.stroke()}
+    requestAnimationFrame(tick);
+  })();
+  // magnetic buttons
+  document.querySelectorAll('.mag').forEach(b=>{
+    b.addEventListener('pointermove',e=>{const r=b.getBoundingClientRect();b.style.transform=`translate(${(e.clientX-r.left-r.width/2)*.22}px,${(e.clientY-r.top-r.height/2)*.3}px)`});
+    b.addEventListener('pointerleave',()=>{b.style.transform=''});
+  });
+}
+
+/* ---------- Glass specular highlight follows pointer ---------- */
+document.addEventListener('pointermove',e=>{
+  const g=e.target.closest&&e.target.closest('.glass');if(!g)return;
+  const r=g.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-r.left)+'px');g.style.setProperty('--my',(e.clientY-r.top)+'px');
+},{passive:true});
+
+/* ---------- Scroll progress + active nav ---------- */
+const prog=$('#prog'),navA=[...document.querySelectorAll('.links a')];
+addEventListener('scroll',()=>{const h=document.documentElement.scrollHeight-innerHeight;prog.style.transform=`scaleX(${h>0?scrollY/h:0})`},{passive:true});
+const secIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)navA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
+navA.forEach(a=>{const s=document.querySelector(a.getAttribute('href'));if(s)secIO.observe(s)});
+
+/* ---------- Architecture packet travel distance ---------- */
+const stackEl=$('#stack'),pk=$('#packet');
+const pkFit=()=>{pk.style.setProperty('--h',(stackEl.clientHeight-40)+'px')};pkFit();
+const pkRO=new ResizeObserver(pkFit);pkRO.observe(stackEl);
+
+/* ---------- Assistant: browser port of the templates ---------- */
+const METALS={
+  aluminum:{el:'Al',name:'Aluminum',lat:'fcc',a:4.05,m:26.9815,pair:'eam/alloy',pot:'Al_zhou.eam.alloy',tm:933.47},
+  copper:{el:'Cu',name:'Copper',lat:'fcc',a:3.615,m:63.546,pair:'eam/alloy',pot:'Cu_zhou.eam.alloy',tm:1357.77},
+  nickel:{el:'Ni',name:'Nickel',lat:'fcc',a:3.52,m:58.6934,pair:'eam',pot:'Ni_u3.eam',tm:1728},
+  iron:{el:'Fe',name:'Iron',lat:'bcc',a:2.8665,m:55.845,pair:'eam/fs',pot:'Fe_mm.eam.fs',tm:1811}
+};
+const PROMPTS=[
+  ['Water','Generate a liquid water simulation at 300 K using NVT ensemble'],
+  ['Diffusion','Calculate the diffusion coefficient of liquid argon at 85 K'],
+  ['Viscosity','Calculate shear viscosity using Green-Kubo for Lennard-Jones liquid'],
+  ['Molten metal','Simulate molten copper at 1450 K'],
+  ['Out of scope','Simulate tensile deformation of copper']
+];
+function parse(q){
+  const l=q.toLowerCase(),o={q,notes:[]};
+  if(/tensile|stress[- ]strain|deformation|fracture|yield/.test(l)){o.kind='refuse';return o}
+  if(/water|h2o|spc/.test(l))o.kind='water';
+  else if(/argon|\bar\b/.test(l))o.kind='argon';
+  else if(/lennard|\blj\b/.test(l))o.kind='lj';
+  else{const m=Object.keys(METALS).find(k=>l.includes(k)||(k==='aluminum'&&/aluminium|\bal\b/.test(l))||new RegExp('\\b'+METALS[k].el.toLowerCase()+'\\b').test(l));if(m){o.kind='metal';o.metal=METALS[m]}}
+  const tm=l.match(/(-?\d+(?:\.\d+)?)\s*(°\s*c|celsius|degc|k\b|kelvin)/);
+  if(tm){o.T=+tm[1];if(/c|celsius/.test(tm[2])&&!/k/.test(tm[2])){o.notes.push(['info',`Temperature: ${tm[1]} °C read as ${fmt(o.T+273.15)} K.`]);o.T+=273.15}}
+  const ts=l.match(/t\*\s*=?\s*(\d+(?:\.\d+)?)/);if(ts)o.Tstar=+ts[1];
+  if(/diffus|msd|mean squared/.test(l))o.prop='msd';else if(/viscos|green[- ]?kubo/.test(l))o.prop='visc';
+  const en=l.match(/\b(nve|nvt|npt|langevin)\b/);if(en){o.ens=en[1].toUpperCase();o.ensSet=true}
+  if(!o.kind)o.kind=o.prop?'lj':'unknown';
+  return o;
+}
+function prodFix(ens,T,damp,units){
+  if(ens==='NVE')return'fix             prod all nve';
+  if(ens==='NPT')return units==='lj'?`fix             prod all npt temp ${T} ${T} ${damp} iso \${P_eq} \${P_eq} 5.0`:`fix             prod all npt temp ${T} ${T} ${damp} iso 0.0 0.0 1.0`;
+  if(ens==='LANGEVIN')return`fix             prod all nve\nfix             prodLgv all langevin ${T} ${T} ${damp} 48279`;
+  return`fix             prod all nvt temp ${T} ${T} ${damp}`;
+}
+function ljScript(T,ens,prop){
+  const npt=ens==='NPT';
+  let s=`# 3D Lennard-Jones Liquid (864 atoms)
+# Units: reduced LJ units (sigma = 1, epsilon = 1, m = 1)
+units           lj
+atom_style      atomic
+boundary        p p p
+
+lattice         fcc 0.8442
+region          box block 0 6 0 6 0 6
+create_box      1 box
+create_atoms    1 box
+mass            1 1.0
+
+pair_style      lj/cut 2.5
+pair_coeff      1 1 1.0 1.0 2.5
+
+neighbor        0.3 bin
+neigh_modify    delay 0 every 1 check yes
+
+timestep        0.005
+
+# Stage 1: Energy minimization
+minimize        1.0e-4 1.0e-6 100 1000
+reset_timestep  0
+
+# Stage 2: NVT equilibration at T* = ${T} (the fcc start melts at this state point)
+velocity        all create ${T} 87287 loop geom mom yes rot yes dist gaussian
+fix             eq all nvt temp ${T} ${T} 0.5
+thermo_style    custom step temp pe ke etotal press
+thermo          100
+${npt?'fix             pEq all ave/time 10 100 1000 c_thermo_press\n':''}run             2000
+unfix           eq
+${npt?'variable        P_eq equal $(f_pEq)\nunfix           pEq\n':''}
+# Stage 3: Production (${ens} ensemble)
+reset_timestep  0
+compute         atomKE all ke/atom
+dump            traj all custom 100 dump.lammpstrj id type x y z c_atomKE
+dump_modify     traj sort id
+${prodFix(ens,T,0.5,'lj')}
+`;
+  if(prop==='msd')s+=`
+# Mean squared displacement and Einstein self-diffusion coefficient
+# D = slope(MSD vs t) / 6, fitted by LAMMPS over the whole production run [sigma^2/tau]
+compute         cMSD all msd com yes
+fix             fMSD all ave/time 10 1 10 c_cMSD[4] file msd.out
+fix             fMSDvec all vector 10 c_cMSD[4]
+variable        D_fit equal slope(f_fMSDvec)/(6.0*10*dt)
+
+thermo_style    custom step temp pe ke etotal press c_cMSD[4] v_D_fit
+thermo          100
+run             5000
+undump          traj`;
+  else if(prop==='visc')s+=`
+# Green-Kubo shear viscosity (after LAMMPS examples/VISCOSITY/in.gk)
+# eta = V/(kB*T) * integral <P_ab(0) P_ab(t)> dt, averaged over xy, xz, yz [reduced LJ units]
+variable        T_gk equal ${T}
+variable        pxy equal pxy
+variable        pxz equal pxz
+variable        pyz equal pyz
+fix             fGK all ave/correlate 5 200 1000 v_pxy v_pxz v_pyz type auto file gk_acf.out ave running
+variable        scale_gk equal 1.0000000000e+00/(1.0000000000e+00*v_T_gk)*vol*5*dt
+variable        eta_xy equal trap(f_fGK[3])*v_scale_gk
+variable        eta_xz equal trap(f_fGK[4])*v_scale_gk
+variable        eta_yz equal trap(f_fGK[5])*v_scale_gk
+variable        eta equal (v_eta_xy+v_eta_xz+v_eta_yz)/3.0
+
+thermo_style    custom step temp pe ke etotal press v_eta
+thermo          1000
+run             5000
+undump          traj`;
+  else s+=`
+thermo_style    custom step temp pe ke etotal press
+thermo          100
+run             5000
+undump          traj`;
+  return s;
+}
+function waterScript(T,ens){
+  const mol=['"SPC/E water molecule (Berendsen et al. 1987)" file spce.mol','"" append','"3 atoms" append','"2 bonds" append','"1 angles" append','"" append','"Coords" append','"" append',
+    '"1    0.000000   0.000000   0.000000" append','"2    1.000000   0.000000   0.000000" append','"3   -0.333807   0.942641   0.000000" append','"" append','"Types" append','"" append',
+    '"1    1" append','"2    2" append','"3    2" append','"" append','"Charges" append','"" append','"1   -0.8476" append','"2    0.4238" append','"3    0.4238" append','"" append',
+    '"Bonds" append','"" append','"1    1    1    2" append','"2    1    1    3" append','"" append','"Angles" append','"" append','"1    1    2    1    3" append']
+    .map((p,i)=>`print           ${i?p.replace(' append',' append spce.mol'):p} screen no`).join('\n');
+  return`# Rigid SPC/E Liquid Water (216 molecules, 648 atoms)
+# Parameters: Berendsen, Grigera & Straatsma, J. Phys. Chem. 1987, 91, 6269-6271
+# O: q = -0.8476 e, eps = 0.1553 kcal/mol, sigma = 3.166 A;  H: q = +0.4238 e, no LJ
+# Geometry: r(OH) = 1.0 A, angle(HOH) = 109.47 deg, held rigid by SHAKE
+
+units           real
+atom_style      full
+boundary        p p p
+
+# Write the SPC/E molecule template next to this input (relative path, inside the run folder)
+${mol}
+
+# Simple-cubic grid, one randomly oriented molecule per site (density 1.0 g/cm^3)
+lattice         sc 3.1034
+region          box block 0 6 0 6 0 6
+create_box      2 box bond/types 1 angle/types 1 extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
+molecule        h2o spce.mol
+create_atoms    0 box mol h2o 45585
+
+mass            1 15.9994
+mass            2 1.008
+
+pair_style      lj/cut/coul/long 9.8
+# Long-range electrostatics: PPPM (particle-particle particle-mesh)
+pair_coeff      1 1 0.1553 3.166
+pair_coeff      1 2 0.0 1.0
+pair_coeff      2 2 0.0 1.0
+kspace_style    pppm 1.0e-4
+
+bond_style      harmonic
+bond_coeff      1 1000.0 1.0
+angle_style     harmonic
+angle_coeff     1 100.0 109.47
+
+neighbor        2.0 bin
+neigh_modify    delay 0 every 1 check yes
+
+# Stage 1: Energy minimization (flexible, before the SHAKE constraints are switched on)
+thermo_style    custom step temp pe etotal press density
+thermo          100
+minimize        1.0e-4 1.0e-6 200 2000
+reset_timestep  0
+
+# Rigid geometry via SHAKE (fix ID group-ID shake tol iter N b bond-types a angle-types)
+fix             rigidH2O all shake 0.0001 20 0 b 1 a 1
+
+timestep        1.0
+
+# Stage 2: NVT equilibration (Nose-Hoover, Tdamp = 100 fs)
+velocity        all create ${T} 4928459 mom yes rot yes dist gaussian
+fix             eq all nvt temp ${T} ${T} 100.0
+run             5000
+unfix           eq
+
+# Stage 3: Production (${ens} ensemble)
+reset_timestep  0
+compute         atomKE all ke/atom
+dump            traj all custom 100 dump.lammpstrj id type x y z c_atomKE
+dump_modify     traj sort id
+${prodFix(ens,T,'100.0','real')}
+
+thermo_style    custom step temp pe etotal press density
+thermo          100
+run             5000
+undump          traj`;
+}
+function metalScript(M,T,hot,ens){
+  const n=M.lat==='fcc'?500:250;
+  const coeff=M.pair==='eam'?`pair_coeff      1 1 ${M.pot}`:`pair_coeff      * * ${M.pot} ${M.el}`;
+  return`# Molten ${M.name} (${n} atoms): superheat melt -> liquid equilibration -> production
+units           metal
+boundary        p p p
+atom_style      atomic
+
+lattice         ${M.lat} ${M.a}
+region          box block 0 5 0 5 0 5
+create_box      1 box
+create_atoms    1 box
+mass            1 ${M.m}
+
+pair_style      ${M.pair}
+${coeff}
+
+neighbor        2.0 bin
+neigh_modify    delay 0 every 1 check yes
+
+timestep        0.001
+thermo_style    custom step temp pe etotal press vol
+thermo          100
+
+velocity        all create 300.0 4928459 rot yes mom yes dist gaussian
+
+# Stage 1a: Heat the crystal at zero pressure to T_hot = ${hot} K (T_m = ${M.tm} K)
+fix             melt all npt temp 300.0 ${hot} 0.1 iso 0.0 0.0 1.0
+run             2500
+unfix           melt
+
+# Stage 1b: Hold at T_hot so the superheated crystal melts completely
+fix             melt all npt temp ${hot} ${hot} 0.1 iso 0.0 0.0 1.0
+run             5000
+unfix           melt
+
+# Stage 2: Cool the liquid to ${T} K and equilibrate at zero pressure
+fix             eq all npt temp ${hot} ${T} 0.1 iso 0.0 0.0 1.0
+run             2500
+unfix           eq
+fix             eq all npt temp ${T} ${T} 0.1 iso 0.0 0.0 1.0
+run             5000
+unfix           eq
+
+# Stage 3: Production (${ens} ensemble)
+reset_timestep  0
+compute         atomKE all ke/atom
+dump            traj all custom 100 dump.lammpstrj id type x y z c_atomKE
+dump_modify     traj sort id
+${prodFix(ens,T,'0.1','metal')}
+
+thermo_style    custom step temp pe etotal press vol
+thermo          100
+run             5000
+undump          traj`;
+}
+function answer(o){
+  const r={notes:o.notes.slice(),plan:[],steps:['Intent parsed'],script:''};
+  const transport=!!o.prop;
+  let ens=o.ens||(transport?'NVE':'NVT');
+  if(o.kind==='refuse'){
+    r.refuse=true;r.steps.push('Scope check');
+    r.notes.push(['stop','Solid mechanics (tensile deformation, stress-strain curves) is outside this assistant\'s scope. Supported liquid workflows: Lennard-Jones fluid or liquid argon, rigid SPC/E water, and molten Al, Cu, Ni or Fe, with self-diffusion (MSD), shear viscosity (Green-Kubo) and g(r).']);
+    return r;
+  }
+  if(o.kind==='unknown'){
+    r.refuse=true;r.steps.push('No template');
+    r.notes.push(['stop','No validated template matches this request. The full assistant would answer from documentation or, if a model is configured, write a script labelled "Unverified script". Try naming water, argon, a Lennard-Jones fluid, or molten Al, Cu, Ni or Fe.']);
+    return r;
+  }
+  if(transport&&o.ensSet&&ens!=='NVE')r.notes.push(['warn',`${ens} production honoured as requested, but a thermostat perturbs the dynamics, so the measured transport property is biased. NVE is the default for transport runs.`]);
+  if(transport&&!o.ensSet)r.notes.push(['info','Production runs in NVE after NVT equilibration, because a thermostat would perturb the diffusion or viscosity being measured.']);
+  if(o.kind==='lj'||o.kind==='argon'){
+    let Ts;
+    if(o.kind==='argon'){
+      const TK=o.T??85;Ts=+(TK/119.8).toFixed(3);
+      if(TK<83.8)r.notes.push(['warn',`${fmt(TK)} K is below argon's triple point (83.8 K), where it is a solid. The script still runs at T* = ${Ts}; check g(r) for crystalline peaks.`]);
+      r.notes.push(['info',`Argon ${fmt(TK)} K mapped to reduced units: T* = T / 119.8 K = ${Ts}.`]);
+      r.plan.push(['System','Liquid argon (LJ)'],['Temperature',`${fmt(TK)} K → T* ${Ts}`]);
+    }else{Ts=o.Tstar??(o.T!=null&&o.T<10?o.T:1.44);r.plan.push(['System','Lennard-Jones fluid'],['Temperature',`T* = ${Ts}`]);if(o.T!=null&&o.T>=10)r.notes.push(['info',`A temperature in kelvin has no meaning for a reduced LJ fluid; T* = ${Ts} is used. Ask for argon to map kelvin to T*.`])}
+    r.plan.push(['Units','lj (reduced)'],['Atoms','864'],['Stages','minimize → NVT 2,000 → '+ens+' 5,000'],['Measures',o.prop==='msd'?'MSD, D printed as v_D_fit':o.prop==='visc'?'Green-Kubo η as v_eta':'thermo, trajectory']);
+    r.script=ljScript(Ts,ens,o.prop);r.file=o.prop==='msd'?'in.lj_diffusion':o.prop==='visc'?'in.lj_viscosity':'in.lj_liquid';
+  }else if(o.kind==='water'){
+    const T=o.T??300;
+    if(T<273.15)r.notes.push(['warn',`${fmt(T)} K is below 273.15 K: the model water will be supercooled (SPC/E's own melting point is about 215 K).`]);
+    if(T>=373.15)r.notes.push(['warn',`${fmt(T)} K is above the normal boiling point; at fixed volume the box stays liquid-dense.`]);
+    r.plan.push(['System','Rigid SPC/E water'],['Temperature',`${fmt(T)} K`],['Units','real'],['Atoms','216 molecules, 648 atoms'],['Stages','minimize → SHAKE → NVT 5 ps → '+ens+' 5 ps'],['Electrostatics','PPPM 1e-4']);
+    if(o.prop)r.notes.push(['info','The local assistant adds the MSD or Green-Kubo block for water; this browser preview shows the base template.']);
+    r.script=waterScript(fmt(T),ens);r.file='in.spce_water';
+  }else{
+    const M=o.metal;let T=o.T??+(M.tm+100).toFixed(2);
+    if(T<M.tm){r.notes.push(['warn',`Phase warning: ${fmt(T)} K is below the experimental melting point of ${M.name} (${M.tm} K), where it is a crystalline solid. The liquid is simulated at ${fmt(M.tm+100)} K instead.`]);T=+(M.tm+100).toFixed(2)}
+    const hot=+Math.max(1.5*M.tm,T+300).toFixed(1);
+    r.plan.push(['System',`Molten ${M.name} (EAM)`],['Temperature',`${fmt(T)} K`],['Units','metal'],['Atoms',M.lat==='fcc'?'500':'250'],['Stages',`superheat ${hot} K → cool → NPT → ${ens}`],['Potential',M.pot]);
+    r.notes.push(['info',`The crystal is superheated at zero pressure to max(1.5 T_m, T + 300 K) = ${hot} K so it really melts, then cooled to ${fmt(T)} K.`]);
+    if(o.prop)r.notes.push(['info','The local assistant adds the MSD or Green-Kubo block for metals; this browser preview shows the base template.']);
+    r.script=metalScript(M,fmt(T),hot,ens);r.file='in.molten_'+M.el.toLowerCase();
+  }
+  r.steps.push('Template selected','Validator passed');
+  return r;
+}
+function hl(src){
+  return src.split('\n').map(l=>{
+    const ci=l.indexOf('#');
+    let code=ci>=0?l.slice(0,ci):l,com=ci>=0?l.slice(ci):'';
+    let out=esc(code).replace(/^(\s*)(\S+)/,'$1<span class="k">$2</span>').replace(/(&quot;[^&]*?&quot;)/g,'<span class="s">$1</span>').replace(/(^|\s)(-?\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?=\s|$)/gi,'$1<span class="n">$2</span>');
+    return out+(com?`<span class="c">${esc(com)}</span>`:'');
+  });
+}
+const chat=$('#chat');let runId=0;
+$('#chips').innerHTML=PROMPTS.map(([t,q],i)=>`<button class="chip" data-i="${i}"><small>${esc(t)}</small>${esc(q)}</button>`).join('');
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)ask(PROMPTS[b.dataset.i][1])});
+$('#askForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#askIn').value.trim();if(v)ask(v)});
+const wait=ms=>new Promise(r=>setTimeout(r,RM?0:ms));
+async function ask(q){
+  const id=++runId;const r=answer(parse(q));
+  chat.innerHTML=`<div class="bubble">${esc(q)}</div><div class="steps" id="stp"></div>`;
+  const stp=$('#stp');
+  for(const s of r.steps){if(id!==runId)return;stp.insertAdjacentHTML('beforeend',`<span class="step">${esc(s)}</span>`);await wait(260);stp.lastElementChild.classList.add(r.refuse&&s!=='Intent parsed'?'no':'ok')}
+  if(r.plan.length)chat.insertAdjacentHTML('beforeend',`<div class="plan">${r.plan.map(([k,v])=>`<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`);
+  if(r.notes.length)chat.insertAdjacentHTML('beforeend',`<div class="notes">${r.notes.map(([c,t])=>`<div class="note ${c}">${esc(t)}</div>`).join('')}</div>`);
+  if(!r.script)return;
+  chat.insertAdjacentHTML('beforeend',`<div class="code"><header><span>${esc(r.file)} · validated template</span><button class="copy" id="cpS">Copy script</button></header><pre id="out"></pre></div>`);
+  const out=$('#out'),lines=hl(r.script);
+  $('#cpS').addEventListener('click',e=>copy(r.script,e.currentTarget));
+  if(RM){out.innerHTML=lines.join('\n');return}
+  for(let i=0;i<lines.length;i+=2){if(id!==runId)return;out.insertAdjacentHTML('beforeend',lines.slice(i,i+2).join('\n')+(i+2<lines.length?'\n':''));out.scrollTop=out.scrollHeight;await wait(16)}
+  out.scrollTop=0;
+}
+async function copy(text,btn){
+  try{await navigator.clipboard.writeText(text);btn.textContent='Copied';btn.classList.add('done')}
+  catch{btn.textContent='Select and copy';}
+  setTimeout(()=>{btn.textContent=btn.dataset.l||'Copy';btn.classList.remove('done')},1600);
+}
+
+/* ---------- Script doctor ---------- */
+const BAD=`# Liquid water, first attempt
+units           real
+atom_style      full
+
+lattice         sc 3.1034
+region          box block 0 6 0 6 0 6
+create_box      2 box
+create_atoms    1 box
+
+pair_style      lj/cut/coul/long 9.8
+pair_coeff      1 1 0.1553 3.166
+pair_coeff      * 2 0.0 1.0
+kspace_style    pppm 1.0e-4
+fix             rigidH2O all shake 0.0001 20 0 b 1 a 1
+
+timestep        4.0
+velocity        all create 300 4928459
+fix             1 all nvt temp 300 300 100.0
+
+compute         cMSD all msd com yes
+fix             fMSD all ave/time 10 1 10 c_cMSD[4] file ../results/msd.out
+run             5000
+`;
+const GOOD=ljScript(0.71,'NVE','msd');
+const isEscaping=t=>/^([\\/]|[A-Za-z]:[\\/])/.test(t)||t.split(/[\\/]/).includes('..');
+function validate(text){
+  const E=[],W=[],A=[];
+  const lines=text.split('\n').map(l=>l.split('#')[0].trim()).filter(Boolean);
+  const cmds=new Set(lines.map(l=>l.split(/\s+/)[0].toLowerCase()));
+  for(const l of lines){if(/^(shell|python|system|quit)\b/i.test(l)){E.push(`Blocked command '${l.split(/\s+/)[0]}': the runner refuses shell, python, system and quit.`)}}
+  let units=null,dt=null;
+  for(const l of lines){const t=l.split(/\s+/),c=t[0].toLowerCase();
+    if(c==='units'){units=(t[1]||'').toLowerCase();A.push(`Units system: '${units}'`)}
+    if(c==='boundary')A.push(`Boundary conditions: ${t.slice(1).join(' ')}`);
+    if(c==='pair_style')A.push(`Pair potential style: ${t.slice(1).join(' ')}`);
+    if(c==='timestep'){const v=parseFloat(t[1]);if(!(v>0))E.push(`Invalid timestep value: '${t[1]||''}'`);else dt=v}
+  }
+  if(!cmds.has('units'))E.push("Missing 'units' declaration (e.g., 'units metal', 'units real', 'units lj').");
+  if(!cmds.has('atom_style'))W.push("No 'atom_style' specified prior to box/data creation.");
+  if(!cmds.has('boundary'))W.push("No explicit 'boundary' specified (LAMMPS defaults to 'p p p').");
+  const box=['create_box','read_data','read_restart'].some(c=>cmds.has(c));
+  if(!box)E.push("No simulation box defined (missing 'create_box', 'read_data', or 'read_restart').");
+  else if(!['create_atoms','read_data','read_restart'].some(c=>cmds.has(c)))E.push("Simulation box created but no atoms added (missing 'create_atoms', 'read_data', or 'read_restart').");
+  if(cmds.has('pair_style')&&!cmds.has('pair_coeff')&&!cmds.has('read_data'))E.push("Defined 'pair_style' but missing corresponding 'pair_coeff' interactions.");
+  if(!cmds.has('pair_style'))W.push("No 'pair_style' defined. System may have zero non-bonded interatomic forces.");
+  const integ=lines.some(l=>{const t=l.split(/\s+/);return t[0].toLowerCase()==='fix'&&/^(nve|nvt|npt|nph|nve\/|rigid)/.test((t[3]||'').toLowerCase())});
+  if(!integ)W.push("No active time-integrating 'fix' (e.g. 'fix 1 all nve'). Atoms will not move during dynamics.");
+  if(!cmds.has('run')&&!cmds.has('minimize'))W.push("Script contains no 'run' or 'minimize' execution directive.");
+  if(cmds.has('run')&&!cmds.has('thermo'))W.push("No 'thermo N' set: LAMMPS will print thermo output only at the first and last step of each run.");
+  if(cmds.has('run')&&!cmds.has('velocity'))W.push("No explicit 'velocity' command before dynamics. Atoms starting from rest at 0 K are not an equilibrated liquid.");
+  if(!cmds.has('timestep'))W.push("No explicit 'timestep' set; relying on the LAMMPS default for these units.");
+  if(dt!=null){
+    if(units==='metal'&&dt>.003)W.push(`Timestep ${dt} ps is high for metal units (> 0.003 ps / 3 fs). Risk of energy drift or lost atoms.`);
+    if(units==='real'&&dt>2.5)W.push(`Timestep ${dt} fs in real units is dangerously high (> 2.5 fs for flexible bonds/water).`);
+    if(units==='lj'&&dt>.005)W.push(`Timestep ${dt} tau exceeds the usual LJ stability limit of 0.005 tau.`);
+  }
+  const topo=['read_data','read_restart','molecule','create_bonds'].some(c=>cmds.has(c));
+  const charge=topo||lines.some(l=>/^set\b/i.test(l)&&/\scharge\s/i.test(' '+l+' '));
+  if(cmds.has('kspace_style')&&!charge)E.push("kspace_style is set but no atom charges are defined (no read_data, molecule template, or 'set ... charge'); the long-range solver would act on an uncharged system.");
+  for(const l of lines){const t=l.split(/\s+/);if(t[0].toLowerCase()==='fix'&&/^(shake|rattle)$/i.test(t[3]||'')&&!topo)E.push(`fix ${t[3].toLowerCase()} constrains bonds/angles, but no bonds exist (no read_data, molecule template, or create_bonds).`)}
+  const tr=lines.some(l=>{const t=l.split(/\s+/),c=t[0].toLowerCase(),s=(t[3]||'').toLowerCase();return(c==='compute'&&(s==='msd'||s==='vacf'))||(c==='fix'&&s==='ave/correlate')});
+  if(tr){const act={};let atRun={};for(const l of lines){const t=l.split(/\s+/),c=t[0].toLowerCase();if(c==='fix'&&t.length>3)act[t[1]]=t[3].toLowerCase();else if(c==='unfix')delete act[t[1]];else if(c==='run')atRun={...act}}
+    const th=[...new Set(Object.values(atRun).filter(s=>/^(nvt|npt|langevin|temp\/|nph)/.test(s)))].sort();
+    if(th.length)W.push(`Transport properties (MSD / Green-Kubo) are sampled while a thermostat or barostat is active (${th.join(', ')}); this perturbs the dynamics. Use NVE for the production run.`)}
+  for(const l of lines){for(const tok of l.split(/\s+/).slice(1)){const t=tok.replace(/^["']|["']$/g,'');if(isEscaping(t)){E.push(`File path '${t}' points outside the run folder; only plain relative file names are allowed.`);break}}}
+  return{E,W,A};
+}
+const src=$('#src');
+function renderDoc(){
+  const {E,W,A}=validate(src.value);
+  const ok=!E.length;
+  const v=$('#verdict');v.className='pill '+(ok?'ok':'bad');
+  v.textContent=ok?(W.length?`Valid · ${W.length} warning${W.length>1?'s':''}`:'Valid · ready to run'):`${E.length} error${E.length>1?'s':''} · run disabled`;
+  $('#runBtn').disabled=!ok;
+  $('#checks').innerHTML=[...E.map(t=>['e',t]),...W.map(t=>['w',t]),...A.map(t=>['a',t])].map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('')||'<li class="a">No findings.</li>';
+}
+let docT;src.addEventListener('input',()=>{clearTimeout(docT);docT=setTimeout(renderDoc,120)});
+src.value=BAD;renderDoc();
+$('#loadBad').addEventListener('click',()=>{src.value=BAD;renderDoc()});
+$('#loadGood').addEventListener('click',()=>{src.value=GOOD;renderDoc()});
+$('#runBtn').addEventListener('click',()=>{const b=$('#runBtn');b.textContent='Runs in the local app';setTimeout(()=>b.textContent='Run in LAMMPS',1800)});
+
+const ERRS=[
+  {t:'Lost atoms',log:'ERROR: Lost atoms: original 864 current 851 (src/thermo.cpp:488)',cause:'Atoms moved too far in a single timestep and flew outside the simulation domain or neighbor list boundaries.',why:'High initial interatomic forces, overlapping atomic positions, or too large a timestep causes extreme velocities (atomic explosion).',fix:"1. Minimize before MD: 'minimize 1.0e-4 1.0e-6 1000 10000'.\n2. Reduce the timestep (e.g. from 0.002 ps to 0.0005 ps in metal units).\n3. Rebuild neighbor lists more often: 'neigh_modify delay 0 every 1 check yes'.",patch:'minimize        1.0e-4 1.0e-6 1000 10000\ntimestep        0.001\nneighbor        2.0 bin\nneigh_modify    delay 0 every 1 check yes'},
+  {t:'PPPM out of range',log:'ERROR on proc 0: Out of range atoms - cannot compute PPPM (src/KSPACE/pppm.cpp:1924)',cause:'Charged atoms moved outside the processor grid during the long-range PPPM electrostatics calculation.',why:'Non-periodic boundaries in a charged system, unrelaxed charged overlaps, or a charge imbalance.',fix:"1. Use periodic boundaries: 'boundary p p p'.\n2. Check that the system is charge-neutral.\n3. Minimize before dynamics.",patch:'boundary        p p p\nkspace_style    pppm 1.0e-4\nminimize        1.0e-4 1.0e-6 1000 10000'},
+  {t:'Missing potential file',log:'ERROR: Cannot open EAM potential file Cu_zhou.eam.alloy (src/potential_file_reader.cpp:59)',cause:'LAMMPS could not find a potential or data file on disk.',why:'The file named in pair_coeff or read_data is not in the working directory.',fix:'Copy the potential file (e.g. Al_zhou.eam.alloy, Cu_zhou.eam.alloy) into the run folder, or point LAMMPS_POTENTIALS at your potentials directory.',patch:'pair_style      eam/alloy\npair_coeff      * * Cu_zhou.eam.alloy Cu'},
+  {t:'Package not in binary',log:"ERROR: Unrecognized pair style 'reaxff' is part of the REAXFF package which is not enabled in this LAMMPS binary.",cause:'The style exists in LAMMPS, but this binary was built without the package that provides it.',why:'LAMMPS compiles most force fields, fixes and computes as optional packages; a style from a package left out of the build is unknown to that binary.',fix:"1. Run 'lmp -help' and check 'Installed packages'.\n2. Rebuild with the package on (CMake: -D PKG_<NAME>=on) or install a build that has it.\n3. Or switch to a style from a package you have.",patch:'cmake -D PKG_NAME=on ../cmake\ncmake --build . -j 4'},
+  {t:'Bond atoms missing',log:'ERROR: Bond atoms 12 13 missing on proc 0 at step 200 (src/ntopo_bond_all.cpp:59)',cause:'A bonded interaction spans further than the ghost-atom cutoff, so one of its atoms is not on the processor that computes it.',why:'Usually a bond stretched far past its equilibrium length (an overlapping start or too large a timestep), or a molecule larger than the communication cutoff.',fix:"1. Minimize first and check the start geometry for overlaps.\n2. Reduce the timestep.\n3. For genuinely large molecules: 'comm_modify cutoff 12.0'.",patch:'minimize        1.0e-4 1.0e-6 1000 10000\ntimestep        0.5'}
+];
+$('#errChips').innerHTML=ERRS.map((e,i)=>`<button class="chip" data-i="${i}"><small>${esc(e.t)}</small>${esc(e.log.slice(0,70))}…</button>`).join('');
+function showErr(i){const e=ERRS[i];$('#diag').innerHTML=`<h3>${esc(e.t)}</h3><div class="log">${esc(e.log)}</div><dl><div><dt>Cause</dt><dd>${esc(e.cause)}</dd></div><div><dt>Why it happens</dt><dd>${esc(e.why)}</dd></div><div><dt>Fix</dt><dd>${esc(e.fix)}</dd></div></dl><div class="code"><header><span>Patch</span><button class="copy" id="cpP">Copy patch</button></header><pre>${hl(e.patch).join('\n')}</pre></div>`;$('#cpP').addEventListener('click',ev=>copy(e.patch,ev.currentTarget))}
+$('#errChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)showErr(+b.dataset.i)});
+showErr(0);
+const tabs=[[$('#tabV'),$('#paneV')],[$('#tabD'),$('#paneD')]];
+tabs.forEach(([t])=>t.addEventListener('click',()=>tabs.forEach(([b,p])=>{const on=b===t;b.setAttribute('aria-selected',on);p.hidden=!on})));
+
+/* ---------- Install ---------- */
+const OS={
+  'Linux / macOS / WSL':{sh:'bash',ps:false,c:[
+    ['Clone the repository','git clone https://github.com/saihardhikreddy/Lammps-AI.git && cd Lammps-AI'],
+    ['Check for a LAMMPS binary and its packages','./run.sh check'],
+    ['Run the test suite','./run.sh test'],
+    ['Start the web server','./run.sh']]},
+  'Windows':{sh:'PowerShell',ps:true,c:[
+    ['Clone the repository','git clone https://github.com/saihardhikreddy/Lammps-AI.git; cd Lammps-AI'],
+    ['Check for a LAMMPS binary and its packages','python scripts\\check_lammps.py'],
+    ['Run the test suite','python -m unittest discover -s tests -p "test_*.py" -v'],
+    ['Start the web server','python run.py']]},
+  'Optional extras':{sh:'bash',ps:false,c:[
+    ['Gemini answers and .env support','pip install -r requirements.txt'],
+    ['OVITO post-run rendering (needs a display or GPU)','pip install -r requirements-visualization.txt'],
+    ['Settings: copy the example and edit it (never commit .env)','cp .env.example .env'],
+    ['Longer runs: raise the watchdog timeout (seconds)','export LAMMPS_EXECUTION_TIMEOUT=1800']]}
+};
+const osNames=Object.keys(OS);
+$('#osTabs').innerHTML=osNames.map((n,i)=>`<button class="tab" role="tab" aria-selected="${!i}" data-os="${esc(n)}">${esc(n)}</button>`).join('');
+function showOS(n){
+  const o=OS[n];$('#osName').textContent=o.sh;
+  document.querySelectorAll('#osTabs .tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.os===n));
+  $('#cmds').innerHTML=o.c.map(([d,c],i)=>`<div class="cmd${o.ps?' ps':''}"><span class="n">${i+1}</span><div><p>${esc(d)}</p><pre>${esc(c)}</pre></div><button class="copy" data-l="Copy" data-c="${esc(c)}">Copy</button></div>`).join('');
+}
+$('#osTabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(b)showOS(b.dataset.os)});
+$('#cmds').addEventListener('click',e=>{const b=e.target.closest('.copy');if(b)copy(b.dataset.c,b)});
+showOS(osNames[0]);
+
+/* ---------- Security ---------- */
+const SEC=[
+  ['Host and Origin checks','Requests whose Host or Origin is not this server are rejected, which blocks cross-site requests and DNS rebinding.'],
+  ['Session token','A random token minted at startup is required on every POST and on the live stream.'],
+  ['Script sandbox','shell, python, system and quit are blocked; absolute paths and .. are rejected, so scripts write only inside their run folder.'],
+  ['Human confirmation','The script and its validation result are shown before running; Run stays disabled while validation fails.'],
+  ['Process-tree timeout','Runs are killed with all child processes after LAMMPS_EXECUTION_TIMEOUT seconds (900 by default).'],
+  ['Validated run IDs','IDs must match ^[A-Za-z0-9_-]{1,64}$ and resolve inside simulations/, checked in both server and runner.'],
+  ['Cloud is opt-in','Nothing leaves the machine unless a Gemini key is set, and template script generation never goes to it.'],
+  ['Secrets stay out','.env is git- and Vercel-ignored; the public deployment disables workspace file reads.']
+];
+$('#secGrid').innerHTML=SEC.map(([h,p])=>`<div class="sec"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('');
+
+/* ---------- Roadmap ---------- */
+const TL=[
+  ['done','Done','Research scaffolding and documentation','Repository layout and the MLIP research plan.'],
+  ['done','Done','Local liquid research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 184 tests in CI.'],
+  ['next','Planned','Parameter templates for in.* scripts','Automated input generation from parameter templates.'],
+  ['next','Planned','Dump files to ASE and NetworkX graphs','A pipeline from LAMMPS .dump output to graph datasets.'],
+  ['next','Planned','EAM vs MLIP benchmark','FCC copper tensile deformation, comparing a classical potential with a learned one.'],
+  ['res','Research','Neural network potentials and active learning','DeepMD-kit, NequIP, Allegro and MACE, with uncertainty-driven DFT sampling and surrogate property models.']
+];
+$('#tl').innerHTML=TL.map(([c,e,b,s])=>`<li class="${c}"><em>${esc(e)}</em><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('');
+}
+</script>
+</body>
+</html>
