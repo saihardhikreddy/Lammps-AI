@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAMMPS-AI</title>
-<meta name="claude:search" content="Product website for LAMMPS-AI, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. The hero replays the app at work in an Apple-style liquid glass window: a typed request, a validated script, a running 3D atom box and a measured result. Visitors can try the script generator, a live script validator and crash diagnosis, then copy the install commands. Dark petrol and aqua landing page for scientific software.">
+<meta name="claude:search" content="Product website for LAMMPS-AI, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. The hero replays the app at work in an Apple-style liquid glass window, the cursor is a glass water droplet, and pressing Install floods the screen with water that splits open on the install steps. Visitors get a sneak peek of the assistant, a script validator and crash diagnosis. Dark petrol and aqua landing page for scientific software.">
 <meta name="description" content="LAMMPS-AI: describe a liquid in plain English and get a validated LAMMPS simulation with transport properties computed by LAMMPS itself.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -337,7 +337,7 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:88px;z-index:
 /* ---------- Footer ---------- */
 .foot{background:#020f13;border-top:1px solid var(--line)}
 .foot-big{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:30px;align-items:end}
-.foot-big h2{max-width:16ch}
+.foot-big h2{max-width:20ch}
 .foot-links{display:flex;flex-wrap:wrap;gap:10px;justify-content:flex-end}
 .foot-bot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:56px;padding-top:24px;border-top:1px solid var(--line);font-size:14px;color:var(--dim)}
 @media(max-width:800px){.foot-big{grid-template-columns:minmax(0,1fr)}.foot-links{justify-content:flex-start}}
@@ -345,18 +345,45 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:88px;z-index:
 /* ---------- Cursor ---------- */
 html.fine,html.fine body{cursor:none}
 html.fine a,html.fine button,html.fine .chip{cursor:pointer!important}
-.cur{position:fixed;left:0;top:0;pointer-events:none;z-index:99;display:none;transition:opacity .2s}
-html.fine .cur{display:block}
-#dot{width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#fff;box-shadow:0 0 10px var(--aqua)}
-#ring{width:34px;height:34px;margin:-17px 0 0 -17px}
-#ring .orb{position:absolute;inset:0;border-radius:50%;border:1.5px solid rgba(92,225,230,.55);animation:spin 3.2s linear infinite}
-#ring .orb::before{content:"";position:absolute;width:5px;height:5px;border-radius:50%;background:var(--coral);top:-3px;left:50%;margin-left:-2.5px;box-shadow:0 0 8px var(--coral)}
-#ring.down .orb{border-color:var(--coral)}
-.cur.off{opacity:0}
+#drop{position:fixed;left:0;top:0;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;pointer-events:none;z-index:99;display:none;will-change:transform;transition:opacity .2s;
+  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.95) 0 7%,rgba(220,250,250,.45) 16%,rgba(92,225,230,.12) 46%,rgba(31,181,196,.28) 74%,rgba(140,235,242,.6) 100%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset -3px -5px 9px rgba(14,127,140,.55),0 6px 16px -4px rgba(0,0,0,.5),0 0 20px rgba(92,225,230,.28)}
+#pt{position:fixed;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff;pointer-events:none;z-index:100;display:none;transition:opacity .2s}
+html.fine #drop,html.fine #pt{display:block}
+#drop.off,#pt.off{opacity:0}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:98}
+#flood{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:200;display:none}
+#floodMsg{position:fixed;inset:0;display:none;place-items:center;align-content:center;z-index:201;pointer-events:none;text-align:center;padding:24px;font-family:var(--disp);font-weight:700;font-size:clamp(30px,4.4vw,54px);line-height:1.05;color:#fff;text-shadow:0 4px 30px rgba(0,40,50,.6);opacity:0;transition:opacity .35s}
+#floodMsg span{display:block;font:500 18px var(--sans);opacity:.92;margin-top:12px}
+#amb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.peek pre{-webkit-mask:linear-gradient(180deg,#000 50%,transparent);mask:linear-gradient(180deg,#000 50%,transparent);overflow:hidden}
+.unlock{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 18px;border-radius:16px;background:linear-gradient(90deg,rgba(92,225,230,.14),rgba(255,122,89,.10));box-shadow:inset 0 0 0 1px rgba(92,225,230,.3)}
+.unlock p{font-size:15px;color:#d6f3f5;max-width:46ch}
+.unlock b{color:var(--ink);font-weight:600}
+.unlocks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:32px}
+.ul{padding:18px;border-radius:18px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1px var(--line);display:grid;gap:6px;align-content:start}
+.ul b{font-family:var(--disp);font-size:17px;font-weight:600}
+.ul span{font-size:14px;color:var(--mute)}
+@media(max-width:900px){.unlocks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.unlocks{grid-template-columns:minmax(0,1fr)}}
 @keyframes spin{to{transform:rotate(360deg)}}
 
 .prog{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);z-index:60;background:linear-gradient(90deg,var(--aqua2),#c8f7f3,var(--coral))}
 
+
+/* ---------- Scroll-driven reveals (compositor only; skipped under reduced motion) ---------- */
+@media (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    .rv{animation:rv linear both;animation-timeline:view();animation-range:entry var(--r0,0%) entry var(--r1,65%)}
+    @keyframes rv{from{opacity:0;transform:translateY(26px) scale(.985)}to{opacity:1;transform:none}}
+    .hero-in>*{animation:hx linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
+    .hero-in>figure{animation-name:hx2}
+    @keyframes hx{to{opacity:.1;transform:translateY(-70px)}}
+    @keyframes hx2{to{opacity:.1;transform:translateY(-30px) scale(.94)}}
+    .stack .layer.rv{animation-name:rvx}
+    @keyframes rvx{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
+  }
+}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
@@ -367,8 +394,10 @@ html.fine .cur{display:block}
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="lgDefs"></defs></svg>
 
 <div class="prog" id="prog"></div>
-<div class="cur off" id="ring" aria-hidden="true"><div class="orb"></div></div>
-<div class="cur off" id="dot" aria-hidden="true"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="drop" class="off" aria-hidden="true"></div><div id="pt" class="off" aria-hidden="true"></div>
+<canvas id="flood" aria-hidden="true"></canvas>
+<div id="floodMsg" aria-hidden="true">Entering the liquid lab<span>Three commands, and every atom is yours.</span></div>
 
 <nav class="nav glass" aria-label="Main">
   <a class="brand" href="#top">
@@ -394,14 +423,15 @@ html.fine .cur{display:block}
 <header class="hero" id="top">
   <div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
   <div class="gridbg" aria-hidden="true"></div>
+  <canvas id="amb" aria-hidden="true"></canvas>
   <div class="hero-in">
     <div>
       <p class="badge glass"><b>Open source</b><span>· Runs locally · MIT</span></p>
-      <h1>Describe a <span class="liq">liquid</span>. Get a LAMMPS run you can trust.</h1>
-      <p class="lede">Type one sentence. LAMMPS-AI writes a validated molecular dynamics script for water, argon, Lennard-Jones fluids or molten metals, runs it on your machine, and has LAMMPS compute the diffusion and viscosity for you.</p>
+      <h1>Describe a <span class="liq">liquid</span>. Watch it come alive.</h1>
+      <p class="lede">One sentence in. A validated LAMMPS simulation, a live 3D trajectory and real diffusion and viscosity numbers out, on your own machine, without writing a single line of input script.</p>
       <div class="cta">
         <a class="btn pri big mag" href="#install">Install it free</a>
-        <a class="btn ghost big mag" href="#assistant">Try it in your browser</a>
+        <a class="btn ghost big mag" href="#assistant">Take a sneak peek</a>
       </div>
       <button class="cmdpill glass" id="heroCmd" aria-label="Copy the install command"><code>git clone https://github.com/saihardhikreddy/Lammps-AI.git &amp;&amp; cd Lammps-AI &amp;&amp; ./run.sh</code><b>Copy</b></button>
       <div class="trust"><span>184 tests in CI</span><span>No cloud needed</span><span>Python standard library only</span></div>
@@ -433,7 +463,7 @@ html.fine .cur{display:block}
   <div class="wrap">
     <p class="kick">Why try it</p>
     <h2>It doesn't just write scripts. It gets the physics right.</h2>
-    <p class="lede">Every template was run in LAMMPS and checked against published values. These are the numbers the project measured.</p>
+    <p class="lede">Anyone can generate an input file. LAMMPS-AI generates ones that reproduce the literature. Every template was run in LAMMPS and checked against published values; these are the numbers it measured.</p>
     <div class="flow">
       <div class="fstep glass"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h7"/></svg></div><h3>Describe</h3><p>A liquid, a temperature, a property. Kelvin or Celsius, "NVE", "32k atoms", timesteps in fs or ps.</p></div>
       <div class="fstep glass"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></div><h3>Check</h3><p>See the plan, every parameter and every warning before anything runs. Run stays locked until validation passes.</p></div>
@@ -449,18 +479,14 @@ html.fine .cur{display:block}
 
 <section class="band asst" id="assistant">
   <div class="wrap">
-    <p class="kick">The assistant</p>
-    <h2>Ask in plain English. Read every parameter it chose.</h2>
-    <p class="lede">Requests for supported liquids always go to deterministic templates, never to a language model. Every stated parameter is used or reported as overridden, with the reason, and the plan always matches the script.</p>
+    <p class="kick">Sneak peek</p>
+    <h2>Ask in plain English. See every decision it makes.</h2>
+    <p class="lede">Pick a request and watch the assistant read it, choose a validated template and explain itself. This is only the opening scene: the full script, the run and the live 3D trajectory unfold in the app.</p>
     <div class="app glass">
       <div class="side">
         <div class="chips" id="chips"></div>
-        <form class="ask" id="askForm" autocomplete="off">
-          <label for="askIn" class="small" style="position:absolute;left:-9999px">Your request</label>
-          <input id="askIn" type="text" placeholder="e.g. molten aluminium at 1200 K, diffusion">
-          <button class="btn pri" type="submit">Send</button>
-        </form>
-        <p class="mark">This preview runs a browser copy of the templates for LJ, argon, SPC/E water and molten metals. The full assistant adds model answers, runs LAMMPS and streams the trajectory.</p>
+        
+        <p class="mark">A taste of the real thing. Installed, the assistant takes any request you type, writes the complete script, runs it in LAMMPS and streams every atom back to you.</p>
       </div>
       <div class="main" id="chat">
         <div class="empty"><div><h3 style="color:var(--ink)">Pick one of the example requests</h3><p style="margin-top:8px">or type your own: a liquid, a temperature, and what you want to measure.</p></div></div>
@@ -482,7 +508,7 @@ html.fine .cur{display:block}
       <div class="editor">
         <header>
           <span class="small">in.water · edit freely, checks run as you type</span>
-          <span class="row"><button class="btn ghost sm" id="loadBad">Buggy example</button><button class="btn ghost sm" id="loadGood">Clean template</button></span>
+          <span class="row"><button class="btn ghost sm" id="loadBad">Buggy example</button></span>
         </header>
         <textarea id="src" spellcheck="false" aria-label="LAMMPS input script"></textarea>
       </div>
@@ -592,7 +618,14 @@ html.fine .cur{display:block}
 <section class="band inst" id="install">
   <div class="wrap">
     <p class="kick">Install</p>
-    <h2>Running on your machine in three commands.</h2>
+    <h2>Install it and step inside the liquid.</h2>
+    <p class="lede">Three commands turn your laptop into a molecular laboratory. Install LAMMPS-AI to enter a world where you speak in sentences, and water, argon and molten metal answer atom by atom.</p>
+    <div class="unlocks">
+      <div class="ul"><b>Full, validated scripts</b><span>Complete LAMMPS inputs for every supported liquid, checked before they run.</span></div>
+      <div class="ul"><b>Real runs, streamed live</b><span>Watch output and trajectory frames arrive while the simulation is still going.</span></div>
+      <div class="ul"><b>Your liquid in 3D</b><span>Orbit, zoom and scrub through every frame, coloured by kinetic energy.</span></div>
+      <div class="ul"><b>Numbers you can cite</b><span>D and η computed inside LAMMPS, with every parameter on the record.</span></div>
+    </div>
     <div class="tabs glass" role="tablist" aria-label="Operating system" id="osTabs"></div>
     <div class="inst-grid">
       <div class="term-win glass">
@@ -607,7 +640,7 @@ html.fine .cur{display:block}
           <li><b>For SPC/E water:</b> the MOLECULE, RIGID and KSPACE packages. Without KSPACE the script falls back to truncated Coulomb and says so.</li>
           <li><b>Optional extras:</b> requirements.txt for Gemini and .env support, requirements-visualization.txt for OVITO.</li>
         </ul>
-        <div class="open">Then open <code>http://127.0.0.1:8000</code></div>
+        <div class="open">Then open <code>http://127.0.0.1:8000</code> and type your first sentence.</div>
       </div>
     </div>
   </div>
@@ -644,10 +677,10 @@ html.fine .cur{display:block}
 <footer class="band foot">
   <div class="wrap">
     <div class="foot-big">
-      <h2>Bring your next liquid simulation.</h2>
+      <h2>The atoms are waiting. Your first liquid is three commands away.</h2>
       <div class="foot-links">
-        <a class="btn pri mag" href="https://github.com/saihardhikreddy/Lammps-AI">View the source</a>
-        <a class="btn ghost mag" href="#install">Install</a>
+        <a class="btn pri big" href="#install">Install it free</a>
+        <a class="btn ghost big" href="https://github.com/saihardhikreddy/Lammps-AI">View the source</a>
       </div>
     </div>
     <div class="foot-bot">
@@ -783,15 +816,110 @@ setInterval(()=>{
   term.innerHTML=`<span class="h">     Step     Temp    PotEng  c_cMSD[4]   v_D_fit</span>\n`+tl0.map(esc).join('\n');
 },450);
 
-/* ---------- Cursor: small atom that steps aside over controls ---------- */
-if(FINE){
-  const dot=$('#dot'),ring=$('#ring');let mx=-100,my=-100,rx=mx,ry=my;
-  let seen=false;addEventListener('pointermove',e=>{mx=e.clientX;my=e.clientY;if(!seen){seen=true;rx=mx;ry=my;dot.classList.remove('off');ring.classList.remove('off')}dot.style.transform=`translate(${mx}px,${my}px)`},{passive:true});
-  addEventListener('pointerdown',()=>ring.classList.add('down'));addEventListener('pointerup',()=>ring.classList.remove('down'));
-  document.addEventListener('pointerover',e=>{const over=!!e.target.closest('a,button,input,textarea,select,.chip,[role=tab]');dot.classList.toggle('off',over);ring.classList.toggle('off',over)});
-  document.addEventListener('pointerleave',()=>{dot.classList.add('off');ring.classList.add('off')});
-  (function tick(){rx+=(mx-rx)*.22;ry+=(my-ry)*.22;ring.style.transform=`translate(${rx}px,${ry}px)`;requestAnimationFrame(tick)})();
+/* ---------- Cursor: a liquid glass droplet that stretches with speed ---------- */
+const fx=$('#fx'),fctx=fx.getContext('2d'),parts=[];let fxRun=false;
+function fitFx(){const d=Math.min(2,devicePixelRatio||1);fx.width=innerWidth*d;fx.height=innerHeight*d;fctx.setTransform(d,0,0,d,0,0)}
+fitFx();addEventListener('resize',fitFx);
+function fxLoop(){
+  fctx.clearRect(0,0,innerWidth,innerHeight);
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=1/60;if(p.t>p.life){parts.splice(i,1);continue}
+    const k=1-p.t/p.life;
+    if(p.ring){const R=p.r+44*(1-k);fctx.strokeStyle=`rgba(170,242,248,${.75*k})`;fctx.lineWidth=1.6*k+.4;fctx.beginPath();fctx.ellipse(p.x,p.y,R,R*.55,0,0,7);fctx.stroke();continue}
+    p.vy+=p.g;p.x+=p.vx;p.y+=p.vy;
+    const g=fctx.createRadialGradient(p.x-p.r*.3,p.y-p.r*.35,0,p.x,p.y,p.r);
+    g.addColorStop(0,`rgba(255,255,255,${.95*k})`);g.addColorStop(.55,`rgba(140,235,242,${.55*k})`);g.addColorStop(1,`rgba(31,181,196,${.2*k})`);
+    fctx.fillStyle=g;fctx.beginPath();fctx.arc(p.x,p.y,p.r,0,7);fctx.fill()}
+  if(parts.length)requestAnimationFrame(fxLoop);else{fxRun=false;fctx.clearRect(0,0,innerWidth,innerHeight)}
 }
+function emit(p){parts.push(p);if(!fxRun){fxRun=true;requestAnimationFrame(fxLoop)}}
+if(FINE){
+  const drop=$('#drop'),pt=$('#pt'),P={x:-100,y:-100},X={x:-100,v:0},Y={x:-100,v:0};
+  let seen=false,hidden=false,acc=0,lx=0,ly=0,running=false;
+  const frame=()=>{
+    for(let k=0;k<2;k++){spring(X,P.x,1/120,24,.62);spring(Y,P.y,1/120,24,.62)}
+    const sp=Math.hypot(X.v,Y.v),st=Math.min(.6,sp/2000),a=Math.atan2(Y.v,X.v);
+    drop.style.transform=`translate(${X.x}px,${Y.x}px) rotate(${a}rad) scale(${1+st},${1-st*.5})`;
+    if(Math.abs(X.x-P.x)+Math.abs(Y.x-P.y)+sp>.4)requestAnimationFrame(frame);else running=false};
+  addEventListener('pointermove',e=>{
+    P.x=e.clientX;P.y=e.clientY;pt.style.transform=`translate(${P.x}px,${P.y}px)`;
+    if(!seen){seen=true;X.x=P.x;Y.x=P.y;lx=P.x;ly=P.y;drop.classList.remove('off');pt.classList.remove('off')}
+    acc+=Math.hypot(P.x-lx,P.y-ly);lx=P.x;ly=P.y;
+    if(acc>64&&!hidden){acc=0;emit({x:P.x+(Math.random()-.5)*12,y:P.y+(Math.random()-.5)*12,vx:(Math.random()-.5)*.4,vy:-.35-Math.random()*.5,g:-.008,r:1.4+Math.random()*2.4,t:0,life:.9})}
+    if(!running){running=true;requestAnimationFrame(frame)}},{passive:true});
+  addEventListener('pointerdown',e=>{if(hidden)return;emit({ring:1,x:e.clientX,y:e.clientY,r:6,t:0,life:.6});
+    for(let i=0;i<9;i++){const an=-Math.PI*(.12+.76*Math.random()),s=2+Math.random()*3.2;emit({x:e.clientX,y:e.clientY,vx:Math.cos(an)*s,vy:Math.sin(an)*s,g:.2,r:1.4+Math.random()*2.6,t:0,life:.75})}});
+  document.addEventListener('pointerover',e=>{hidden=!!e.target.closest('a,button,input,textarea,select,.chip,[role=tab]');drop.classList.toggle('off',hidden);pt.classList.toggle('off',hidden)});
+  document.addEventListener('pointerleave',()=>{drop.classList.add('off');pt.classList.add('off')});
+}
+
+/* ---------- Hero ambient layer: g(r) and VACF traces, drifting water molecules ---------- */
+const amb=$('#amb'),actx=amb.getContext('2d'),A={vis:true,mx:0,my:0,t:0};
+function fitAmb(){const r=amb.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);A.W=r.width;A.H=r.height;A.d=d;amb.width=Math.max(1,r.width*d|0);amb.height=Math.max(1,r.height*d|0)}
+fitAmb();const ambRO=new ResizeObserver(fitAmb);ambRO.observe(amb);
+const ambIO=new IntersectionObserver(e=>{A.vis=e[0].isIntersecting});ambIO.observe(amb);
+const MOLS=Array.from({length:18},()=>({x:Math.random(),y:Math.random(),z:.35+Math.random()*.65,a:Math.random()*6.3,va:(Math.random()-.5)*.006,vy:.00010+Math.random()*.00016}));
+$('.hero').addEventListener('pointermove',e=>{A.mx=e.clientX/innerWidth-.5;A.my=e.clientY/innerHeight-.5},{passive:true});
+function ambDraw(){
+  const {W,H,d}=A;if(!W)return;actx.setTransform(d,0,0,d,0,0);actx.clearRect(0,0,W,H);
+  const wide=W>960,fade=x=>wide?sstep(.5,.62,x/W):0;
+  const base=H-72,amp=28;
+  const traces=[['92,225,230',0,0,'g(r)'],['255,122,89',2.1,18,'VACF']];
+  for(const [c,ph,sh,lab] of traces){
+    const gr=actx.createLinearGradient(0,0,W,0);gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(wide?.45:.1,`rgba(${c},.10)`);gr.addColorStop(1,`rgba(${c},.32)`);
+    actx.strokeStyle=gr;actx.lineWidth=1.5;actx.beginPath();let ly=0;
+    for(let x=0;x<=W;x+=5){const r=x/W*5.2+.55;const g=lab==='g(r)'?(r<.93?0:1+1.7*Math.exp(-(r-1)/.6)*Math.cos(2*Math.PI*(r-1.1)/1.03+Math.sin(A.t*.4)*.15)):1+Math.exp(-r/1.6)*Math.cos(2*Math.PI*r/1.4+ph+A.t*.5);
+      const y=base+sh-(g-1)*amp*(lab==='g(r)'?.55:.7);x?actx.lineTo(x,y):actx.moveTo(x,y);ly=y}
+    actx.stroke();
+  }
+  for(const m of MOLS){
+    const px=m.x*W+A.mx*36*m.z,py=m.y*H+A.my*24*m.z,s=m.z,al=.32*s*fade(px);if(al<.02)continue;
+    const R=8*s,L=15*s;
+    actx.strokeStyle=`rgba(200,247,243,${al})`;actx.lineWidth=1.2;actx.beginPath();
+    const h=[m.a-.955,m.a+.955].map(q=>[px+Math.cos(q)*L,py+Math.sin(q)*L]);
+    for(const [hx,hy] of h){actx.moveTo(px,py);actx.lineTo(hx,hy)}actx.stroke();
+    actx.fillStyle=`rgba(255,122,89,${al*.9})`;actx.beginPath();actx.arc(px,py,R,0,7);actx.fill();
+    actx.fillStyle=`rgba(230,250,250,${al})`;for(const [hx,hy] of h){actx.beginPath();actx.arc(hx,hy,R*.55,0,7);actx.fill()}
+  }
+}
+(function ambLoop(){requestAnimationFrame(ambLoop);if(!A.vis||document.hidden)return;
+  if(!RM){A.t+=1/60;for(const m of MOLS){m.y-=m.vy;m.a+=m.va;if(m.y<-.06){m.y=1.06;m.x=Math.random()}}}ambDraw()})();
+
+/* ---------- Install: water floods in from both edges, then splits open ---------- */
+const fl=$('#flood'),flc=fl.getContext('2d'),flMsg=$('#floodMsg');let flooding=false;
+const easeIO=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+const BUB=Array.from({length:46},()=>({s:Math.random()<.5?-1:1,u:Math.random(),y:Math.random(),r:1.5+Math.random()*5,v:.15+Math.random()*.35}));
+function fitFl(){const d=Math.min(2,devicePixelRatio||1);fl.width=innerWidth*d;fl.height=innerHeight*d;flc.setTransform(d,0,0,d,0,0)}
+function drawFlood(p,t){
+  const W=innerWidth,H=innerHeight;flc.clearRect(0,0,W,H);
+  const amp=Math.min(40,W*.045),reach=p*(W/2+amp*1.7);
+  for(const s of[-1,1]){
+    const edge=s<0?0:W;
+    const fx=y=>s<0?reach+amp*Math.sin(y*.011+t*5)+amp*.5*Math.sin(y*.029-t*8):W-reach-amp*Math.sin(y*.012-t*5)-amp*.5*Math.sin(y*.026+t*7);
+    flc.beginPath();flc.moveTo(edge,0);for(let y=0;y<=H+12;y+=12)flc.lineTo(fx(y),y);flc.lineTo(edge,H);flc.closePath();
+    const g=flc.createLinearGradient(edge,0,s<0?Math.max(1,reach):W-Math.max(1,reach),0);
+    g.addColorStop(0,'#04262d');g.addColorStop(.65,'#0e7f8c');g.addColorStop(1,'#5ce1e6');flc.fillStyle=g;flc.fill();
+    flc.beginPath();for(let y=0;y<=H+12;y+=12){const x=fx(y);y?flc.lineTo(x,y):flc.moveTo(x,y)}
+    flc.strokeStyle='rgba(235,253,252,.8)';flc.lineWidth=3;flc.stroke();
+    flc.strokeStyle='rgba(235,253,252,.25)';flc.lineWidth=10;flc.stroke();
+  }
+  flc.strokeStyle='rgba(235,253,252,.45)';flc.lineWidth=1.2;
+  for(const b of BUB){const x=b.s<0?b.u*reach*.92:W-b.u*reach*.92,y=((b.y-t*b.v)%1+1)%1*H;flc.beginPath();flc.arc(x,y,b.r,0,7);flc.stroke()}
+}
+function anim(ms,f){return new Promise(r=>{const s=performance.now();const st=now=>{const p=Math.min(1,(now-s)/ms);f(p);p<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)})}
+async function flood(target){
+  if(flooding)return;
+  if(RM){target.scrollIntoView();return}
+  flooding=true;fitFl();fl.style.display='block';const t0=performance.now(),T=()=>(performance.now()-t0)/1000;
+  await anim(720,p=>drawFlood(easeIO(p),T()));
+  const html=document.documentElement,sb=html.style.scrollBehavior;html.style.scrollBehavior='auto';
+  scrollTo(0,target.getBoundingClientRect().top+scrollY-80);html.style.scrollBehavior=sb;
+  flMsg.style.display='grid';requestAnimationFrame(()=>{flMsg.style.opacity=1});
+  await anim(950,()=>drawFlood(1,T()));
+  flMsg.style.opacity=0;
+  await anim(900,p=>drawFlood(1-easeIO(p),T()));
+  fl.style.display='none';flMsg.style.display='none';flooding=false;
+}
+document.addEventListener('click',e=>{const a=e.target.closest('a[href="#install"]');if(!a)return;e.preventDefault();flood($('#install'));try{history.replaceState(null,'','#install')}catch{}});
 
 /* ---------- Glass specular highlight follows pointer ---------- */
 document.addEventListener('pointermove',e=>{
@@ -1106,8 +1234,8 @@ function hl(src){
 }
 const chat=$('#chat');let runId=0;
 $('#chips').innerHTML=PROMPTS.map(([t,q],i)=>`<button class="chip" data-i="${i}"><small>${esc(t)}</small>${esc(q)}</button>`).join('');
+const asIO=new IntersectionObserver(e=>{if(e[0].isIntersecting){asIO.disconnect();if(!runId)ask(PROMPTS[1][1])}},{threshold:.35});asIO.observe($('#chat'));
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(b)ask(PROMPTS[b.dataset.i][1])});
-$('#askForm').addEventListener('submit',e=>{e.preventDefault();const v=$('#askIn').value.trim();if(v)ask(v)});
 const wait=ms=>new Promise(r=>setTimeout(r,RM?0:ms));
 async function ask(q){
   const id=++runId;const r=answer(parse(q));
@@ -1117,12 +1245,12 @@ async function ask(q){
   if(r.plan.length)chat.insertAdjacentHTML('beforeend',`<div class="plan">${r.plan.map(([k,v])=>`<div class="kv"><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join('')}</div>`);
   if(r.notes.length)chat.insertAdjacentHTML('beforeend',`<div class="notes">${r.notes.map(([c,t])=>`<div class="note ${c}">${esc(t)}</div>`).join('')}</div>`);
   if(!r.script)return;
-  chat.insertAdjacentHTML('beforeend',`<div class="code"><header><span>${esc(r.file)} · validated template</span><button class="copy" id="cpS">Copy script</button></header><pre id="out"></pre></div>`);
-  const out=$('#out'),lines=hl(r.script);
-  $('#cpS').addEventListener('click',e=>copy(r.script,e.currentTarget));
-  if(RM){out.innerHTML=lines.join('\n');return}
-  for(let i=0;i<lines.length;i+=2){if(id!==runId)return;out.insertAdjacentHTML('beforeend',lines.slice(i,i+2).join('\n')+(i+2<lines.length?'\n':''));out.scrollTop=out.scrollHeight;await wait(16)}
-  out.scrollTop=0;
+  const all=hl(r.script),lines=all.slice(0,14);
+  chat.insertAdjacentHTML('beforeend',`<div class="code peek"><header><span>${esc(r.file)} · first ${lines.length} of ${all.length} lines</span></header><pre id="out"></pre></div>`);
+  const out=$('#out');
+  if(RM)out.innerHTML=lines.join('\n');
+  else for(let i=0;i<lines.length;i++){if(id!==runId)return;out.insertAdjacentHTML('beforeend',lines[i]+(i+1<lines.length?'\n':''));await wait(40)}
+  chat.insertAdjacentHTML('beforeend',`<div class="unlock"><p><b>The other ${all.length-lines.length} lines, the run and the 3D trajectory</b> are waiting on your machine.</p><a class="btn pri sm" href="#install">Install to unlock</a></div>`);
 }
 async function copy(text,btn){
   try{await navigator.clipboard.writeText(text);btn.textContent='Copied';btn.classList.add('done')}
@@ -1210,7 +1338,6 @@ function renderDoc(){
 let docT;src.addEventListener('input',()=>{clearTimeout(docT);docT=setTimeout(renderDoc,120)});
 src.value=BAD;renderDoc();
 $('#loadBad').addEventListener('click',()=>{src.value=BAD;renderDoc()});
-$('#loadGood').addEventListener('click',()=>{src.value=GOOD;renderDoc()});
 $('#runBtn').addEventListener('click',()=>{const b=$('#runBtn');b.textContent='Runs in the local app';setTimeout(()=>b.textContent='Run in LAMMPS',1800)});
 
 const ERRS=[
@@ -1279,6 +1406,13 @@ const TL=[
   ['res','Research','Neural network potentials and active learning','DeepMD-kit, NequIP, Allegro and MACE, with uncertainty-driven DFT sampling and surrogate property models.']
 ];
 startDemo();
+
+/* ---------- Scroll reveals: tag elements, stagger siblings ---------- */
+document.querySelectorAll('.band .kick,.band h2,.band .lede,.card,.pcard,.fstep,.ul,.layer,.sec,.tl li,.stat,.app,.editor,.report,.term-win,.req,.wont,.foot-links,#paneD>.glass,.tabs').forEach(e=>{
+  if(e.closest('.hero'))return;e.classList.add('rv');
+  const sib=[...e.parentElement.children].filter(c=>c.matches('.card,.pcard,.fstep,.ul,.sec,.stat,.tl li'));const i=sib.indexOf(e);
+  if(i>0){const k=i%4;e.style.setProperty('--r0',k*7+'%');e.style.setProperty('--r1',65+k*7+'%')}
+});
 
 /* ---------- Liquid glass, Tier 2: rim refraction map generated at each control's own size ---------- */
 const isChromium=!!(navigator.userAgentData&&navigator.userAgentData.brands&&navigator.userAgentData.brands.some(b=>/Chromium|Chrome|Edge/.test(b.brand)));
