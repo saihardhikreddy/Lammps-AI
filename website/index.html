@@ -471,7 +471,9 @@ section.band,.stats,.foot{background:var(--bg)!important}
 
 /* ---------- Hero, laid out as the reference site's landing ---------- */
 .hero{display:block;min-height:auto;padding:clamp(130px,18vh,180px) max(5vw,16px) clamp(60px,8vh,96px);background:var(--bg);overflow:hidden}
-.hero-bg{position:absolute;left:0;top:0;width:100%;height:min(100svh,980px);display:block;z-index:0}
+#heroBg{position:absolute;inset:0;z-index:0}
+html.wgl .hero .badge,html.wgl .hero .cmdpill,html.wgl .hero-sub .btn.ghost{background:transparent!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+html.wgl .hero .cmdpill b{background:rgba(255,255,255,.08)}
 .hero-c{position:relative;z-index:2;max-width:1040px;margin:0 auto;text-align:center;display:flex;flex-direction:column;align-items:center}
 .hero h1{font-family:var(--disp);font-weight:400;font-size:clamp(46px,7.2vw,104px);line-height:1;letter-spacing:-.015em;text-wrap:balance;max-width:16ch}
 .hero .lede{margin:24px auto 0;max-width:52ch;font-size:clamp(17px,1.5vw,19px);line-height:1.6;color:var(--mute);text-wrap:balance}
@@ -501,7 +503,7 @@ section.band,.stats,.foot{background:var(--bg)!important}
 /* ---------- Install view on the same plain grid ---------- */
 .iview{background:var(--bg)}
 .iview::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-  background-image:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);background-size:40px 40px;background-position:center top;
+  background-image:linear-gradient(rgba(255,255,255,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.3) 1px,transparent 1px);background-size:24px 24px;background-position:center top;
   -webkit-mask:radial-gradient(ellipse 60% 55% at 50% 30%,#000 20%,transparent 75%);mask:radial-gradient(ellipse 60% 55% at 50% 30%,#000 20%,transparent 75%)}
 .iv-top{background:color-mix(in srgb,var(--bg) 80%,transparent)}
 .iv-back{background:var(--bg3);box-shadow:inset 0 0 0 1px #ffffff24;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -610,7 +612,7 @@ section.band,.stats,.foot{background:var(--bg)!important}
 
 <main id="page">
 <header class="hero" id="top">
-  <canvas class="hero-bg" id="heroBg" aria-hidden="true"></canvas>
+  <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
   <div class="hero-c">
     <p class="badge"><b>Open source</b><span>· Runs locally · MIT</span></p>
     <h1>Describe a <span class="liq">liquid</span>. Watch it come alive.</h1>
@@ -1584,8 +1586,8 @@ if(!RM){
   const heroEl=$('.hero'),L=$('.hero-c'),R=$('.hero .demo');let qd=false;
   const upd=()=>{qd=false;const p=Math.max(0,Math.min(1,scrollY/heroEl.offsetHeight));
     if(document.documentElement.classList.contains('intro')&&p<.01)return;
-    L.style.transform=p?`translateY(${(-p*90).toFixed(1)}px)`:'';L.style.opacity=p?(1-p*.9).toFixed(3):'';
-    R.style.transform=p?`translateY(${(-p*40).toFixed(1)}px) scale(${(1-p*.06).toFixed(4)})`:'';R.style.opacity=p?(1-p*.75).toFixed(3):''};
+    L.style.transform=p?`translateY(${(-p*60).toFixed(1)}px)`:'';L.style.opacity=p?Math.max(0,1-p*1.4).toFixed(3):'';
+    };
   addEventListener('scroll',()=>{if(!qd){qd=true;requestAnimationFrame(upd)}},{passive:true});
 }
 
@@ -1641,7 +1643,7 @@ const BG={
 /* two soft colour fields per section that drift with the scroll, so the whole page feels like one moving liquid */
 const BLOBS={results:['161,161,170','124,176,255'],assistant:['228,228,231','79,214,160'],doctor:['79,214,160','161,161,170'],features:['124,176,255','228,228,231'],
   architecture:['228,228,231','160,120,255'],security:['79,214,160','161,161,170'],roadmap:['160,196,255','228,228,231'],foot:['161,161,170','124,176,255'],stats:['228,228,231','124,176,255']};
-function blobs(c,W,H,p,cols){return;
+function blobs(c,W,H,p,cols){const cy=H*(.25+.5*p),ry=Math.max(H*.55,420),rx=Math.max(W*.55,420);for(let x=(W/2)%24;x<W;x+=24)for(let y=cy%24;y<H;y+=24){const a=Math.max(0,1-Math.hypot((x-W/2)/rx,(y-cy)/ry))*.22;if(a<.004)continue;c.fillStyle=`rgba(255,255,255,${a.toFixed(3)})`;c.fillRect(x,y,24,1);c.fillRect(x,y,1,24)}return;
   const pts=[[.15+.25*p,.25+.5*p,cols[0]],[.88-.3*p,.85-.6*p,cols[1]]];
   for(const [x,y,col] of pts){const R=Math.max(W,H)*.55,g=c.createRadialGradient(W*x,H*y,0,W*x,H*y,R);g.addColorStop(0,`rgba(${col},.14)`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(0,0,W,H)}
 }

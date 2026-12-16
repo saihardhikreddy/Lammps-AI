@@ -1,7 +1,7 @@
 /* LAMMPS-AI site module.
    The glass is Liquid Glass UI (vendor/liquid-glass-ui, MIT, Bilal Abdullah Gürşen), used the way the
    Liquid Glass Builder site uses it: GlassSlideToConfirm, sweepPage and pullPage, with its landing values.
-   The hero's background is a live liquid on the same plain, grid-lined backdrop that site uses. */
+   The hero uses the Glass Studio's grid backdrop and clear glass (lib/liquid-glass.js), with a live liquid on it. */
 const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const $ = (s) => document.querySelector(s);
 const STOPS = [[0, [150, 152, 160]], [0.45, [214, 216, 222]], [0.7, [244, 244, 245]], [0.85, [124, 176, 255]], [1, [50, 145, 255]]];
@@ -126,58 +126,56 @@ function Fluid(o) {
 }
 
 
-/* ================= Hero backdrop: the reference site's plain grid, with a liquid living on it ================= */
-const cv = $("#heroBg");
-if (cv) {
-  const ctx = cv.getContext("2d"), hero = $(".hero");
+/* ================= Hero: the Glass Studio's grid backdrop, a liquid living on it, and its clear glass ================= */
+/* The grid is the Studio's "Grid" backdrop (24 px cells, brightest in the middle, fading out); the glass on the
+   hero's controls is the Studio's "Clear" preset, drawn by lib/liquid-glass.js, the library the Studio uses. */
+function studioGrid(ctx, w, h, { step = 24, alpha = 0.35, cx = w / 2, cy = h / 2, rx = w / 2, ry = h / 2 } = {}) {
+  for (let x = cx % step; x < w; x += step) for (let y = cy % step; y < h; y += step) {
+    const d = Math.hypot((x - cx) / rx, (y - cy) / ry), a = Math.max(0, 1 - d) * alpha;
+    if (a < 0.004) continue;
+    ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+    ctx.fillRect(x, y, step, 1);
+    ctx.fillRect(x, y, 1, step);
+  }
+}
+const CLEAR = { refraction: 34, frost: 1.5, chroma: 2.5, magnify: 0.12, tintAmount: 0 };
+const heroEl = $("#heroBg");
+if (heroEl) {
+  const hero = $(".hero");
   const narrow = () => innerWidth < 960;
   const F = Fluid({ spacing: narrow() ? 52 : 64, radius: 2.6, melt: RM ? 2 : 0,
-    front: (u, v) => 0.12 + Math.hypot(u - 0.5, v - 0.42) * 1.2 + Math.random() * 0.12 });
-  let W = 0, H = 0, dpr = 1;
-  const fit = () => {
-    const r = cv.getBoundingClientRect(); dpr = Math.min(2, devicePixelRatio || 1);
-    W = r.width; H = r.height; cv.width = Math.max(1, W * dpr | 0); cv.height = Math.max(1, H * dpr | 0);
-    F.resize(W, H, narrow() ? 52 : 64); paint(0);
-  };
-  function paint(dt) {
-    if (!W) return;
+    front: (u, v) => 0.12 + Math.hypot(u - 0.5, v - 0.3) * 1.2 + Math.random() * 0.12 });
+  const paint = (ctx, W, H, dt) => {
+    F.resize(W, H, narrow() ? 52 : 64);
     if (dt) F.step(dt);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = "#08090a"; ctx.fillRect(0, 0, W, H);
-    // The fine grid, centred and fading to nothing at its edge (plainBackdrop on the reference site).
-    const cell = 40, cols = Math.ceil(W / cell) + 1, rows = Math.ceil(H / cell) + 1;
-    const x0 = Math.round(W / 2 - (cols * cell) / 2), y0 = Math.round(H * 0.42 - (rows * cell) / 2);
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      const d = Math.hypot((c - (cols - 1) / 2) / (cols / 2), (r - (rows - 1) / 2) / (rows / 2));
-      const a = Math.min(1, Math.max(0, (1 - d) / 0.45)) * 0.1;
-      if (a <= 0) continue;
-      ctx.fillStyle = `rgba(255,255,255,${a.toFixed(3)})`;
-      ctx.fillRect(x0 + c * cell, y0 + r * cell, cell, 1);
-      ctx.fillRect(x0 + c * cell, y0 + r * cell, 1, cell);
-    }
-    ctx.globalAlpha = 0.55;
-    F.draw(ctx, 0.22);
-    ctx.globalAlpha = 1;
-    // Keep the headline and the slide calm: the liquid thins out behind them.
-    const g = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, Math.max(W * 0.42, 320));
-    g.addColorStop(0, "rgba(8,9,10,.82)"); g.addColorStop(0.7, "rgba(8,9,10,.45)"); g.addColorStop(1, "rgba(8,9,10,0)");
+    ctx.globalAlpha = 0.5; F.draw(ctx, 0.2); ctx.globalAlpha = 1;
+    // calm the middle so the headline reads, then the Studio grid on top, crisp
+    const top = Math.min(H, innerHeight);
+    const g = ctx.createRadialGradient(W / 2, top * 0.45, 0, W / 2, top * 0.45, Math.max(W * 0.42, 320));
+    g.addColorStop(0, "rgba(8,9,10,.85)"); g.addColorStop(0.7, "rgba(8,9,10,.5)"); g.addColorStop(1, "rgba(8,9,10,0)");
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    const b = ctx.createLinearGradient(0, H - 160, 0, H);
+    studioGrid(ctx, W, H, { cy: top * 0.48, rx: Math.max(W * 0.55, 420), ry: Math.max(top * 0.62, 420) });
+    const b = ctx.createLinearGradient(0, H - 140, 0, H);
     b.addColorStop(0, "rgba(8,9,10,0)"); b.addColorStop(1, "rgba(8,9,10,1)");
-    ctx.fillStyle = b; ctx.fillRect(0, H - 160, W, 160);
-  }
-  new ResizeObserver(fit).observe(cv);
-  let vis = true;
-  new IntersectionObserver(([e]) => { vis = e.isIntersecting; }).observe(cv);
-  hero.addEventListener("pointermove", (e) => { const r = cv.getBoundingClientRect(); F.ptr.x = e.clientX - r.left; F.ptr.y = e.clientY - r.top; }, { passive: true });
-  hero.addEventListener("pointerleave", () => { F.ptr.x = F.ptr.y = -1e4; });
-  if (!RM) {
-    const start = () => {
+    ctx.fillStyle = b; ctx.fillRect(0, H - 140, W, 140);
+  };
+  let stage = null;
+  const start = (lib) => {
+    stage = new lib.GlassStage(heroEl, { renderer: "webgl2", maxDpr: 1.5, light: { rim: 1, shadow: 0.16 }, background: (ctx, w, h) => paint(ctx, w, h, 0) });
+    if (stage.renderer === "webgl2") {
+      document.documentElement.classList.add("wgl");
+      for (const el of document.querySelectorAll(".hero .badge,.hero .cmdpill,.hero-sub .btn.ghost")) new lib.GlassSurface(stage, el, CLEAR);
+    }
+    hero.addEventListener("pointermove", (e) => { const r = heroEl.getBoundingClientRect(); F.ptr.x = e.clientX - r.left; F.ptr.y = e.clientY - r.top; }, { passive: true });
+    hero.addEventListener("pointerleave", () => { F.ptr.x = F.ptr.y = -1e4; });
+    if (RM) return;
+    const melt = () => {
       const t0 = performance.now() + 150;
       const heat = (now) => { F.melt = Math.max(0, (now - t0) / 2600) * 1.4; if (F.melt < 1.4) requestAnimationFrame(heat); };
       requestAnimationFrame(heat);
     };
-    if (document.documentElement.classList.contains("go")) start(); else addEventListener("lammps:go", start, { once: true });
+    if (document.documentElement.classList.contains("go")) melt(); else addEventListener("lammps:go", melt, { once: true });
     let ly = scrollY, lt = performance.now();
     addEventListener("scroll", () => {
       const now = performance.now(), v = Math.abs(scrollY - ly) / Math.max(8, now - lt) * 1000;
@@ -186,12 +184,17 @@ if (cv) {
     let last = 0;
     const loop = (now) => {
       requestAnimationFrame(loop);
-      if (!vis || document.hidden || now - last < 31) return;
+      if (!stage.visible || document.hidden || now - last < 31) return;
       const dt = Math.min(1 / 20, (now - (last || now)) / 1000) || 1 / 30; last = now;
-      paint(dt);
+      const ctx = stage.bgCanvas.getContext("2d");
+      ctx.setTransform(stage.dpr, 0, 0, stage.dpr, 0, 0);
+      paint(ctx, stage.width, stage.height, dt);
+      stage.backend.background(stage.bgCanvas);
+      stage.wake();
     };
     requestAnimationFrame(loop);
-  }
+  };
+  import("../lib/liquid-glass.js").then(start).catch(() => {});
 }
 
 /* ================= Liquid Glass UI: the slide and the page turn, exactly as on the reference site ================= */
