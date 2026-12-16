@@ -4,8 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAMMPS-AI</title>
-<meta name="claude:search" content="Product website for LAMMPS-AI, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. The hero replays the app at work in an Apple-style liquid glass window, the cursor is a glass water droplet, and pressing Install floods the screen with water that splits open on the install steps. Visitors get a sneak peek of the assistant, a script validator and crash diagnosis. Dark petrol and aqua landing page for scientific software.">
+<meta name="claude:search" content="Product website for LAMMPS-AI, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. It opens with an intro where a gas of atoms condenses into the name, melts and parts like water. The hero shows a crystal melting into a liquid behind WebGL liquid glass from the Liquid Glass Builder library, with an app replay in a glass window. Every section has a live background driven by scrolling: g(r) ripples, flow lines, a validator scan beam, a lattice that melts, data packets, guard rings, MSD curves and caustics, and the cards float at different depths. The cursor is a water molecule that frames buttons. A distinct Install button opens a separate install view behind a wave of water, where the view fills with water, the steps pour in and the commands type themselves.">
 <meta name="description" content="LAMMPS-AI: describe a liquid in plain English and get a validated LAMMPS simulation with transport properties computed by LAMMPS itself.">
+<script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro","rvjs");setTimeout(()=>document.documentElement.classList.add("go"),7500)</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@200..800&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -96,12 +97,6 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:88px;z-index:
 /* ---------- Hero ---------- */
 .hero{position:relative;min-height:max(760px,100svh);display:grid;align-items:center;overflow:hidden;
   padding:clamp(112px,14vh,150px) max(5vw,16px) clamp(48px,7vh,80px);background:var(--bg)}
-.aura{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.aura i{position:absolute;border-radius:50%;width:80vmax;height:80vmax;animation:drift 24s ease-in-out infinite alternate}
-.aura i:nth-child(1){left:-32vmax;top:-42vmax;background:radial-gradient(circle,rgba(31,181,196,.30),transparent 62%)}
-.aura i:nth-child(2){right:-38vmax;top:-18vmax;background:radial-gradient(circle,rgba(92,225,230,.16),transparent 60%);animation-duration:30s}
-.aura i:nth-child(3){left:10vmax;bottom:-58vmax;background:radial-gradient(circle,rgba(255,122,89,.20),transparent 60%);animation-duration:36s}
-@keyframes drift{to{transform:translate(5vmax,4vmax) scale(1.06)}}
 .gridbg{position:absolute;inset:0;pointer-events:none;
   background-image:linear-gradient(rgba(150,235,240,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(150,235,240,.055) 1px,transparent 1px);background-size:56px 56px;
   -webkit-mask:radial-gradient(ellipse 75% 65% at 65% 45%,#000 15%,transparent 72%);mask:radial-gradient(ellipse 75% 65% at 65% 45%,#000 15%,transparent 72%)}
@@ -278,6 +273,7 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:88px;z-index:
 .files{display:flex;flex-wrap:wrap;gap:6px}
 .files code{font-size:12.5px;padding:4px 8px;border-radius:8px;background:rgba(0,0,0,.28);color:#bfe3e7}
 .trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(min-width:901px){.arch-side{position:sticky;top:110px}}
 @media(max-width:900px){.arch-grid{grid-template-columns:minmax(0,1fr)}.trio{grid-template-columns:minmax(0,1fr)}}
 
 /* ---------- Install ---------- */
@@ -345,17 +341,10 @@ body::before{content:"";position:fixed;left:0;right:0;top:0;height:88px;z-index:
 /* ---------- Cursor ---------- */
 html.fine,html.fine body{cursor:none}
 html.fine a,html.fine button,html.fine .chip{cursor:pointer!important}
-#drop{position:fixed;left:0;top:0;width:28px;height:28px;margin:-14px 0 0 -14px;border-radius:50%;pointer-events:none;z-index:99;display:none;will-change:transform;transition:opacity .2s;
-  background:radial-gradient(circle at 34% 28%,rgba(255,255,255,.95) 0 7%,rgba(220,250,250,.45) 16%,rgba(92,225,230,.12) 46%,rgba(31,181,196,.28) 74%,rgba(140,235,242,.6) 100%);
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.55),inset -3px -5px 9px rgba(14,127,140,.55),0 6px 16px -4px rgba(0,0,0,.5),0 0 20px rgba(92,225,230,.28)}
-#pt{position:fixed;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff;pointer-events:none;z-index:100;display:none;transition:opacity .2s}
-html.fine #drop,html.fine #pt{display:block}
-#drop.off,#pt.off{opacity:0}
-#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:98}
-#flood{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:200;display:none}
-#floodMsg{position:fixed;inset:0;display:none;place-items:center;align-content:center;z-index:201;pointer-events:none;text-align:center;padding:24px;font-family:var(--disp);font-weight:700;font-size:clamp(30px,4.4vw,54px);line-height:1.05;color:#fff;text-shadow:0 4px 30px rgba(0,40,50,.6);opacity:0;transition:opacity .35s}
-#floodMsg span{display:block;font:500 18px var(--sans);opacity:.92;margin-top:12px}
-#amb{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#pt{position:fixed;left:0;top:0;width:4px;height:4px;margin:-2px 0 0 -2px;border-radius:50%;background:#fff;pointer-events:none;z-index:302;display:none;transition:opacity .2s}
+html.fine #pt{display:block}
+#pt.off{opacity:0}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:301}
 .peek pre{-webkit-mask:linear-gradient(180deg,#000 50%,transparent);mask:linear-gradient(180deg,#000 50%,transparent);overflow:hidden}
 .unlock{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 18px;border-radius:16px;background:linear-gradient(90deg,rgba(92,225,230,.14),rgba(255,122,89,.10));box-shadow:inset 0 0 0 1px rgba(92,225,230,.3)}
 .unlock p{font-size:15px;color:#d6f3f5;max-width:46ch}
@@ -371,33 +360,170 @@ html.fine #drop,html.fine #pt{display:block}
 .prog{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);z-index:60;background:linear-gradient(90deg,var(--aqua2),#c8f7f3,var(--coral))}
 
 
-/* ---------- Scroll-driven reveals (compositor only; skipped under reduced motion) ---------- */
-@media (prefers-reduced-motion:no-preference){
-  @supports (animation-timeline:view()){
-    .rv{animation:rv linear both;animation-timeline:view();animation-range:entry var(--r0,0%) entry var(--r1,65%)}
-    @keyframes rv{from{opacity:0;transform:translateY(26px) scale(.985)}to{opacity:1;transform:none}}
-    .hero-in>*{animation:hx linear both;animation-timeline:view();animation-range:exit 0% exit 100%}
-    .hero-in>figure{animation-name:hx2}
-    @keyframes hx{to{opacity:.1;transform:translateY(-70px)}}
-    @keyframes hx2{to{opacity:.1;transform:translateY(-30px) scale(.94)}}
-    .stack .layer.rv{animation-name:rvx}
-    @keyframes rvx{from{opacity:0;transform:translateX(30px)}to{opacity:1;transform:none}}
-  }
-}
+/* ---------- WebGL liquid glass stage behind the hero ---------- */
+main{display:block}
+.hero-stage{position:absolute;inset:0;z-index:0}
+.hero::after{z-index:1}
+html.wgl .hero .demo.glass,html.wgl .hero .badge.glass,html.wgl .hero .cmdpill.glass,html.wgl .hero .btn.ghost{background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important;box-shadow:none!important}
+html.wgl .hero .glass::before,html.wgl .hero .glass::after{display:none}
+html.wgl .hero .dcode{background:rgba(2,16,21,.78)}
+html.wgl .hero .dview{background:radial-gradient(circle at 50% 42%,rgba(12,55,68,.85),rgba(2,16,21,.9) 75%)}
+
+/* ---------- Landing: words condense out of a vapour, the rest pours in ---------- */
+@keyframes cond{from{opacity:0;filter:blur(14px);transform:translateY(.4em) scale(1.12);letter-spacing:.12em}}
+@keyframes pour{from{opacity:0;transform:translateY(28px) scale(.97);filter:blur(8px)}}
+@keyframes pourR{from{opacity:0;transform:translateX(40px) scale(.94) rotate(1.2deg);filter:blur(10px)}}
+html.intro:not(.go) .hero h1,html.intro:not(.go) .hero .badge,html.intro:not(.go) .hero .lede,html.intro:not(.go) .hero .cta,html.intro:not(.go) .hero .cmdpill,html.intro:not(.go) .hero .trust,html.intro:not(.go) .hero .demo{opacity:0}
+html.intro.go .hero h1 .w{display:inline-block;animation:cond 1.15s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*80ms + 150ms)}
+html.intro.go .hero .badge{animation:pour .9s cubic-bezier(.2,.8,.2,1) .05s backwards}
+html.intro.go .hero .lede{animation:pour 1s cubic-bezier(.2,.8,.2,1) .85s backwards}
+html.intro.go .hero .cta{animation:pour 1s cubic-bezier(.2,.8,.2,1) 1.0s backwards}
+html.intro.go .hero .cmdpill{animation:pour 1s cubic-bezier(.2,.8,.2,1) 1.15s backwards}
+html.intro.go .hero .trust{animation:pour 1s cubic-bezier(.2,.8,.2,1) 1.3s backwards}
+html.intro.go .hero .demo{animation:pourR 1.3s cubic-bezier(.16,1,.3,1) .5s backwards}
+
+/* ---------- Intro overlay ---------- */
+#intro{position:fixed;inset:0;z-index:400;cursor:pointer}
+#intro canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#intro .intro-tag{position:absolute;left:0;right:0;top:calc(44% + min(9vw,100px));margin:0;text-align:center;padding:0 20px;font:500 clamp(16px,2vw,22px) var(--sans);color:#cfeff2;letter-spacing:.02em;opacity:0;pointer-events:none}
+#skipIntro{position:fixed;right:20px;bottom:20px;z-index:401;min-height:40px;padding:0 16px;border-radius:999px;border:0;background:rgba(255,255,255,.1);color:#d8f3f5;font:600 13px var(--sans);cursor:pointer;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+#skipIntro:hover{background:rgba(255,255,255,.18)}
+html:not(.intro) #intro,html:not(.intro) #skipIntro{display:none}
+
+/* ---------- Install button: a pill with water inside that rises on hover ---------- */
+.getbtn{position:relative;flex:none;overflow:hidden;isolation:isolate;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 18px;border-radius:999px;border:0;cursor:pointer;
+  font:600 14px var(--sans);color:#effefd;background:rgba(6,50,60,.9);box-shadow:inset 0 0 0 1px rgba(143,240,243,.45),0 0 22px -6px rgba(92,225,230,.6)}
+.getbtn svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.getbtn{text-shadow:0 1px 3px rgba(0,30,36,.7)}
+.getbtn:hover{text-shadow:none}
+.getbtn .lvl{position:absolute;left:-30%;right:-30%;top:74%;height:200%;z-index:-1;transition:top .6s cubic-bezier(.3,1.3,.5,1)}
+.getbtn .lvl::before,.getbtn .lvl::after{content:"";position:absolute;left:0;top:0;width:200px;height:200px;border-radius:42%;background:linear-gradient(180deg,#5ce1e6,#1fb5c4);animation:wv 4s linear infinite;transform-origin:50% 50%;margin-left:-20px}
+.getbtn .lvl::after{left:60px;border-radius:38%;background:rgba(143,240,243,.55);animation-duration:6s}
+.getbtn:hover .lvl,.getbtn:focus-visible .lvl{top:-30%}
+.getbtn:hover{color:#032026;text-decoration:none}
+@keyframes wv{to{transform:rotate(360deg)}}
+.getbtn.big{min-height:56px;padding:0 28px;font-size:16.5px}
+.getbtn.big .lvl::before,.getbtn.big .lvl::after{width:320px;height:320px}
+
+/* ---------- Install view: a separate page over the site ---------- */
+html.iv-open,html.iv-open body{overflow:hidden}
+.iview{position:fixed;inset:0;z-index:150;overflow-y:auto;overscroll-behavior:contain;background:#020d11}
+#ivStage{position:fixed;inset:0;z-index:0}
+.iv-top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px max(5vw,16px);background:rgba(2,13,17,.84);-webkit-backdrop-filter:blur(16px) saturate(150%);backdrop-filter:blur(16px) saturate(150%);box-shadow:0 1px 0 rgba(143,240,243,.12)}
+.iv-back{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:999px;border:0;cursor:pointer;color:#e9fbfc;font:600 14px var(--sans);
+  background:rgba(255,255,255,.08);box-shadow:inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.14);-webkit-backdrop-filter:blur(8px) saturate(170%);backdrop-filter:blur(8px) saturate(170%)}
+.iv-back svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.iview .inst{position:relative;z-index:2;background:transparent;padding-top:clamp(20px,4vw,48px)}
+.iview h1{font-size:clamp(38px,5.4vw,72px);font-weight:700;letter-spacing:-.03em;max-width:16ch}
+html.wgl-iv .iview .ul{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.wgl-iv .iview .req.glass{background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.wgl-iv .iview .req.glass::before,html.wgl-iv .iview .req.glass::after{display:none}
+.iview .ul{background:rgba(2,24,30,.55)}
+.cmd pre.typing::after{content:"";display:inline-block;width:8px;height:1.1em;vertical-align:-2px;margin-left:2px;background:var(--aqua);animation:blink 1s steps(1) infinite}
+@keyframes ivUp{from{opacity:0;transform:translateY(46px) scale(.97);filter:blur(8px)}}
+@keyframes ivDown{from{opacity:0;transform:translateY(-24px)}}
+.iview.play .iv-top{animation:ivDown .7s cubic-bezier(.2,.8,.2,1) .35s backwards}
+.iview.play .kick{animation:ivUp .8s cubic-bezier(.2,.8,.2,1) .45s backwards}
+.iview.play h1 .w{display:inline-block;animation:cond 1.1s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*80ms + .55s)}
+.iview.play .lede{animation:ivUp .9s cubic-bezier(.2,.8,.2,1) .95s backwards}
+.iview.play .ul{animation:ivUp .9s cubic-bezier(.16,1,.3,1) backwards;animation-delay:calc(1.1s + var(--k)*.1s)}
+.iview.play .tabs{animation:ivUp .8s cubic-bezier(.2,.8,.2,1) 1.45s backwards}
+.iview.play .term-win{animation:ivUp 1s cubic-bezier(.16,1,.3,1) 1.55s backwards}
+.iview.play .req{animation:ivUp 1s cubic-bezier(.16,1,.3,1) 1.7s backwards}
+
+/* ---------- Scroll reveals (IntersectionObserver, every browser) ---------- */
+html.rvjs .rv{opacity:0;transform:translateY(38px) scale(.98);transition:opacity .9s cubic-bezier(.2,.7,.2,1) var(--d,0s),transform 1.1s cubic-bezier(.16,1,.3,1) var(--d,0s)}
+html.rvjs .rv.rx{transform:translateX(46px)}
+html.rvjs .rv.in{opacity:1;transform:none}
+.wm{display:inline-block;overflow:hidden;vertical-align:top;padding-bottom:.14em;margin-bottom:-.14em}
+html.rvjs .wi{display:inline-block;transform:translateY(110%) rotate(4deg);transform-origin:0 100%;transition:transform 1s cubic-bezier(.16,1,.3,1);transition-delay:calc(var(--i)*55ms)}
+html.rvjs .wi.in{transform:none}
+html.rvjs .kick.rv::before{transform:scale(0);transition:transform .7s cubic-bezier(.3,1.6,.5,1) .35s}
+html.rvjs .kick.rv.in::before{transform:scale(1)}
+
+/* ---------- Quiet live backgrounds, one per section ---------- */
+.band,.stats{position:relative;isolation:isolate}
+.sbg{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;display:block}
+
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><canvas></canvas><p class="intro-tag">Describe a liquid. Watch it come alive.</p></div>
+<button id="skipIntro" type="button">Skip intro</button>
+<script>
+/* Landing: a gas of atoms condenses into the name, holds as a crystal, then melts and parts like water. */
+(()=>{
+  const D=document.documentElement,ov=document.getElementById('intro'),skip=document.getElementById('skipIntro');
+  const go=()=>{if(D.classList.contains('go'))return;D.classList.add('go');dispatchEvent(new Event('lammps:go'))};
+  if(!D.classList.contains('intro')){ov.remove();skip.remove();go();return}
+  const cv=ov.querySelector('canvas'),c=cv.getContext('2d'),tag=ov.querySelector('.intro-tag');
+  let W=innerWidth,H=innerHeight;const dpr=Math.min(2,devicePixelRatio||1);
+  cv.width=W*dpr;cv.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0);
+  const N=W<700?800:1700;
+  const P=Array.from({length:N},()=>({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*80,vy:(Math.random()-.5)*80,sx:0,sy:0,tx:0,ty:0,d:Math.random(),s:.9+Math.random()*1.1,ph:Math.random()*6.3}));
+  let tf=null,done=false,last=performance.now(),T=0;
+  const ease=x=>x<=0?0:x>=1?1:1-(1-x)**3;
+  function sample(){
+    const o=document.createElement('canvas'),k=o.getContext('2d',{willReadFrequently:true});o.width=W;o.height=H;
+    const fs=Math.min(W*.135,156);k.font=`700 ${fs}px Sora, Inter, system-ui, sans-serif`;k.textAlign='center';k.textBaseline='middle';
+    k.fillText('LAMMPS-AI',W/2,H*.44);
+    const d=k.getImageData(0,0,W,H).data,pts=[],st=Math.max(3,Math.round(fs/30));
+    for(let y=0;y<H;y+=st)for(let x=0;x<W;x+=st)if(d[(y*W+x)*4+3]>140)pts.push([x,y]);
+    for(let i=pts.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pts[i],pts[j]]=[pts[j],pts[i]]}
+    P.forEach((p,i)=>{const q=pts[i%pts.length]||[W/2,H/2];p.tx=q[0]+(i>=pts.length?(Math.random()-.5)*st:0);p.ty=q[1];p.sx=p.x;p.sy=p.y});
+    tf=performance.now();
+  }
+  (document.fonts&&document.fonts.load?Promise.race([document.fonts.load('700 100px Sora'),new Promise(r=>setTimeout(r,700))]):Promise.resolve()).then(()=>setTimeout(sample,250));
+  function finish(fast){
+    if(done)return;done=true;go();
+    ov.style.transition=`opacity ${fast?.35:.5}s`;ov.style.opacity='0';skip.remove();
+    setTimeout(()=>ov.remove(),fast?380:520);
+  }
+  skip.addEventListener('click',()=>finish(true));ov.addEventListener('click',()=>finish(true));
+  setTimeout(()=>finish(false),7000);
+  function frame(now){
+    if(done&&!ov.isConnected)return;
+    const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
+    const t=tf?(now-tf)/1000:-1;
+    c.globalCompositeOperation='source-over';
+    c.fillStyle='#03161c';c.fillRect(0,0,W,H);
+    const g=c.createRadialGradient(W/2,H*.44,0,W/2,H*.44,Math.max(W,H)*.6);g.addColorStop(0,'rgba(31,181,196,.20)');g.addColorStop(1,'rgba(3,22,28,0)');c.fillStyle=g;c.fillRect(0,0,W,H);
+    // the water parts from the middle
+    if(t>2.55){
+      const k=ease((t-2.55)/.95),hh=k*(H/2+70),cy=H*.5;
+      c.globalCompositeOperation='destination-out';c.beginPath();
+      for(let x=0;x<=W+10;x+=10)c.lineTo(x,cy-hh+Math.sin(x*.012+t*5)*14*k+Math.sin(x*.031-t*7)*6*k);
+      for(let x=W+10;x>=0;x-=10)c.lineTo(x,cy+hh+Math.sin(x*.013-t*5)*14*k+Math.sin(x*.027+t*6)*6*k);
+      c.closePath();c.fill();c.globalCompositeOperation='source-over';
+      if(t>2.6)go();
+      if(k>=1)finish(false);
+    }
+    for(const p of P){
+      let x,y,heat=0;
+      if(t<0){p.x+=p.vx*dt;p.y+=p.vy*dt;if(p.x<0||p.x>W)p.vx*=-1;if(p.y<0||p.y>H)p.vy*=-1;x=p.x;y=p.y}
+      else if(t<2.15){const e=ease((t-p.d*.45)/1.05);x=p.sx+(p.tx-p.sx)*e+Math.sin(T*9+p.ph)*(1-e)*3;y=p.sy+(p.ty-p.sy)*e+Math.cos(T*8+p.ph)*(1-e)*3;
+        if(t>1.3){x+=Math.sin(T*14+p.ph)*.6;y+=Math.cos(T*12+p.ph)*.6}heat=Math.max(0,(t-1.7)/.45)*.6;p.x=x;p.y=y}
+      else{if(!p.m){p.m=1;p.vx=(Math.random()-.5)*160;p.vy=-40-Math.random()*120}
+        p.vy+=520*dt;p.vx*=.99;p.x+=p.vx*dt;p.y+=p.vy*dt;x=p.x;y=p.y;heat=.6+Math.min(.4,(t-2.15))}
+      const a=t<0?.45:1;
+      c.fillStyle=heat>0?`rgba(${Math.round(140+115*heat)},${Math.round(235-110*heat)},${Math.round(242-150*heat)},${a})`:`rgba(150,240,245,${a})`;
+      c.beginPath();c.arc(x,y,p.s,0,7);c.fill();
+    }
+    if(t>1.25&&t<2.6){tag.style.opacity=Math.min(1,(t-1.25)/.4)*(t>2.2?Math.max(0,1-(t-2.2)/.3):1)}else tag.style.opacity=0;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="lgDefs"></defs></svg>
 
 <div class="prog" id="prog"></div>
 <canvas id="fx" aria-hidden="true"></canvas>
-<div id="drop" class="off" aria-hidden="true"></div><div id="pt" class="off" aria-hidden="true"></div>
-<canvas id="flood" aria-hidden="true"></canvas>
-<div id="floodMsg" aria-hidden="true">Entering the liquid lab<span>Three commands, and every atom is yours.</span></div>
+<div id="pt" class="off" aria-hidden="true"></div>
 
 <nav class="nav glass" aria-label="Main">
   <a class="brand" href="#top">
@@ -410,28 +536,27 @@ html.fine #drop,html.fine #pt{display:block}
     <a href="#doctor">Script doctor</a>
     <a href="#features">Features</a>
     <a href="#architecture">How it works</a>
-    <a href="#install">Install</a>
     <a href="#security">Security</a>
     <a href="#roadmap">Roadmap</a>
   </div>
-  <a class="btn pri sm mag" href="https://github.com/saihardhikreddy/Lammps-AI">
+  <button class="getbtn" type="button" data-open-install><span class="lvl" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install</button>
+  <a class="btn ghost sm mag" href="https://github.com/saihardhikreddy/Lammps-AI">
     <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.18-3.09-.12-.29-.51-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.59.23 2.76.11 3.05.74.81 1.18 1.83 1.18 3.09 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
     <span class="gh-txt">GitHub</span>
   </a>
 </nav>
 
+<main id="page">
 <header class="hero" id="top">
-  <div class="aura" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="gridbg" aria-hidden="true"></div>
-  <canvas id="amb" aria-hidden="true"></canvas>
+  <div class="hero-stage" id="heroStage" aria-hidden="true"></div>
   <div class="hero-in">
     <div>
       <p class="badge glass"><b>Open source</b><span>· Runs locally · MIT</span></p>
       <h1>Describe a <span class="liq">liquid</span>. Watch it come alive.</h1>
       <p class="lede">One sentence in. A validated LAMMPS simulation, a live 3D trajectory and real diffusion and viscosity numbers out, on your own machine, without writing a single line of input script.</p>
       <div class="cta">
-        <a class="btn pri big mag" href="#install">Install it free</a>
-        <a class="btn ghost big mag" href="#assistant">Take a sneak peek</a>
+        <button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install LAMMPS-AI</button>
+        <a class="btn ghost big mag" href="#assistant">See how it works</a>
       </div>
       <button class="cmdpill glass" id="heroCmd" aria-label="Copy the install command"><code>git clone https://github.com/saihardhikreddy/Lammps-AI.git &amp;&amp; cd Lammps-AI &amp;&amp; ./run.sh</code><b>Copy</b></button>
       <div class="trust"><span>184 tests in CI</span><span>No cloud needed</span><span>Python standard library only</span></div>
@@ -461,7 +586,7 @@ html.fine #drop,html.fine #pt{display:block}
 
 <section class="band res" id="results">
   <div class="wrap">
-    <p class="kick">Why try it</p>
+    <p class="kick">Validated results</p>
     <h2>It doesn't just write scripts. It gets the physics right.</h2>
     <p class="lede">Anyone can generate an input file. LAMMPS-AI generates ones that reproduce the literature. Every template was run in LAMMPS and checked against published values; these are the numbers it measured.</p>
     <div class="flow">
@@ -479,17 +604,17 @@ html.fine #drop,html.fine #pt{display:block}
 
 <section class="band asst" id="assistant">
   <div class="wrap">
-    <p class="kick">Sneak peek</p>
-    <h2>Ask in plain English. See every decision it makes.</h2>
-    <p class="lede">Pick a request and watch the assistant read it, choose a validated template and explain itself. This is only the opening scene: the full script, the run and the live 3D trajectory unfold in the app.</p>
+    <p class="kick">Assistant preview</p>
+    <h2>Plain-English requests. Transparent decisions.</h2>
+    <p class="lede">Choose an example request to see how the assistant interprets it, selects a validated template and explains each parameter. The complete script, the run and the 3D trajectory are available in the installed application.</p>
     <div class="app glass">
       <div class="side">
         <div class="chips" id="chips"></div>
         
-        <p class="mark">A taste of the real thing. Installed, the assistant takes any request you type, writes the complete script, runs it in LAMMPS and streams every atom back to you.</p>
+        <p class="mark">In the installed application, the assistant accepts any request, writes the complete script, runs it in LAMMPS and streams the trajectory back as it is computed.</p>
       </div>
       <div class="main" id="chat">
-        <div class="empty"><div><h3 style="color:var(--ink)">Pick one of the example requests</h3><p style="margin-top:8px">or type your own: a liquid, a temperature, and what you want to measure.</p></div></div>
+        <div class="empty"><div><h3 style="color:var(--ink)">Select an example request</h3><p style="margin-top:8px">The installed application accepts requests of your own: a liquid, a temperature and the property to measure.</p></div></div>
       </div>
     </div>
   </div>
@@ -593,7 +718,7 @@ html.fine #drop,html.fine #pt{display:block}
 <section class="band" id="architecture">
   <div class="wrap">
     <div class="arch-grid">
-      <div style="position:sticky;top:110px">
+      <div class="arch-side">
         <p class="kick">How it works</p>
         <h2>Five layers, from sentence to trajectory.</h2>
         <p class="lede">A request travels down through the router to the generator and validator, into the transport core, and out to a sandboxed LAMMPS process. Output streams back up the same path.</p>
@@ -615,36 +740,6 @@ html.fine #drop,html.fine #pt{display:block}
   </div>
 </section>
 
-<section class="band inst" id="install">
-  <div class="wrap">
-    <p class="kick">Install</p>
-    <h2>Install it and step inside the liquid.</h2>
-    <p class="lede">Three commands turn your laptop into a molecular laboratory. Install LAMMPS-AI to enter a world where you speak in sentences, and water, argon and molten metal answer atom by atom.</p>
-    <div class="unlocks">
-      <div class="ul"><b>Full, validated scripts</b><span>Complete LAMMPS inputs for every supported liquid, checked before they run.</span></div>
-      <div class="ul"><b>Real runs, streamed live</b><span>Watch output and trajectory frames arrive while the simulation is still going.</span></div>
-      <div class="ul"><b>Your liquid in 3D</b><span>Orbit, zoom and scrub through every frame, coloured by kinetic energy.</span></div>
-      <div class="ul"><b>Numbers you can cite</b><span>D and η computed inside LAMMPS, with every parameter on the record.</span></div>
-    </div>
-    <div class="tabs glass" role="tablist" aria-label="Operating system" id="osTabs"></div>
-    <div class="inst-grid">
-      <div class="term-win glass">
-        <div class="bar"><i></i><i></i><i></i><span id="osName">bash</span></div>
-        <div class="cmds" id="cmds"></div>
-      </div>
-      <div class="req glass">
-        <h3>What you need</h3>
-        <ul>
-          <li><b>Python 3.9 or newer.</b> The core uses the standard library only.</li>
-          <li><b>LAMMPS, optional.</b> lmp, lmp_serial, lmp_mpi, a WSL2 install, or a path in LAMMPS_EXECUTABLE. Without it, a labelled synthetic engine drives the viewer.</li>
-          <li><b>For SPC/E water:</b> the MOLECULE, RIGID and KSPACE packages. Without KSPACE the script falls back to truncated Coulomb and says so.</li>
-          <li><b>Optional extras:</b> requirements.txt for Gemini and .env support, requirements-visualization.txt for OVITO.</li>
-        </ul>
-        <div class="open">Then open <code>http://127.0.0.1:8000</code> and type your first sentence.</div>
-      </div>
-    </div>
-  </div>
-</section>
 
 <section class="band" id="security">
   <div class="wrap">
@@ -677,9 +772,9 @@ html.fine #drop,html.fine #pt{display:block}
 <footer class="band foot">
   <div class="wrap">
     <div class="foot-big">
-      <h2>The atoms are waiting. Your first liquid is three commands away.</h2>
+      <h2>Your first validated liquid simulation is three commands away.</h2>
       <div class="foot-links">
-        <a class="btn pri big" href="#install">Install it free</a>
+        <button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>Install LAMMPS-AI</button>
         <a class="btn ghost big" href="https://github.com/saihardhikreddy/Lammps-AI">View the source</a>
       </div>
     </div>
@@ -689,6 +784,44 @@ html.fine #drop,html.fine #pt{display:block}
     </div>
   </div>
 </footer>
+</main>
+<div class="iview" id="installView" role="dialog" aria-modal="true" aria-labelledby="ivH" hidden>
+  <div id="ivStage" aria-hidden="true"></div>
+  <div class="iv-top">
+    <button class="iv-back" type="button" data-close-install><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to overview</button>
+    <a class="btn ghost sm" href="https://github.com/saihardhikreddy/Lammps-AI">View on GitHub</a>
+  </div>
+<section class="band inst" id="install" aria-labelledby="ivH">
+  <div class="wrap">
+    <p class="kick">Installation</p>
+    <h1 id="ivH">Set up LAMMPS-AI in three commands.</h1>
+    <p class="lede">LAMMPS-AI runs entirely on your own machine. Clone the repository, let it detect your LAMMPS binary, and start the local server: the assistant opens in your browser, ready for your first request.</p>
+    <div class="unlocks">
+      <div class="ul" style="--k:0"><b>Full, validated scripts</b><span>Complete LAMMPS inputs for every supported liquid, checked before they run.</span></div>
+      <div class="ul" style="--k:1"><b>Real runs, streamed live</b><span>Watch output and trajectory frames arrive while the simulation is still going.</span></div>
+      <div class="ul" style="--k:2"><b>Your liquid in 3D</b><span>Orbit, zoom and scrub through every frame, coloured by kinetic energy.</span></div>
+      <div class="ul" style="--k:3"><b>Numbers you can cite</b><span>D and η computed inside LAMMPS, with every parameter on the record.</span></div>
+    </div>
+    <div class="tabs glass" role="tablist" aria-label="Operating system" id="osTabs"></div>
+    <div class="inst-grid">
+      <div class="term-win glass">
+        <div class="bar"><i></i><i></i><i></i><span id="osName">bash</span></div>
+        <div class="cmds" id="cmds"></div>
+      </div>
+      <div class="req glass">
+        <h3>What you need</h3>
+        <ul>
+          <li><b>Python 3.9 or newer.</b> The core uses the standard library only.</li>
+          <li><b>LAMMPS, optional.</b> lmp, lmp_serial, lmp_mpi, a WSL2 install, or a path in LAMMPS_EXECUTABLE. Without it, a labelled synthetic engine drives the viewer.</li>
+          <li><b>For SPC/E water:</b> the MOLECULE, RIGID and KSPACE packages. Without KSPACE the script falls back to truncated Coulomb and says so.</li>
+          <li><b>Optional extras:</b> requirements.txt for Gemini and .env support, requirements-visualization.txt for OVITO.</li>
+        </ul>
+        <div class="open">Then open <code>http://127.0.0.1:8000</code> and type your first sentence.</div>
+      </div>
+    </div>
+  </div>
+</section>
+</div>
 
 <script>
 {
@@ -816,110 +949,66 @@ setInterval(()=>{
   term.innerHTML=`<span class="h">     Step     Temp    PotEng  c_cMSD[4]   v_D_fit</span>\n`+tl0.map(esc).join('\n');
 },450);
 
-/* ---------- Cursor: a liquid glass droplet that stretches with speed ---------- */
-const fx=$('#fx'),fctx=fx.getContext('2d'),parts=[];let fxRun=false;
+/* ---------- Cursor: a water molecule. It trails its hydrogens, spins when idle, and frames controls instead of covering them ---------- */
+const fx=$('#fx'),fctx=fx.getContext('2d'),parts=[];
 function fitFx(){const d=Math.min(2,devicePixelRatio||1);fx.width=innerWidth*d;fx.height=innerHeight*d;fctx.setTransform(d,0,0,d,0,0)}
 fitFx();addEventListener('resize',fitFx);
-function fxLoop(){
+const M={P:{x:-100,y:-100},O:{x:-100,y:-100,vx:0,vy:0},H:[{x:-100,y:-100,vx:0,vy:0},{x:-100,y:-100,vx:0,vy:0}],ang:-Math.PI/2,kick:0,oa:0,os:1,ha:0,dock:null,hide:false,seen:false,last:0,run:false};
+const msp=(o,tx,ty,dt,w,z)=>{o.vx+=(-2*z*w*o.vx-w*w*(o.x-tx))*dt;o.x+=o.vx*dt;o.vy+=(-2*z*w*o.vy-w*w*(o.y-ty))*dt;o.y+=o.vy*dt};
+const adiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
+function cball(x,y,r,c1,c2,a){if(r<.3||a<.02)return;const g=fctx.createRadialGradient(x-r*.35,y-r*.4,0,x,y,r);
+  g.addColorStop(0,`rgba(255,255,255,${a})`);g.addColorStop(.35,`rgba(${c1},${a})`);g.addColorStop(1,`rgba(${c2},${a*.9})`);fctx.fillStyle=g;fctx.beginPath();fctx.arc(x,y,r,0,7);fctx.fill()}
+function cursorLoop(now){
+  const dt=Math.min(1/30,(now-(M.last||now))/1000)||1/60;M.last=now;
   fctx.clearRect(0,0,innerWidth,innerHeight);
-  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=1/60;if(p.t>p.life){parts.splice(i,1);continue}
+  for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;if(p.t>p.life){parts.splice(i,1);continue}
     const k=1-p.t/p.life;
-    if(p.ring){const R=p.r+44*(1-k);fctx.strokeStyle=`rgba(170,242,248,${.75*k})`;fctx.lineWidth=1.6*k+.4;fctx.beginPath();fctx.ellipse(p.x,p.y,R,R*.55,0,0,7);fctx.stroke();continue}
-    p.vy+=p.g;p.x+=p.vx;p.y+=p.vy;
-    const g=fctx.createRadialGradient(p.x-p.r*.3,p.y-p.r*.35,0,p.x,p.y,p.r);
-    g.addColorStop(0,`rgba(255,255,255,${.95*k})`);g.addColorStop(.55,`rgba(140,235,242,${.55*k})`);g.addColorStop(1,`rgba(31,181,196,${.2*k})`);
-    fctx.fillStyle=g;fctx.beginPath();fctx.arc(p.x,p.y,p.r,0,7);fctx.fill()}
-  if(parts.length)requestAnimationFrame(fxLoop);else{fxRun=false;fctx.clearRect(0,0,innerWidth,innerHeight)}
+    if(p.ring){const R=p.r+46*(1-k);fctx.strokeStyle=`rgba(170,242,248,${.7*k})`;fctx.lineWidth=1.6*k+.4;fctx.beginPath();fctx.ellipse(p.x,p.y,R,R*.55,0,0,7);fctx.stroke();continue}
+    p.vy+=p.g*60*dt;p.x+=p.vx*60*dt;p.y+=p.vy*60*dt;cball(p.x,p.y,p.r,'140,235,242','31,181,196',.85*k)}
+  if(FINE&&M.seen){
+    for(let k=0;k<2;k++)msp(M.O,M.P.x,M.P.y,dt/2,34,.78);
+    const v=Math.hypot(M.O.vx,M.O.vy);
+    if(v>60)M.ang+=adiff(Math.atan2(-M.O.vy,-M.O.vx),M.ang)*Math.min(1,dt*9);else M.ang+=dt*.8;
+    M.kick*=Math.pow(.03,dt);
+    const bl=15+M.kick*14+Math.min(9,v/140)+Math.sin(now*.012)*.8,half=.912;
+    const dock=M.dock&&M.dock.isConnected?M.dock.getBoundingClientRect():null;
+    const tOA=M.hide||dock?0:1;M.oa+=(tOA-M.oa)*Math.min(1,dt*14);
+    const tHA=M.hide?0:1;M.ha+=(tHA-M.ha)*Math.min(1,dt*14);
+    for(let i=0;i<2;i++){const a=M.ang+(i?half:-half);let tx=M.O.x+Math.cos(a)*bl,ty=M.O.y+Math.sin(a)*bl;
+      if(dock){const ins=Math.min(6,dock.width*.08);tx=i?dock.right-ins:dock.left+ins;ty=dock.top+dock.height/2}
+      msp(M.H[i],tx,ty,dt,dock?20:30,.6)}
+    if(M.oa>.03){fctx.lineCap='round';
+      for(const h of M.H){const g=fctx.createLinearGradient(M.O.x,M.O.y,h.x,h.y);g.addColorStop(0,`rgba(92,225,230,${.85*M.oa})`);g.addColorStop(1,`rgba(235,252,252,${.7*M.oa})`);
+        fctx.strokeStyle=g;fctx.lineWidth=2.2;fctx.beginPath();fctx.moveTo(M.O.x,M.O.y);fctx.lineTo(h.x,h.y);fctx.stroke()}}
+    if(dock){const pulse=.55+.45*Math.sin(now*.008);fctx.strokeStyle=`rgba(143,240,243,${.55*M.ha})`;fctx.lineWidth=1.6;fctx.lineCap='round';
+      const hh=Math.min(dock.height*.32,14);for(const h of M.H){fctx.beginPath();fctx.moveTo(h.x,h.y-hh);fctx.lineTo(h.x,h.y+hh);fctx.stroke()}
+      for(const h of M.H){fctx.fillStyle=`rgba(92,225,230,${.18*pulse*M.ha})`;fctx.beginPath();fctx.arc(h.x,h.y,9,0,7);fctx.fill()}}
+    for(const h of M.H)cball(h.x,h.y,dock?3.4:4.4,'225,248,250','120,200,210',M.ha);
+    cball(M.O.x,M.O.y,8.5*M.oa,'92,225,230','14,110,122',M.oa);
+    if(M.oa>.05){fctx.strokeStyle=`rgba(255,255,255,${.35*M.oa})`;fctx.lineWidth=1;fctx.beginPath();fctx.arc(M.O.x,M.O.y,8.5*M.oa+3+M.kick*6,0,7);fctx.stroke()}
+  }
+  if(parts.length||(FINE&&M.seen&&!document.hidden))requestAnimationFrame(cursorLoop);else{M.run=false;fctx.clearRect(0,0,innerWidth,innerHeight)}
 }
-function emit(p){parts.push(p);if(!fxRun){fxRun=true;requestAnimationFrame(fxLoop)}}
+function wakeFx(){if(!M.run){M.run=true;M.last=0;requestAnimationFrame(cursorLoop)}}
+function emit(p){parts.push(p);wakeFx()}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeFx()});
 if(FINE){
-  const drop=$('#drop'),pt=$('#pt'),P={x:-100,y:-100},X={x:-100,v:0},Y={x:-100,v:0};
-  let seen=false,hidden=false,acc=0,lx=0,ly=0,running=false;
-  const frame=()=>{
-    for(let k=0;k<2;k++){spring(X,P.x,1/120,24,.62);spring(Y,P.y,1/120,24,.62)}
-    const sp=Math.hypot(X.v,Y.v),st=Math.min(.6,sp/2000),a=Math.atan2(Y.v,X.v);
-    drop.style.transform=`translate(${X.x}px,${Y.x}px) rotate(${a}rad) scale(${1+st},${1-st*.5})`;
-    if(Math.abs(X.x-P.x)+Math.abs(Y.x-P.y)+sp>.4)requestAnimationFrame(frame);else running=false};
+  const pt=$('#pt');let acc=0,lx=0,ly=0;
   addEventListener('pointermove',e=>{
-    P.x=e.clientX;P.y=e.clientY;pt.style.transform=`translate(${P.x}px,${P.y}px)`;
-    if(!seen){seen=true;X.x=P.x;Y.x=P.y;lx=P.x;ly=P.y;drop.classList.remove('off');pt.classList.remove('off')}
-    acc+=Math.hypot(P.x-lx,P.y-ly);lx=P.x;ly=P.y;
-    if(acc>64&&!hidden){acc=0;emit({x:P.x+(Math.random()-.5)*12,y:P.y+(Math.random()-.5)*12,vx:(Math.random()-.5)*.4,vy:-.35-Math.random()*.5,g:-.008,r:1.4+Math.random()*2.4,t:0,life:.9})}
-    if(!running){running=true;requestAnimationFrame(frame)}},{passive:true});
-  addEventListener('pointerdown',e=>{if(hidden)return;emit({ring:1,x:e.clientX,y:e.clientY,r:6,t:0,life:.6});
-    for(let i=0;i<9;i++){const an=-Math.PI*(.12+.76*Math.random()),s=2+Math.random()*3.2;emit({x:e.clientX,y:e.clientY,vx:Math.cos(an)*s,vy:Math.sin(an)*s,g:.2,r:1.4+Math.random()*2.6,t:0,life:.75})}});
-  document.addEventListener('pointerover',e=>{hidden=!!e.target.closest('a,button,input,textarea,select,.chip,[role=tab]');drop.classList.toggle('off',hidden);pt.classList.toggle('off',hidden)});
-  document.addEventListener('pointerleave',()=>{drop.classList.add('off');pt.classList.add('off')});
+    M.P.x=e.clientX;M.P.y=e.clientY;pt.style.transform=`translate(${M.P.x}px,${M.P.y}px)`;
+    if(!M.seen){M.seen=true;M.O.x=M.P.x;M.O.y=M.P.y;M.H.forEach(h=>{h.x=M.P.x;h.y=M.P.y});lx=M.P.x;ly=M.P.y;pt.classList.remove('off')}
+    acc+=Math.hypot(M.P.x-lx,M.P.y-ly);lx=M.P.x;ly=M.P.y;
+    if(acc>70&&!M.hide&&!M.dock){acc=0;emit({x:M.P.x+(Math.random()-.5)*10,y:M.P.y+(Math.random()-.5)*10,vx:(Math.random()-.5)*.4,vy:-.35-Math.random()*.5,g:-.008,r:1.2+Math.random()*2.2,t:0,life:.9})}
+    wakeFx()},{passive:true});
+  addEventListener('pointerdown',e=>{if(M.hide)return;M.kick=1;emit({ring:1,x:e.clientX,y:e.clientY,r:6,t:0,life:.6});
+    for(let i=0;i<9;i++){const an=-Math.PI*(.12+.76*Math.random()),s=2+Math.random()*3.2;emit({x:e.clientX,y:e.clientY,vx:Math.cos(an)*s,vy:Math.sin(an)*s,g:.2,r:1.3+Math.random()*2.4,t:0,life:.75})}});
+  document.addEventListener('pointerover',e=>{
+    const t=e.target.closest?e.target:null;if(!t)return;
+    M.hide=!!t.closest('input,textarea,select');pt.classList.toggle('off',M.hide);
+    const c=t.closest('a,button,.chip,[role=tab],[role=slider]');
+    M.dock=c&&c.getBoundingClientRect().width<460?c:null;wakeFx()});
+  document.addEventListener('pointerleave',()=>{M.seen=false;pt.classList.add('off')});
 }
-
-/* ---------- Hero ambient layer: g(r) and VACF traces, drifting water molecules ---------- */
-const amb=$('#amb'),actx=amb.getContext('2d'),A={vis:true,mx:0,my:0,t:0};
-function fitAmb(){const r=amb.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);A.W=r.width;A.H=r.height;A.d=d;amb.width=Math.max(1,r.width*d|0);amb.height=Math.max(1,r.height*d|0)}
-fitAmb();const ambRO=new ResizeObserver(fitAmb);ambRO.observe(amb);
-const ambIO=new IntersectionObserver(e=>{A.vis=e[0].isIntersecting});ambIO.observe(amb);
-const MOLS=Array.from({length:18},()=>({x:Math.random(),y:Math.random(),z:.35+Math.random()*.65,a:Math.random()*6.3,va:(Math.random()-.5)*.006,vy:.00010+Math.random()*.00016}));
-$('.hero').addEventListener('pointermove',e=>{A.mx=e.clientX/innerWidth-.5;A.my=e.clientY/innerHeight-.5},{passive:true});
-function ambDraw(){
-  const {W,H,d}=A;if(!W)return;actx.setTransform(d,0,0,d,0,0);actx.clearRect(0,0,W,H);
-  const wide=W>960,fade=x=>wide?sstep(.5,.62,x/W):0;
-  const base=H-72,amp=28;
-  const traces=[['92,225,230',0,0,'g(r)'],['255,122,89',2.1,18,'VACF']];
-  for(const [c,ph,sh,lab] of traces){
-    const gr=actx.createLinearGradient(0,0,W,0);gr.addColorStop(0,`rgba(${c},0)`);gr.addColorStop(wide?.45:.1,`rgba(${c},.10)`);gr.addColorStop(1,`rgba(${c},.32)`);
-    actx.strokeStyle=gr;actx.lineWidth=1.5;actx.beginPath();let ly=0;
-    for(let x=0;x<=W;x+=5){const r=x/W*5.2+.55;const g=lab==='g(r)'?(r<.93?0:1+1.7*Math.exp(-(r-1)/.6)*Math.cos(2*Math.PI*(r-1.1)/1.03+Math.sin(A.t*.4)*.15)):1+Math.exp(-r/1.6)*Math.cos(2*Math.PI*r/1.4+ph+A.t*.5);
-      const y=base+sh-(g-1)*amp*(lab==='g(r)'?.55:.7);x?actx.lineTo(x,y):actx.moveTo(x,y);ly=y}
-    actx.stroke();
-  }
-  for(const m of MOLS){
-    const px=m.x*W+A.mx*36*m.z,py=m.y*H+A.my*24*m.z,s=m.z,al=.32*s*fade(px);if(al<.02)continue;
-    const R=8*s,L=15*s;
-    actx.strokeStyle=`rgba(200,247,243,${al})`;actx.lineWidth=1.2;actx.beginPath();
-    const h=[m.a-.955,m.a+.955].map(q=>[px+Math.cos(q)*L,py+Math.sin(q)*L]);
-    for(const [hx,hy] of h){actx.moveTo(px,py);actx.lineTo(hx,hy)}actx.stroke();
-    actx.fillStyle=`rgba(255,122,89,${al*.9})`;actx.beginPath();actx.arc(px,py,R,0,7);actx.fill();
-    actx.fillStyle=`rgba(230,250,250,${al})`;for(const [hx,hy] of h){actx.beginPath();actx.arc(hx,hy,R*.55,0,7);actx.fill()}
-  }
-}
-(function ambLoop(){requestAnimationFrame(ambLoop);if(!A.vis||document.hidden)return;
-  if(!RM){A.t+=1/60;for(const m of MOLS){m.y-=m.vy;m.a+=m.va;if(m.y<-.06){m.y=1.06;m.x=Math.random()}}}ambDraw()})();
-
-/* ---------- Install: water floods in from both edges, then splits open ---------- */
-const fl=$('#flood'),flc=fl.getContext('2d'),flMsg=$('#floodMsg');let flooding=false;
-const easeIO=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
-const BUB=Array.from({length:46},()=>({s:Math.random()<.5?-1:1,u:Math.random(),y:Math.random(),r:1.5+Math.random()*5,v:.15+Math.random()*.35}));
-function fitFl(){const d=Math.min(2,devicePixelRatio||1);fl.width=innerWidth*d;fl.height=innerHeight*d;flc.setTransform(d,0,0,d,0,0)}
-function drawFlood(p,t){
-  const W=innerWidth,H=innerHeight;flc.clearRect(0,0,W,H);
-  const amp=Math.min(40,W*.045),reach=p*(W/2+amp*1.7);
-  for(const s of[-1,1]){
-    const edge=s<0?0:W;
-    const fx=y=>s<0?reach+amp*Math.sin(y*.011+t*5)+amp*.5*Math.sin(y*.029-t*8):W-reach-amp*Math.sin(y*.012-t*5)-amp*.5*Math.sin(y*.026+t*7);
-    flc.beginPath();flc.moveTo(edge,0);for(let y=0;y<=H+12;y+=12)flc.lineTo(fx(y),y);flc.lineTo(edge,H);flc.closePath();
-    const g=flc.createLinearGradient(edge,0,s<0?Math.max(1,reach):W-Math.max(1,reach),0);
-    g.addColorStop(0,'#04262d');g.addColorStop(.65,'#0e7f8c');g.addColorStop(1,'#5ce1e6');flc.fillStyle=g;flc.fill();
-    flc.beginPath();for(let y=0;y<=H+12;y+=12){const x=fx(y);y?flc.lineTo(x,y):flc.moveTo(x,y)}
-    flc.strokeStyle='rgba(235,253,252,.8)';flc.lineWidth=3;flc.stroke();
-    flc.strokeStyle='rgba(235,253,252,.25)';flc.lineWidth=10;flc.stroke();
-  }
-  flc.strokeStyle='rgba(235,253,252,.45)';flc.lineWidth=1.2;
-  for(const b of BUB){const x=b.s<0?b.u*reach*.92:W-b.u*reach*.92,y=((b.y-t*b.v)%1+1)%1*H;flc.beginPath();flc.arc(x,y,b.r,0,7);flc.stroke()}
-}
-function anim(ms,f){return new Promise(r=>{const s=performance.now();const st=now=>{const p=Math.min(1,(now-s)/ms);f(p);p<1?requestAnimationFrame(st):r()};requestAnimationFrame(st)})}
-async function flood(target){
-  if(flooding)return;
-  if(RM){target.scrollIntoView();return}
-  flooding=true;fitFl();fl.style.display='block';const t0=performance.now(),T=()=>(performance.now()-t0)/1000;
-  await anim(720,p=>drawFlood(easeIO(p),T()));
-  const html=document.documentElement,sb=html.style.scrollBehavior;html.style.scrollBehavior='auto';
-  scrollTo(0,target.getBoundingClientRect().top+scrollY-80);html.style.scrollBehavior=sb;
-  flMsg.style.display='grid';requestAnimationFrame(()=>{flMsg.style.opacity=1});
-  await anim(950,()=>drawFlood(1,T()));
-  flMsg.style.opacity=0;
-  await anim(900,p=>drawFlood(1-easeIO(p),T()));
-  fl.style.display='none';flMsg.style.display='none';flooding=false;
-}
-document.addEventListener('click',e=>{const a=e.target.closest('a[href="#install"]');if(!a)return;e.preventDefault();flood($('#install'));try{history.replaceState(null,'','#install')}catch{}});
 
 /* ---------- Glass specular highlight follows pointer ---------- */
 document.addEventListener('pointermove',e=>{
@@ -1250,7 +1339,7 @@ async function ask(q){
   const out=$('#out');
   if(RM)out.innerHTML=lines.join('\n');
   else for(let i=0;i<lines.length;i++){if(id!==runId)return;out.insertAdjacentHTML('beforeend',lines[i]+(i+1<lines.length?'\n':''));await wait(40)}
-  chat.insertAdjacentHTML('beforeend',`<div class="unlock"><p><b>The other ${all.length-lines.length} lines, the run and the 3D trajectory</b> are waiting on your machine.</p><a class="btn pri sm" href="#install">Install to unlock</a></div>`);
+  chat.insertAdjacentHTML('beforeend',`<div class="unlock"><p><b>The remaining ${all.length-lines.length} lines, the run and the 3D trajectory</b> are available in the installed application.</p><button class="getbtn" type="button" data-open-install><span class="lvl" aria-hidden="true"></span>Install LAMMPS-AI</button></div>`);
 }
 async function copy(text,btn){
   try{await navigator.clipboard.writeText(text);btn.textContent='Copied';btn.classList.add('done')}
@@ -1407,12 +1496,138 @@ const TL=[
 ];
 startDemo();
 
-/* ---------- Scroll reveals: tag elements, stagger siblings ---------- */
-document.querySelectorAll('.band .kick,.band h2,.band .lede,.card,.pcard,.fstep,.ul,.layer,.sec,.tl li,.stat,.app,.editor,.report,.term-win,.req,.wont,.foot-links,#paneD>.glass,.tabs').forEach(e=>{
-  if(e.closest('.hero'))return;e.classList.add('rv');
-  const sib=[...e.parentElement.children].filter(c=>c.matches('.card,.pcard,.fstep,.ul,.sec,.stat,.tl li'));const i=sib.indexOf(e);
-  if(i>0){const k=i%4;e.style.setProperty('--r0',k*7+'%');e.style.setProperty('--r1',65+k*7+'%')}
+/* ---------- Landing: split the headline into words that condense in ---------- */
+function splitWords(el,cls,i0=0){
+  let i=i0;const out=document.createDocumentFragment();
+  for(const n of [...el.childNodes]){
+    if(n.nodeType===3){for(const tok of n.textContent.split(/(\s+)/)){if(!tok)continue;if(/^\s+$/.test(tok)){out.append(tok);continue}
+      out.append(cls(tok,i++))}}
+    else out.append(cls(n,i++));
+  }
+  el.replaceChildren(out);return i;
+}
+if(document.documentElement.classList.contains('intro')){
+  const h1=$('.hero h1');
+  if(h1)splitWords(h1,(t,i)=>{const s=document.createElement('span');s.className='w';s.style.setProperty('--i',i);s.append(t);return s});
+  addEventListener('lammps:go',()=>setTimeout(()=>document.documentElement.classList.remove('intro'),3200),{once:true});if(document.documentElement.classList.contains('go'))setTimeout(()=>document.documentElement.classList.remove('intro'),3200);
+}
+
+{const ih=$('#ivH');if(ih)splitWords(ih,(t,i)=>{const s=document.createElement('span');s.className='w';s.style.setProperty('--i',i);s.append(t);return s})}
+/* ---------- Scroll reveals: IntersectionObserver, so they run in every browser ---------- */
+const RVJS=document.documentElement.classList.contains('rvjs')&&'IntersectionObserver' in window;
+if(!RVJS)document.documentElement.classList.remove('rvjs');
+document.querySelectorAll('main .band h2').forEach(h=>{
+  splitWords(h,(t,i)=>{const m=document.createElement('span'),w=document.createElement('span');m.className='wm';w.className='wi';w.style.setProperty('--i',i);w.append(t);m.append(w);return m});
 });
+const RVSEL='.band .kick,.band .lede,.card,.pcard,.fstep,.ul,.layer,.sec,.tl li,.stat,.app,.editor,.report,.term-win,.req,.wont,.foot-links,#paneD>.glass,.tabs,.unlock';
+document.querySelectorAll(RVSEL).forEach(e=>{
+  if(e.closest('.hero,.iview'))return;e.classList.add('rv');if(e.matches('.layer'))e.classList.add('rx');
+  const sib=[...e.parentElement.children].filter(c=>c.matches(RVSEL));const i=sib.indexOf(e);
+  if(i>0)e.style.setProperty('--d',(Math.min(i,6)*.09).toFixed(2)+'s');
+});
+if(RVJS){
+  const io=new IntersectionObserver(es=>{for(const en of es){if(!en.isIntersecting)continue;const t=en.target;
+    t.classList.add('in');t.querySelectorAll('.wi').forEach(w=>w.classList.add('in'));io.unobserve(t);
+    if(t._count)t._count()}},{rootMargin:'0px 0px -8% 0px',threshold:.12});
+  document.querySelectorAll('.rv,.band h2').forEach(e=>io.observe(e));
+}else document.querySelectorAll('.wi,.rv').forEach(e=>e.classList.add('in'));
+
+/* ---------- Numbers count up as they arrive ---------- */
+document.querySelectorAll('.stat b').forEach(b=>{
+  const n=+b.textContent.trim();if(!/^\d+$/.test(b.textContent.trim())||n<2)return;
+  const st=b.closest('.stat');st._count=()=>{if(RM)return;const t0=performance.now();
+    const f=now=>{const k=Math.min(1,(now-t0)/1400),e=1-(1-k)**4;b.textContent=Math.round(n*e);if(k<1)requestAnimationFrame(f)};b.textContent='0';requestAnimationFrame(f)};
+  if(!RVJS)st._count=null;
+});
+
+/* ---------- Hero drifts up and away as you scroll into the page ---------- */
+if(!RM){
+  const heroEl=$('.hero'),L=$('.hero-in>div'),R=$('.hero-in>figure');let qd=false;
+  const upd=()=>{qd=false;const p=Math.max(0,Math.min(1,scrollY/heroEl.offsetHeight));
+    if(document.documentElement.classList.contains('intro')&&p<.01)return;
+    L.style.transform=p?`translateY(${(-p*90).toFixed(1)}px)`:'';L.style.opacity=p?(1-p*.9).toFixed(3):'';
+    R.style.transform=p?`translateY(${(-p*40).toFixed(1)}px) scale(${(1-p*.06).toFixed(4)})`:'';R.style.opacity=p?(1-p*.75).toFixed(3):''};
+  addEventListener('scroll',()=>{if(!qd){qd=true;requestAnimationFrame(upd)}},{passive:true});
+}
+
+/* ---------- Live backgrounds: each section's physics is driven by how far you have scrolled through it ---------- */
+/* p: 0 as the section enters the bottom of the screen, 1 as it leaves the top.  v: scroll speed, px/s. */
+const BG={
+  /* radial distribution function: shells of neighbours ripple out, and g(r) draws itself as you read */
+  ripples(c,W,H,t,st,p,v){const ox=W*(.95-.25*p),oy=H*(.1+.2*p),S=Math.max(70,Math.min(W,H)*.1);
+    for(let k=1;k<=12;k++){const r=k*S+((t*(22+v*.04))%S),g=Math.exp(-(r/S-1)/3);if(g<.02)continue;
+      c.strokeStyle=`rgba(92,225,230,${(.22*g).toFixed(3)})`;c.lineWidth=1.3;c.beginPath();c.arc(ox,oy,r,0,7);c.stroke()}
+    const base=H*.97,amp=H*.12,end=W*Math.min(1,p*1.6);c.strokeStyle='rgba(255,176,143,.22)';c.lineWidth=1.6;c.beginPath();
+    for(let x=0;x<=end;x+=5){const r=x/W*5.5+.6,g=r<.93?0:1+1.7*Math.exp(-(r-1)/.6)*Math.cos(2*Math.PI*(r-1.1)/1.03);const y=base-(g-.2)*amp*.5;x?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()},
+  /* streamlines of a swirling flow; scrolling speeds the flow up */
+  flow(c,W,H,t,st,p,v){if(!st.p)st.p=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),tr:[]}));
+    const sp=1+Math.min(6,v/300);c.lineWidth=1.3;
+    for(const q of st.p){const X=q.x*W,Y=q.y*H;
+      const a=Math.sin(Y*.004+t*.3+p*3)*1.1+Math.cos(X*.003-t*.2)*.6;q.x+=Math.cos(a)*.0012*sp;q.y+=Math.sin(a)*.0008*sp;
+      q.tr.push([X,Y]);if(q.tr.length>46)q.tr.shift();if(q.x>1.02||q.x<-.02||q.y>1.02||q.y<-.02){q.x=Math.random()*.2-.02;q.y=Math.random();q.tr=[]}
+      if(q.tr.length<2)continue;c.beginPath();q.tr.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+      const g=c.createLinearGradient(q.tr[0][0],q.tr[0][1],X,Y);g.addColorStop(0,'rgba(92,225,230,0)');g.addColorStop(1,'rgba(92,225,230,.32)');c.strokeStyle=g;c.stroke();
+      c.fillStyle='rgba(200,247,243,.45)';c.beginPath();c.arc(X,Y,1.4,0,7);c.fill()}},
+  /* the validator's scan: the beam position follows your scroll */
+  scan(c,W,H,t,st,p){const s=32,bx=(p*1.5-.25)*W+Math.sin(t)*10;
+    for(let y=s/2;y<H;y+=s)for(let x=s/2;x<W;x+=s){const d=bx-x,k=d>0?Math.exp(-d/260):Math.max(0,1+d/40);
+      c.fillStyle=d>0?`rgba(124,240,180,${(.07+.3*k).toFixed(3)})`:'rgba(150,235,240,.08)';const z=2+k*2;c.fillRect(x-z/2,y-z/2,z,z)}
+    const g=c.createLinearGradient(bx-160,0,bx+4,0);g.addColorStop(0,'rgba(124,240,180,0)');g.addColorStop(1,'rgba(124,240,180,.16)');c.fillStyle=g;c.fillRect(bx-160,0,164,H);
+    c.fillStyle='rgba(180,255,215,.2)';c.fillRect(bx,0,1,H)},
+  /* a crystal that melts as you scroll through the section */
+  lattice(c,W,H,t,st,p){const s=28;if(!st.ph)st.ph=Array.from({length:6000},()=>Math.random()*6.3);let i=0;const front=1.15-p*1.5;
+    for(let y=s/2;y<H;y+=s*.866){const odd=Math.round(y/(s*.866))%2;for(let x=s/2+(odd?s/2:0);x<W;x+=s){const ph=st.ph[i++%6000];
+      const m=sstep(front-.12,front+.12,x/W+.05*Math.sin(y*.012+t*.5)),A=1.2+m*16,X=x+Math.sin(t*1.7+ph)*A,Y=y+Math.cos(t*1.4+ph*1.7)*A;
+      c.fillStyle=m>.5?`rgba(255,150,120,${(.16+m*.08).toFixed(3)})`:'rgba(150,235,240,.16)';c.beginPath();c.arc(X,Y,1.8,0,7);c.fill()}}},
+  /* data moving through the five layers, faster while you scroll */
+  packets(c,W,H,t,st,p,v){const n=8,sp=1+Math.min(5,v/250);st.o=(st.o||0)+sp/30;
+    for(let k=0;k<n;k++){const y=H*(k+.5)/n;c.strokeStyle='rgba(150,235,240,.07)';c.lineWidth=1;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();
+    for(let j=0;j<3;j++){const x=((st.o*(40+k*9)+j*W/3+k*97)%(W+120))-60;const g=c.createLinearGradient(x-90,0,x,0);g.addColorStop(0,'rgba(92,225,230,0)');g.addColorStop(1,'rgba(92,225,230,.4)');c.fillStyle=g;c.fillRect(x-90,y-1,90,2);
+      c.fillStyle='rgba(220,252,250,.6)';c.beginPath();c.arc(x,y,2,0,7);c.fill()}}},
+  /* concentric guard rings that tighten as you scroll */
+  guard(c,W,H,t,st,p){const cx=W*.85,cy=H*.5;for(let k=0;k<9;k++){const r=(k+1)*(60-p*18)+Math.sin(t+k)*3;
+    c.strokeStyle=`rgba(124,240,180,${(.05+.11*(1-k/9)).toFixed(3)})`;c.lineWidth=1.2;c.setLineDash([4+k*2,8]);c.lineDashOffset=-t*(k%2?14:-14);c.beginPath();c.arc(cx,cy,r,0,7);c.stroke()}c.setLineDash([])},
+  /* mean squared displacement: the curves are drawn by your scroll; liquids climb, the solid plateaus */
+  msd(c,W,H,t,st,p){const base=H*.94,end=W*Math.min(1,p*1.4);const lines=[[.62,'92,225,230'],[.36,'255,122,89'],[.03,'150,235,240']];
+    for(const [sl,col] of lines){c.strokeStyle=`rgba(${col},.26)`;c.lineWidth=1.8;c.beginPath();let lx=0,ly=base;
+      for(let x=0;x<=end;x+=6){const u=x/W,y=base-(sl*u*H*.8+(1-Math.exp(-u*30))*H*.05)+Math.sin(x*.09+sl*9)*2;x?c.lineTo(x,y):c.moveTo(x,y);lx=x;ly=y}c.stroke();
+      c.fillStyle=`rgba(${col},.8)`;c.beginPath();c.arc(lx,ly,3,0,7);c.fill()}},
+  /* light through a water surface */
+  caustics(c,W,H,t,st,p){c.lineWidth=1.4;for(let k=0;k<10;k++){c.strokeStyle=`rgba(92,225,230,${(.07+.04*(k%3)).toFixed(3)})`;c.beginPath();
+    for(let x=0;x<=W;x+=10){const y=H*(k+.5)/10+Math.sin(x*.008+t*.7+k+p*4)*20+Math.sin(x*.021-t*1.1+k*2)*10;x?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()}},
+  /* counters: faint vertical histogram bars that rise with scroll */
+  bars(c,W,H,t,st,p){const n=Math.ceil(W/26);for(let i=0;i<n;i++){const h=H*(.15+.7*Math.abs(Math.sin(i*.7+t*.6)))*Math.min(1,p*2);
+    c.fillStyle='rgba(92,225,230,.07)';c.fillRect(i*26+8,H-h,10,h)}}
+};
+/* two soft colour fields per section that drift with the scroll, so the whole page feels like one moving liquid */
+const BLOBS={results:['31,181,196','255,122,89'],assistant:['92,225,230','124,240,180'],doctor:['124,240,180','31,181,196'],features:['255,122,89','92,225,230'],
+  architecture:['92,225,230','160,120,255'],security:['124,240,180','31,181,196'],roadmap:['255,176,143','92,225,230'],foot:['31,181,196','255,122,89'],stats:['92,225,230','255,122,89']};
+function blobs(c,W,H,p,cols){
+  const pts=[[.15+.25*p,.25+.5*p,cols[0]],[.88-.3*p,.85-.6*p,cols[1]]];
+  for(const [x,y,col] of pts){const R=Math.max(W,H)*.55,g=c.createRadialGradient(W*x,H*y,0,W*x,H*y,R);g.addColorStop(0,`rgba(${col},.14)`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(0,0,W,H)}
+}
+const BGMAP=[['.stats','bars','stats'],['#results','ripples','results'],['#assistant','flow','assistant'],['#doctor','scan','doctor'],['#features','lattice','features'],['#architecture','packets','architecture'],['#security','guard','security'],['#roadmap','msd','roadmap'],['.foot','caustics','foot']];
+const LIVE=[];
+for(const [sel,kind,bk] of BGMAP){const sec=document.querySelector('main '+sel);if(!sec)continue;
+  const cv=document.createElement('canvas');cv.className='sbg';cv.setAttribute('aria-hidden','true');sec.prepend(cv);
+  const o={sec,cv,ctx:cv.getContext('2d'),f:BG[kind],cols:BLOBS[bk],st:{},vis:false,W:0,H:0};LIVE.push(o);
+  new ResizeObserver(()=>{o.W=sec.clientWidth;o.H=sec.clientHeight;cv.width=o.W;cv.height=o.H;paintBg(o,0,.5,0)}).observe(sec);
+  new IntersectionObserver(e=>{o.vis=e[0].isIntersecting}).observe(sec);
+}
+function paintBg(o,T,p,v){const c=o.ctx;c.clearRect(0,0,o.W,o.H);blobs(c,o.W,o.H,p,o.cols);o.f(c,o.W,o.H,T,o.st,p,v)}
+let SV=0,lastSY=scrollY,lastST=performance.now();
+addEventListener('scroll',()=>{const now=performance.now();SV=Math.max(SV,Math.abs(scrollY-lastSY)/Math.max(8,now-lastST)*1000);lastSY=scrollY;lastST=now},{passive:true});
+if(!RM){let last=0,T=0;(function loop(now){requestAnimationFrame(loop);if(document.hidden||now-last<32)return;const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;SV*=.88;
+  for(const o of LIVE){if(!o.vis||!o.W)continue;const r=o.sec.getBoundingClientRect(),p=Math.max(0,Math.min(1,(innerHeight-r.top)/(innerHeight+r.height)));paintBg(o,T,p,SV)}})(0)}
+
+/* ---------- Depth: cards float at different rates as they pass, so the layout itself moves with the scroll ---------- */
+if(!RM){
+  const FL=[...document.querySelectorAll('main .pcard,main .fstep,main .card,main .layer,main .tl li')];
+  FL.forEach((e,i)=>{e._depth=[10,22,16][i%3]});
+  let q=false;const upd=()=>{q=false;const vh=innerHeight;for(const e of FL){const r=e.getBoundingClientRect();if(r.bottom<-100||r.top>vh+100)continue;
+    const k=((r.top+r.height/2)-vh/2)/vh;e.style.translate=`0 ${(k*e._depth).toFixed(1)}px`}};
+  addEventListener('scroll',()=>{if(!q){q=true;requestAnimationFrame(upd)}},{passive:true});upd();
+}
 
 /* ---------- Liquid glass, Tier 2: rim refraction map generated at each control's own size ---------- */
 const isChromium=!!(navigator.userAgentData&&navigator.userAgentData.brands&&navigator.userAgentData.brands.some(b=>/Chromium|Chrome|Edge/.test(b.brand)));
@@ -1479,5 +1694,6 @@ document.addEventListener('pointerdown',e=>{
 $('#tl').innerHTML=TL.map(([c,e,b,s])=>`<li class="${c}"><em>${esc(e)}</em><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('');
 }
 </script>
+<script type="module" src="js/lab.js"></script>
 </body>
 </html>
