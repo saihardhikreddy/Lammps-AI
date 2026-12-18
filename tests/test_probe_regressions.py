@@ -1,5 +1,6 @@
 """Regressions for bugs found by black-box probing of the packaged Windows app (18 Dec 2026)."""
 import json
+from pathlib import Path
 import threading
 import unittest
 import urllib.error
@@ -134,6 +135,38 @@ class TestServerRejectsWrongTypes(unittest.TestCase):
         self.assertRegex(res["script"] or "", r"(?m)^units\s+lj\b")
         self.assertIn("500 atoms", res["script"])
         self.assertNotIn("Lost atoms", res["answer"])
+
+    def test_validate_endpoint_uses_the_app_validator(self):
+        status, res = self.post("/api/validate", {"script": "units lj\nshell rm -rf /\n"})
+        self.assertEqual(status, 200)
+        self.assertFalse(res["valid"])
+        self.assertTrue(any("shell" in e.lower() for e in res["errors"]))
+        status, _ = self.post("/api/validate", {"script": ["not", "text"]})
+        self.assertEqual(status, 400)
+
+    def test_head_keeps_the_connection_usable(self):
+        import http.client
+        host, port = self.base.split("//")[1].split(":")
+        conn = http.client.HTTPConnection(host, int(port), timeout=10)
+        try:
+            conn.request("HEAD", "/")
+            r = conn.getresponse(); r.read()
+            self.assertEqual(r.status, 200)
+            conn.request("GET", "/app.js")
+            r = conn.getresponse()
+            self.assertEqual(r.status, 200)
+            self.assertGreater(len(r.read()), 1000)
+        finally:
+            conn.close()
+
+    def test_home_page_ships_the_glass_kit_unmodified(self):
+        static = Path(__file__).resolve().parents[1] / "app" / "ui" / "static"
+        index = (static / "index.html").read_text(encoding="utf-8")
+        for ref in ("vendor/liquid-glass-ui/kit.css", "js/site.js", "live.js", "tailwind.css"):
+            self.assertIn(ref, index)
+        self.assertNotIn("cdn.tailwindcss.com", index)
+        for f in ("vendor/liquid-glass-ui/kit.js", "vendor/liquid-glass-ui/LICENSE", "lib/liquid-glass.js", "lib/LICENSE"):
+            self.assertTrue((static / f).is_file(), f)
 
 
 if __name__ == "__main__":

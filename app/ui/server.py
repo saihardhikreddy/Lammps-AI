@@ -59,8 +59,15 @@ class _NullWriter:
     def write(self, data):
         return len(data)
 
+    @property
+    def closed(self):
+        return self._raw.closed
+
     def flush(self):
         self._raw.flush()
+
+    def close(self):
+        self._raw.close()
 
 
 class LAMMPSRequestHandler(BaseHTTPRequestHandler):
@@ -126,8 +133,13 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         """Same status and headers as GET, no body (link checkers and preview tools send HEAD)."""
+        real = self.wfile
         self._head_only = True
-        self.do_GET()
+        try:
+            self.do_GET()
+        finally:
+            self._head_only = False
+            self.wfile = real  # the connection may carry more requests (keep-alive)
 
     def end_headers(self):
         super().end_headers()
@@ -327,6 +339,27 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/active-liquid/run":
             self._handle_active_liquid_run(data)
+            return
+
+        # 2f'. Static validation of any script (the script doctor on the home page)
+        if path == "/api/validate":
+            script = data.get("script", "")
+            if not isinstance(script, str) or len(script) > 500_000:
+                self._send_error_json("script must be text (at most 500 kB)", 400)
+                return
+            result = router.validator.validate_static(script)
+            # The runner refuses these outright; say so here too, so the doctor matches the run
+            blocked = []
+            for n, raw in enumerate(script.splitlines(), 1):
+                code = raw.split("#", 1)[0]
+                if any(re.match(pat, code, re.IGNORECASE) for pat in SimulationRunner.FORBIDDEN_PATTERNS):
+                    blocked.append(f"Blocked command on line {n}: '{code.strip().split()[0]}' "
+                                   "(the runner refuses shell, python, system and quit).")
+            if blocked:
+                result["errors"] = blocked + list(result.get("errors", []))
+                result["valid"] = False
+                result["executable"] = False
+            self._send_json(result)
             return
 
         # 2g. Generated-script builder: words -> fields, fields -> validated template script
