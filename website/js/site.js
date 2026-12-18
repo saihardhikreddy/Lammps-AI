@@ -165,7 +165,7 @@ if (heroEl) {
     stage = new lib.GlassStage(heroEl, { renderer: "webgl2", maxDpr: 1.5, light: { rim: 1, shadow: 0.16 }, background: (ctx, w, h) => paint(ctx, w, h, 0) });
     if (stage.renderer === "webgl2") {
       document.documentElement.classList.add("wgl");
-      for (const el of document.querySelectorAll(".hero .badge,.hero .cmdpill,.hero-sub .btn.ghost")) new lib.GlassSurface(stage, el, CLEAR);
+      for (const el of document.querySelectorAll(".hero .badge,.hero .lmpbtn,.hero .cmdpill,.hero-sub .btn.ghost")) new lib.GlassSurface(stage, el, CLEAR);
     }
     hero.addEventListener("pointermove", (e) => { const r = heroEl.getBoundingClientRect(); F.ptr.x = e.clientX - r.left; F.ptr.y = e.clientY - r.top; }, { passive: true });
     hero.addEventListener("pointerleave", () => { F.ptr.x = F.ptr.y = -1e4; });

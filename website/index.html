@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>LAMMPS-AI</title>
-<meta name="claude:search" content="Product website for LAMMPS-AI, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. It uses the look of the Liquid Glass Builder site: near-black kit theme, Cal Sans and Geist type, flat hairline panels, a fading grid backdrop, and Liquid Glass UI glass. It opens with an intro where atoms condense into the name and melt away; the hero has a live liquid on the grid and a Slide to install glass pill that turns the page into a separate install view, where steps slide in and the commands type themselves. Sections: an app replay, project numbers, an assistant preview, a script doctor, features, a five-layer architecture, security and roadmap, each with a quiet scroll-driven background. The cursor is a water molecule that frames buttons.">
+<meta name="claude:search" content="Product website for LAMMPS-AI, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. It uses the look of the Liquid Glass Builder site: near-black kit theme, Cal Sans and Geist type, flat hairline panels, a fading grid backdrop, and Liquid Glass UI glass. It opens with an intro where atoms condense into the name and melt away; the hero has a live liquid on the grid and a Slide to install glass pill that turns the page into a separate install view, where steps slide in and the commands type themselves. Sections: an app replay, project numbers, an assistant preview, a script doctor, features, a five-layer architecture, security and roadmap, each with a quiet scroll-driven background. A What is LAMMPS? button opens a panel explaining LAMMPS with a live atom box, the four steps of a run and key terms. A Docs page with a sidebar covers installation, first simulation, configuration, requests, supported liquids, transport properties, validation, streaming, the viewer, diagnostics, the local API, security, limits and an FAQ. The cursor is a water molecule that frames buttons.">
 <meta name="description" content="LAMMPS-AI: describe a liquid in plain English and get a validated LAMMPS simulation with transport properties computed by LAMMPS itself.">
 <script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro","rvjs");setTimeout(()=>document.documentElement.classList.add("go"),7500)</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -370,9 +370,9 @@ main{display:block}
 @keyframes cond{from{opacity:0;filter:blur(14px);transform:translateY(.4em) scale(1.12);letter-spacing:.12em}}
 @keyframes pour{from{opacity:0;transform:translateY(28px) scale(.97);filter:blur(8px)}}
 @keyframes pourR{from{opacity:0;transform:translateX(40px) scale(.94) rotate(1.2deg);filter:blur(10px)}}
-html.intro:not(.go) .hero h1,html.intro:not(.go) .hero .badge,html.intro:not(.go) .hero .lede,html.intro:not(.go) .hero .cta,html.intro:not(.go) .hero .cmdpill,html.intro:not(.go) .hero .trust,html.intro:not(.go) .hero .demo{opacity:0}
+html.intro:not(.go) .hero h1,html.intro:not(.go) .hero .hero-chips,html.intro:not(.go) .hero .lede,html.intro:not(.go) .hero .cta,html.intro:not(.go) .hero .cmdpill,html.intro:not(.go) .hero .trust,html.intro:not(.go) .hero .demo{opacity:0}
 html.intro.go .hero h1 .w{display:inline-block;animation:cond 1.15s cubic-bezier(.2,.8,.2,1) backwards;animation-delay:calc(var(--i)*80ms + 150ms)}
-html.intro.go .hero .badge{animation:pour .9s cubic-bezier(.2,.8,.2,1) .05s backwards}
+html.intro.go .hero .hero-chips{animation:pour .9s cubic-bezier(.2,.8,.2,1) .05s backwards}
 html.intro.go .hero .lede{animation:pour 1s cubic-bezier(.2,.8,.2,1) .85s backwards}
 html.intro.go .hero .cta{animation:pour 1s cubic-bezier(.2,.8,.2,1) 1.0s backwards}
 html.intro.go .hero .cmdpill{animation:pour 1s cubic-bezier(.2,.8,.2,1) 1.15s backwards}
@@ -521,6 +521,103 @@ html.wgl .hero .cmdpill b{background:rgba(255,255,255,.08)}
 .iview h1{font-weight:400}
 .iview .ul{background:var(--bg2)}
 
+/* ---------- Docs page, laid out like the Liquid Glass Builder docs ---------- */
+.iv-title{font:500 13px var(--mono);color:var(--mute)}
+.docs-grid{position:relative;z-index:2;display:grid;grid-template-columns:230px minmax(0,1fr);gap:56px;max-width:1240px;margin:0 auto;padding:0 max(4vw,16px) 120px}
+.docs-side{position:sticky;top:92px;align-self:start;max-height:calc(100svh - 112px);overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:20px 0 24px;scrollbar-width:thin}
+.docs-side .side-h{margin:18px 10px 6px;font:500 12.5px var(--mono);color:var(--dim)}
+.docs-side .side-h:first-child{margin-top:4px}
+.docs-side a{padding:6px 10px;border-radius:9px;font-size:13.5px;color:var(--mute);text-decoration:none;transition:color .15s,background .15s}
+.docs-side a:hover{color:var(--ink);background:var(--bg3);text-decoration:none}
+.docs-side a.on{color:var(--ink);background:var(--bg3);box-shadow:inset 0 0 0 1px var(--line)}
+.doc{max-width:780px;padding-top:24px;min-width:0}
+.doc .eyebrow,.lmp .eyebrow{font:400 12.5px var(--mono);color:var(--mute);margin-bottom:8px}
+.doc h1{font:400 clamp(38px,4.6vw,58px)/1.04 var(--disp);letter-spacing:-.01em}
+.doc-lead{font-size:18px;line-height:1.6;color:var(--mute);margin-top:16px;max-width:60ch}
+.doc section{padding-top:60px;scroll-margin-top:84px}
+.doc h2{font-size:clamp(26px,2.6vw,32px);line-height:1.12;margin-bottom:14px;max-width:none}
+.doc h3{font-size:16.5px;margin:26px 0 8px}
+.doc p,.doc li{color:#c4c4cc;font-size:15.5px;line-height:1.75}
+.doc p+p{margin-top:12px}
+.doc b{color:var(--ink);font-weight:600}
+.doc ul,.doc ol{padding-left:22px;margin:12px 0;display:grid;gap:6px}
+.doc ul{list-style:disc}.doc ol{list-style:decimal}
+.doc li::marker{color:var(--dim)}
+.doc code,.lmp code{font:13px var(--mono);background:var(--bg3);box-shadow:inset 0 0 0 1px var(--line);padding:.1em .4em;border-radius:6px;color:var(--ink);overflow-wrap:anywhere}
+.dblock{white-space:pre;overflow-x:auto;font:13px/1.85 var(--mono);color:var(--ink);background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin:14px 0}
+.dblock .c{color:var(--dim)}
+.doc-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.doc-cards div{padding:16px;border-radius:16px;background:var(--bg2);border:1px solid var(--line);display:grid;gap:6px;align-content:start}
+.doc-cards b{font-size:15px}.doc-cards span{font-size:14px;color:var(--mute);line-height:1.6}
+.dtable{display:grid;margin-top:14px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.dtable>div{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,.8fr) minmax(0,1.4fr);gap:12px;padding:10px 14px;border-top:1px solid var(--line);font-size:14px;color:var(--mute);align-items:center}
+.dtable>div:first-child{border-top:0;background:var(--bg2);font:12.5px var(--mono);color:var(--dim)}
+.dtable.cols2>div{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.dtable code{justify-self:start}
+.doc details{border:1px solid var(--line);border-radius:14px;background:var(--bg2);padding:0 16px;margin-top:10px}
+.doc summary{cursor:pointer;padding:14px 0;font-weight:600;color:var(--ink);list-style:none;display:flex;justify-content:space-between;gap:12px}
+.doc summary::-webkit-details-marker{display:none}
+.doc summary::after{content:"+";color:var(--dim);font:400 18px/1 var(--mono);transition:transform .25s}
+.doc details[open] summary::after{transform:rotate(45deg)}
+.doc details p{margin:0 0 14px}
+.linkbtn{background:none;border:0;padding:0;color:var(--ink);font:inherit;cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.3);text-underline-offset:4px}
+.linkbtn:hover{text-decoration-color:var(--ink)}
+.dview-page.play .docs-side{animation:ivUp .8s cubic-bezier(.2,.8,.2,1) .35s backwards}
+.dview-page.play .doc>.eyebrow{animation:ivUp .8s cubic-bezier(.2,.8,.2,1) .45s backwards}
+.dview-page.play .doc>h1{animation:ivUp .9s cubic-bezier(.2,.8,.2,1) .55s backwards}
+.dview-page.play .doc>.doc-lead{animation:ivUp .9s cubic-bezier(.2,.8,.2,1) .7s backwards}
+.dview-page.play .doc>section:first-of-type{animation:ivUp 1s cubic-bezier(.16,1,.3,1) .85s backwards}
+@media(max-width:900px){
+  .docs-grid{grid-template-columns:minmax(0,1fr);gap:0}
+  .docs-side{top:76px;z-index:4;flex-direction:row;overflow-x:auto;max-height:none;padding:10px 0;margin:0 -4px;background:color-mix(in srgb,var(--bg) 90%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+  .docs-side .side-h{display:none}.docs-side a{flex:none}
+  .doc-cards{grid-template-columns:minmax(0,1fr)}
+  .dtable>div,.dtable.cols2>div{grid-template-columns:minmax(0,1fr);gap:2px}
+  .dtable>div:first-child{display:none}
+}
+@media(max-width:640px){.iv-title{display:none}}
+
+/* ---------- Know about LAMMPS ---------- */
+.hero-chips{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin-bottom:28px}
+.hero-chips .badge{margin-bottom:0}
+.lmpbtn{display:inline-flex;align-items:center;gap:8px;min-height:34px;padding:0 14px 0 10px;border-radius:999px;border:0;cursor:pointer;background:var(--bg3);color:var(--ink);font:500 13px var(--sans);box-shadow:inset 0 0 0 1px #ffffff24;transition:box-shadow .2s,transform .25s cubic-bezier(.3,1.6,.5,1)}
+.lmpbtn:hover{box-shadow:inset 0 0 0 1px rgba(255,255,255,.5)}
+.lmpbtn:active{transform:scale(.95)}
+.lmpbtn .orb{position:relative;width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.55);flex:none}
+.lmpbtn .orb::before{content:"";position:absolute;left:5px;top:5px;width:6px;height:6px;border-radius:50%;background:#7cb0ff}
+.lmpbtn .orb i{position:absolute;inset:0;animation:orb 2.6s linear infinite}
+.lmpbtn .orb i::after{content:"";position:absolute;left:6px;top:-2px;width:4px;height:4px;border-radius:50%;background:#fff}
+@keyframes orb{to{transform:rotate(360deg)}}
+html.wgl .hero .lmpbtn{background:transparent!important;box-shadow:none!important}
+.lmp{margin:auto;inset:0;width:min(880px,calc(100% - 24px));max-height:calc(100svh - 48px);padding:0;border:0;border-radius:24px;background:var(--bg2);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line),0 30px 80px rgba(0,0,0,.6);overflow:hidden}
+.lmp[open]{display:flex;flex-direction:column;animation:lmpIn .45s cubic-bezier(.2,.8,.2,1)}
+.lmp::backdrop{background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+@keyframes lmpIn{from{opacity:0;transform:translateY(24px) scale(.97)}}
+html.fine .lmp,html.fine .lmp *{cursor:auto}
+html.fine .lmp a,html.fine .lmp button{cursor:pointer}
+.lmp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:22px 24px 16px;border-bottom:1px solid var(--line)}
+.lmp-head h2{font-size:clamp(26px,3vw,34px);max-width:none}
+.lmp-x{width:40px;height:40px;flex:none;border-radius:999px;border:0;background:var(--bg3);color:var(--ink);display:grid;place-items:center;cursor:pointer;box-shadow:inset 0 0 0 1px var(--line)}
+.lmp-x svg{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}
+.lmp-body{overflow-y:auto;padding:20px 24px 24px;display:grid;gap:18px;overscroll-behavior:contain}
+.lmp-hero{display:grid;grid-template-columns:220px minmax(0,1fr);gap:20px;align-items:center}
+#lmpBox{width:220px;height:150px;border-radius:14px;background:#08090a;box-shadow:inset 0 0 0 1px var(--line);display:block}
+.lmp-hero p{color:#c4c4cc;font-size:15.5px;line-height:1.7}
+.lmp-hero b{color:var(--ink)}
+.lmp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.lmp-grid div,.lmp-why{padding:14px 16px;border-radius:14px;background:var(--bg);border:1px solid var(--line);display:grid;gap:4px}
+.lmp-grid b,.lmp-why b{font-size:14.5px}.lmp-grid span,.lmp-why span{font-size:13.5px;color:var(--mute);line-height:1.6}
+.lmp h3{font-size:16px;margin:6px 0 -6px}
+.lmp-steps{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;counter-reset:s}
+.lmp-steps li{counter-increment:s;padding:14px;border-radius:14px;border:1px solid var(--line);display:grid;gap:6px;align-content:start}
+.lmp-steps li::before{content:counter(s);width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--bg);font:600 12px var(--mono)}
+.lmp-steps b{font-size:14px}.lmp-steps span{font-size:13px;color:var(--mute);line-height:1.55}
+.lmp-terms{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;margin:0}
+.lmp-terms div{display:grid;gap:2px;padding:10px 0;border-top:1px solid var(--line)}
+.lmp-terms dt{font:500 13px var(--mono);color:var(--ink)}.lmp-terms dd{margin:0;font-size:13.5px;color:var(--mute);line-height:1.55}
+.lmp-actions{display:flex;flex-wrap:wrap;gap:8px}
+@media(max-width:720px){.lmp-hero{grid-template-columns:minmax(0,1fr)}#lmpBox{width:100%}.lmp-grid,.lmp-terms{grid-template-columns:minmax(0,1fr)}.lmp-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
@@ -613,6 +710,7 @@ html.wgl .hero .cmdpill b{background:rgba(255,255,255,.08)}
     <a href="#architecture">How it works</a>
     <a href="#security">Security</a>
     <a href="#roadmap">Roadmap</a>
+    <a href="#docs">Docs</a>
   </div>
   <button class="getbtn" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install</button>
   <a class="btn ghost sm mag" href="https://github.com/saihardhikreddy/Lammps-AI">
@@ -625,7 +723,7 @@ html.wgl .hero .cmdpill b{background:rgba(255,255,255,.08)}
 <header class="hero" id="top">
   <div class="hero-bg" id="heroBg" aria-hidden="true"></div>
   <div class="hero-c">
-    <p class="badge"><b>Open source</b><span>· Runs locally · MIT</span></p>
+    <div class="hero-chips"><p class="badge"><b>Open source</b><span>· Runs locally · MIT</span></p><button class="lmpbtn" type="button" data-open-lammps><span class="orb" aria-hidden="true"><i></i></span>What is LAMMPS?</button></div>
     <h1>Describe a <span class="liq">liquid</span>. Watch it come alive.</h1>
     <p class="lede">One sentence in. A validated LAMMPS simulation, a live 3D trajectory and real diffusion and viscosity numbers out, on your own machine, without writing a single line of input script.</p>
     <div class="hero-slide" id="heroSlide"><button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install LAMMPS-AI</button></div>
@@ -828,6 +926,7 @@ html.wgl .hero .cmdpill b{background:rgba(255,255,255,.08)}
       <h2>Your first validated liquid simulation is three commands away.</h2>
       <div class="foot-links">
         <button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install LAMMPS-AI</button>
+        <a class="btn ghost big" href="#docs">Documentation</a>
         <a class="btn ghost big" href="https://github.com/saihardhikreddy/Lammps-AI">View the source</a>
       </div>
     </div>
@@ -874,6 +973,261 @@ html.wgl .hero .cmdpill b{background:rgba(255,255,255,.08)}
   </div>
 </section>
 </div>
+<div class="iview dview-page" id="docsView" role="dialog" aria-modal="true" aria-labelledby="docH" hidden>
+  <div class="iv-top">
+    <button class="iv-back" type="button" data-close-view><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to overview</button>
+    <span class="iv-title">Documentation</span>
+    <button class="getbtn" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install</button>
+  </div>
+  <div class="docs-grid">
+    <nav class="docs-side" aria-label="Documentation">
+      <p class="side-h">Get started</p>
+      <a href="#d-intro">Introduction</a>
+      <a href="#d-install">Installation</a>
+      <a href="#d-first">Your first simulation</a>
+      <a href="#d-config">Configuration</a>
+      <p class="side-h">Using the assistant</p>
+      <a href="#d-requests">Writing requests</a>
+      <a href="#d-liquids">Supported liquids</a>
+      <a href="#d-transport">Transport properties</a>
+      <a href="#d-validate">Validation</a>
+      <a href="#d-run">Running and streaming</a>
+      <a href="#d-viewer">Trajectory viewer</a>
+      <a href="#d-errors">Error diagnostics</a>
+      <p class="side-h">Reference</p>
+      <a href="#d-api">Local API</a>
+      <a href="#d-security">Security</a>
+      <a href="#d-limits">Limits</a>
+      <a href="#d-faq">FAQ</a>
+    </nav>
+    <article class="doc" id="docBody">
+      <p class="eyebrow">Documentation</p>
+      <h1 id="docH">LAMMPS-AI documentation</h1>
+      <p class="doc-lead">Everything you need to install the assistant, describe a liquid in plain English, and read the numbers LAMMPS computes for you.</p>
+
+      <section id="d-intro">
+        <h2>Introduction</h2>
+        <p>LAMMPS-AI is a local-first assistant for liquid-state molecular dynamics. You describe a simulation in a sentence; it builds a LAMMPS input script from a validated template, checks it, runs it on your machine with LAMMPS, streams the output and trajectory back while it runs, and reports transport properties that LAMMPS computes itself.</p>
+        <p>New to LAMMPS? <button class="linkbtn" type="button" data-open-lammps>Read a short introduction to LAMMPS</button>.</p>
+        <div class="doc-cards">
+          <div><b>Local first</b><span>Generation, validation, execution and analysis run offline on the Python standard library.</span></div>
+          <div><b>Validated templates</b><span>Scripts for supported liquids come from templates checked against published values, never from a language model.</span></div>
+          <div><b>Honest output</b><span>Unverified scripts and synthetic demo data are labelled as such, everywhere they appear.</span></div>
+        </div>
+      </section>
+
+      <section id="d-install">
+        <h2>Installation</h2>
+        <p>You need <b>Python 3.9 or newer</b>. LAMMPS itself is optional: without it, a clearly labelled synthetic engine drives the viewer so you can explore the interface.</p>
+        <div class="dblock"><span class="c">Linux, macOS or WSL</span>
+git clone https://github.com/saihardhikreddy/Lammps-AI.git
+cd Lammps-AI
+./run.sh check   <span class="c"># detect the LAMMPS binary and its packages</span>
+./run.sh test    <span class="c"># run the test suite</span>
+./run.sh         <span class="c"># start the web server</span></div>
+        <div class="dblock"><span class="c">Windows (PowerShell)</span>
+python scripts\check_lammps.py
+python -m unittest discover -s tests -p "test_*.py" -v
+python run.py</div>
+        <p>Then open <code>http://127.0.0.1:8000</code>.</p>
+        <h3>LAMMPS</h3>
+        <p>The assistant finds <code>lmp</code>, <code>lmp_serial</code>, <code>lmp_mpi</code>, a WSL2 Ubuntu install, or the path in <code>LAMMPS_EXECUTABLE</code>. SPC/E water needs the <b>MOLECULE</b>, <b>RIGID</b> and <b>KSPACE</b> packages; without KSPACE the script falls back to truncated Coulomb and says so. Metal potentials are found through <code>LAMMPS_POTENTIALS</code> or the standard install locations.</p>
+        <h3>Optional extras</h3>
+        <ul>
+          <li><code>pip install -r requirements.txt</code> adds Gemini answers and <code>.env</code> support.</li>
+          <li><code>pip install -r requirements-visualization.txt</code> adds OVITO post-run rendering (needs a display or GPU).</li>
+        </ul>
+      </section>
+
+      <section id="d-first">
+        <h2>Your first simulation</h2>
+        <ol class="steps-list">
+          <li><b>Type a request.</b> For example: <em>Calculate the diffusion coefficient of liquid argon at 85 K</em>.</li>
+          <li><b>Read the plan.</b> The answer shows the system, units, temperature, stages, atom count and what will be measured, with every override explained.</li>
+          <li><b>Review the script.</b> The confirmation window shows the full input script and the validation result. Run stays disabled until validation passes.</li>
+          <li><b>Run it.</b> LAMMPS starts on your machine; thermo output and trajectory frames stream in while it runs.</li>
+          <li><b>Read the result.</b> For argon, LAMMPS prints D* as <code>v_D_fit</code>: about 0.034, or 1.9 × 10⁻⁵ cm²/s.</li>
+        </ol>
+      </section>
+
+      <section id="d-config">
+        <h2>Configuration</h2>
+        <p>Settings are read from environment variables or a <code>.env</code> file (see <code>.env.example</code>). Never commit <code>.env</code>.</p>
+        <div class="dtable" role="table">
+          <div role="row"><span role="columnheader">Variable</span><span role="columnheader">Default</span><span role="columnheader">Purpose</span></div>
+          <div role="row"><code>LAMMPS_EXECUTABLE</code><span>auto-detected</span><span>Path to the LAMMPS binary</span></div>
+          <div role="row"><code>LAMMPS_POTENTIALS</code><span>standard locations</span><span>Folder with EAM potential files</span></div>
+          <div role="row"><code>LAMMPS_EXECUTION_TIMEOUT</code><span>900</span><span>Seconds before a run and its child processes are stopped</span></div>
+          <div role="row"><code>LAMMPS_ASSISTANT_HOST</code><span>127.0.0.1</span><span>Address the server binds to</span></div>
+          <div role="row"><code>LAMMPS_ASSISTANT_PORT</code><span>8000</span><span>Port the server listens on</span></div>
+          <div role="row"><code>GEMINI_API_KEY</code><span>unset</span><span>Turns on optional Gemini answers for questions</span></div>
+          <div role="row"><code>GEMINI_MODEL</code><span>gemini-2.5-flash</span><span>Gemini model to use</span></div>
+          <div role="row"><code>OLLAMA_URL</code><span>localhost:11434</span><span>Optional local model through Ollama</span></div>
+          <div role="row"><code>OLLAMA_MODEL</code><span>gemma4:e4b</span><span>Ollama model to use</span></div>
+        </div>
+      </section>
+
+      <section id="d-requests">
+        <h2>Writing requests</h2>
+        <p>Name a liquid, a temperature and what you want to measure. The parser understands:</p>
+        <ul>
+          <li>Temperatures in K or °C, for example <em>300 K</em> or <em>27 °C</em>.</li>
+          <li>Ensembles: <em>NVT</em>, <em>NVE</em>, <em>NPT</em>, <em>Langevin</em>.</li>
+          <li>System size: <em>32k atoms</em>, <em>4000 atoms</em>.</li>
+          <li>Timesteps in fs or ps, and dump and thermo intervals.</li>
+        </ul>
+        <p>Every parameter you state is used in the script, or reported as overridden with the reason. The plan always matches the script.</p>
+        <div class="dblock"><span class="c">Examples</span>
+Generate a liquid water simulation at 300 K using NVT ensemble
+Calculate the diffusion coefficient of liquid argon at 85 K
+Calculate shear viscosity using Green-Kubo for Lennard-Jones liquid
+Simulate molten copper at 1450 K</div>
+      </section>
+
+      <section id="d-liquids">
+        <h2>Supported liquids</h2>
+        <p>All templates were verified to run in LAMMPS 22 Jul 2025.</p>
+        <div class="doc-cards">
+          <div><b>Lennard-Jones fluid and liquid argon</b><span><code>units lj</code>. Argon temperatures in K are mapped to T* = T / 119.8 K.</span></div>
+          <div><b>Rigid SPC/E water</b><span><code>units real</code>. Three-site molecules with charges −0.8476 e and +0.4238 e, held rigid by SHAKE, PPPM electrostatics. About −11.3 kcal/mol per molecule and D ≈ 2.3 × 10⁻⁵ cm²/s.</span></div>
+          <div><b>Molten Al, Cu, Ni and Fe</b><span>EAM potentials. The crystal is superheated at zero pressure to max(1.5 T<sub>m</sub>, T + 300 K) so it really melts, then cooled to the target and equilibrated.</span></div>
+        </div>
+        <p>Requests below the melting or triple point are simulated just above it, and the answer states the temperature used.</p>
+      </section>
+
+      <section id="d-transport">
+        <h2>Transport properties</h2>
+        <p>Diffusion and viscosity runs equilibrate under NVT and measure under <b>NVE</b>, because a thermostat perturbs the dynamics being measured. If you ask for NVT, NPT or Langevin production you get it, flagged as biased.</p>
+        <h3>Self-diffusion</h3>
+        <p>D = slope(MSD) / 6, fitted inside LAMMPS during the run and printed as <code>v_D_fit</code>.</p>
+        <h3>Shear viscosity</h3>
+        <p>Green-Kubo: the stress autocorrelation of p<sub>xy</sub>, p<sub>xz</sub> and p<sub>yz</sub> over 5 τ (LJ), 2 ps (water) or 1 ps (metals), integrated in-run and printed as <code>v_eta</code> (mPa·s for water and metals). One run gives a rough estimate; converge it with longer runs and several seeds.</p>
+        <h3>Structure</h3>
+        <p>A time-averaged radial distribution function, g(r).</p>
+        <h3>Files you already have</h3>
+        <p><code>app/lammps/diffusion.py</code> reads a <code>fix ave/time</code> MSD file with <code>read_msd_file</code>; <code>app/lammps/viscosity.py</code> reads a <code>fix ave/correlate</code> file such as <code>profile.gk.2d</code> with <code>read_correlate_file</code>.</p>
+      </section>
+
+      <section id="d-validate">
+        <h2>Validation</h2>
+        <p>Every script is checked before Run unlocks: units, box and atoms, force field, integrators, velocities and timestep, plus physics checks:</p>
+        <ul>
+          <li>A long-range solver with no charges in the system.</li>
+          <li>SHAKE with no bonds to constrain.</li>
+          <li>Transport measured under a thermostat.</li>
+          <li>File paths that leave the run folder.</li>
+          <li>Blocked commands: <code>shell</code>, <code>python</code>, <code>system</code> and <code>quit</code>.</li>
+        </ul>
+      </section>
+
+      <section id="d-run">
+        <h2>Running and streaming</h2>
+        <p>Runs execute in their own folder under <code>simulations/</code>. Server-Sent Events stream LAMMPS output and complete trajectory frames while the run is in progress. After <code>LAMMPS_EXECUTION_TIMEOUT</code> seconds the run is stopped together with any child processes.</p>
+        <p>Without a LAMMPS binary, a built-in engine produces an illustrative trajectory. Its log starts with <code># SYNTHETIC DATA … NOT by LAMMPS</code> and the interface shows a persistent banner: these numbers are not simulation results.</p>
+      </section>
+
+      <section id="d-viewer">
+        <h2>Trajectory viewer</h2>
+        <p>A WebGL2 player with instanced rendering: play, pause and scrub through frames; orbit, pan and zoom; colour atoms by element or by per-atom kinetic energy. With OVITO installed, a final-frame image and a coordination histogram are added after each run.</p>
+      </section>
+
+      <section id="d-errors">
+        <h2>Error diagnostics</h2>
+        <p>When a run fails, the log is matched to a cause, the physics behind it and a patch. Covered failures include lost atoms, PPPM out-of-range atoms, illegal fix or pair_style lines, missing potential files, NaN coordinates, a style from a package your binary lacks, missing bond atoms, and atoms outside the data-file box.</p>
+      </section>
+
+      <section id="d-api">
+        <h2>Local API</h2>
+        <p>The web interface talks to the local server over REST and Server-Sent Events. Every POST and the stream require the session token the server injects into the page.</p>
+        <div class="dtable cols2" role="table">
+          <div role="row"><span role="columnheader">Endpoint</span><span role="columnheader">Purpose</span></div>
+          <div role="row"><code>POST /api/chat</code><span>Send a request; returns the plan, script and validation</span></div>
+          <div role="row"><code>POST /api/run</code><span>Start a run of a validated script</span></div>
+          <div role="row"><code>GET /api/run/stream</code><span>Live LAMMPS output and trajectory frames</span></div>
+          <div role="row"><code>GET /api/run/render</code><span>The OVITO image of a finished run, when OVITO is installed</span></div>
+          <div role="row"><code>POST /api/preset</code><span>A generator-built script for a trajectory-viewer preset</span></div>
+          <div role="row"><code>GET /api/status</code><span>LAMMPS binary, packages and server status</span></div>
+          <div role="row"><code>POST /api/history</code>, <code>GET /api/conversations</code><span>Conversation history</span></div>
+        </div>
+      </section>
+
+      <section id="d-security">
+        <h2>Security</h2>
+        <ul>
+          <li>The server binds to <code>127.0.0.1</code> and is meant for local, single-user use.</li>
+          <li>Requests whose Host or Origin is not the server are rejected, blocking cross-site requests and DNS rebinding.</li>
+          <li>A random session token is required on every POST and on the stream.</li>
+          <li>Run IDs are validated and must resolve inside <code>simulations/</code>.</li>
+          <li>Scripts can only write inside their run folder.</li>
+          <li>Nothing leaves your machine unless you configure a Gemini key, and then only questions routed to Gemini.</li>
+        </ul>
+      </section>
+
+      <section id="d-limits">
+        <h2>Limits</h2>
+        <ul>
+          <li>No solid mechanics: tensile tests and stress-strain curves are refused, with the supported workflows listed.</li>
+          <li>No quench or cooling-rate protocols yet: such requests get a liquid equilibration at the final temperature, and the answer says so.</li>
+          <li>The viewer does not draw bonds or clipping planes, and colours only by element or kinetic energy.</li>
+          <li>Single Green-Kubo runs are rough estimates.</li>
+        </ul>
+      </section>
+
+      <section id="d-faq">
+        <h2>FAQ</h2>
+        <details><summary>Do I need LAMMPS installed?</summary><p>Not to explore the interface: a labelled synthetic engine drives the viewer. To get real results you need a LAMMPS binary; <code>./run.sh check</code> tells you what was found.</p></details>
+        <details><summary>Does it send my data to the cloud?</summary><p>No. Everything runs locally. Only if you add a Gemini key are documentation questions sent to Google; script generation for supported liquids never is.</p></details>
+        <details><summary>Can it write scripts for other systems?</summary><p>With a language model switched on it can try, but those scripts are marked "Unverified script". Only the supported liquids use validated templates.</p></details>
+        <details><summary>Why NVE for diffusion and viscosity?</summary><p>A thermostat changes the very dynamics you are measuring. Equilibrating under NVT and measuring under NVE gives unbiased transport properties.</p></details>
+        <details><summary>How do I run the tests?</summary><p><code>./run.sh test</code>, or <code>python3 -m unittest discover -s tests -p "test_*.py" -v</code>. With LAMMPS installed, the regression tests also run every template and check the physics.</p></details>
+      </section>
+    </article>
+  </div>
+</div>
+
+<dialog class="lmp" id="lammpsInfo" aria-labelledby="lmpH">
+  <div class="lmp-head">
+    <div><p class="eyebrow">Know about LAMMPS</p><h2 id="lmpH">What is LAMMPS?</h2></div>
+    <button class="lmp-x" type="button" data-close-lammps aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  </div>
+  <div class="lmp-body">
+    <div class="lmp-hero">
+      <canvas id="lmpBox" aria-hidden="true"></canvas>
+      <p><b>LAMMPS</b> stands for <b>Large-scale Atomic/Molecular Massively Parallel Simulator</b>. It is a free, open-source classical molecular dynamics code from Sandia National Laboratories, used worldwide to simulate how atoms and molecules move over time.</p>
+    </div>
+    <div class="lmp-grid">
+      <div><b>What it simulates</b><span>Liquids, metals, polymers, biomolecules, granular and coarse-grained materials: anything you can describe with atoms and the forces between them.</span></div>
+      <div><b>How it works</b><span>It computes the force on every atom from a potential, then steps Newton's equations of motion forward in tiny timesteps, femtoseconds at a time.</span></div>
+      <div><b>Built to scale</b><span>Written in C++ and parallelised with MPI, it runs on a laptop or on a supercomputer, with optional GPU acceleration.</span></div>
+      <div><b>Open source</b><span>Distributed under the GPL, maintained by Sandia and Temple University with contributors around the world.</span></div>
+    </div>
+    <h3>A LAMMPS run, in four steps</h3>
+    <ol class="lmp-steps">
+      <li><b>Input script</b><span>A text file of commands: units, atoms, the box, what to run.</span></li>
+      <li><b>Force field</b><span><code>pair_style</code> and <code>pair_coeff</code> say how atoms interact.</span></li>
+      <li><b>Integrate</b><span><code>fix</code> commands move atoms and control temperature or pressure.</span></li>
+      <li><b>Measure</b><span><code>compute</code>, <code>thermo</code> and <code>dump</code> record energies, properties and trajectories.</span></li>
+    </ol>
+    <h3>Words you will meet</h3>
+    <dl class="lmp-terms">
+      <div><dt>units</dt><dd>The unit system: <code>lj</code> (reduced), <code>real</code> (kcal/mol, Å, fs) or <code>metal</code> (eV, Å, ps).</dd></div>
+      <div><dt>NVE / NVT / NPT</dt><dd>Ensembles: constant energy, constant temperature, or constant temperature and pressure.</dd></div>
+      <div><dt>timestep</dt><dd>How far time advances per step, typically about 1 to 2 fs for molecular systems.</dd></div>
+      <div><dt>packages</dt><dd>Optional parts compiled into a LAMMPS binary, such as KSPACE for long-range electrostatics or MANYBODY for EAM metals.</dd></div>
+      <div><dt>MSD</dt><dd>Mean squared displacement: how far atoms wander; its slope gives the diffusion coefficient.</dd></div>
+      <div><dt>Green-Kubo</dt><dd>Gets viscosity from how long stress fluctuations stay correlated.</dd></div>
+    </dl>
+    <div class="lmp-why">
+      <b>Where LAMMPS-AI comes in</b>
+      <span>Writing a correct LAMMPS input script takes expertise: one wrong unit, missing package or thermostat in the wrong place gives numbers that look fine but are not. LAMMPS-AI writes validated scripts from a sentence, runs them in your own LAMMPS, and explains every choice.</span>
+    </div>
+    <div class="lmp-actions">
+      <a class="btn ghost" href="https://www.lammps.org" target="_blank" rel="noopener">lammps.org</a>
+      <a class="btn ghost" href="https://docs.lammps.org" target="_blank" rel="noopener">LAMMPS manual</a>
+      <button class="btn ghost" type="button" data-open-docs>Read the LAMMPS-AI docs</button>
+    </div>
+  </div>
+</dialog>
 
 <script>
 {
@@ -1743,11 +2097,13 @@ document.addEventListener('pointerdown',e=>{
   const up=()=>{S.t=1;springs.add(o);runSprings();removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};
   addEventListener('pointerup',up);addEventListener('pointercancel',up);
 });
-/* ---------- Install view: its own page. It opens through the kit's page turn when that can play, and directly otherwise ---------- */
+/* ---------- Separate pages over the site: Install and Docs. They open through the kit's page turn when it can play, directly otherwise ---------- */
 {
-  const D=document.documentElement,view=$('#installView');let lastFocus=null,typing=0;
+  const D=document.documentElement;
+  const VIEWS={install:$('#installView'),docs:$('#docsView')};
+  let open=null,lastFocus=null,typing=0;
   const typeCmds=()=>{
-    if(RM)return;const run=++typing,pres=[...view.querySelectorAll('.cmd pre')],texts=pres.map(p=>p.textContent);
+    if(RM)return;const view=VIEWS.install,run=++typing,pres=[...view.querySelectorAll('.cmd pre')],texts=pres.map(p=>p.textContent);
     pres.forEach(p=>{p.textContent='';p.classList.add('typing')});
     (async()=>{await new Promise(r=>setTimeout(r,500));
       for(let i=0;i<pres.length;i++){for(let c=1;c<=texts[i].length;c+=3){
@@ -1758,31 +2114,78 @@ document.addEventListener('pointerdown',e=>{
   const turn=(from,change)=>{let ran=false;const once=()=>{if(!ran){ran=true;change()}};
     if(!RM&&typeof window.__kitSweep==='function'&&window.__kitSweep(from,once)){setTimeout(once,2500);return}
     once()};
-  window.openInstall=from=>{
-    if(!view||!view.hidden)return;lastFocus=document.activeElement;
-    try{history.replaceState(null,'','#install')}catch{}
-    turn(from,()=>{view.hidden=false;D.classList.add('iv-open');view.scrollTop=0;view.classList.remove('play');void view.offsetWidth;view.classList.add('play');
-      setTimeout(()=>{view.querySelector('.iv-back')?.focus({preventScroll:true});typeCmds()},60)});
+  const show=name=>{
+    for(const [n,v] of Object.entries(VIEWS)){if(!v)continue;v.hidden=n!==name;v.classList.remove('play')}
+    const v=VIEWS[name];if(!v)return;
+    D.classList.add('iv-open');v.scrollTop=0;void v.offsetWidth;v.classList.add('play');open=name;
+    setTimeout(()=>{v.querySelector('.iv-back')?.focus({preventScroll:true});if(name==='install')typeCmds()},60);
   };
-  window.closeInstall=from=>{
-    if(!view||view.hidden)return;typing++;
-    turn(from,()=>{view.hidden=true;view.classList.remove('play');D.classList.remove('iv-open');lastFocus?.focus?.({preventScroll:true});
+  window.openView=(name,from)=>{
+    if(!VIEWS[name]||open===name)return;
+    if(!open)lastFocus=document.activeElement;
+    try{history.replaceState(null,'','#'+name)}catch{}
+    if(lammps.open)lammps.close();
+    turn(from,()=>show(name));
+  };
+  window.closeView=from=>{
+    if(!open)return;typing++;
+    turn(from,()=>{for(const v of Object.values(VIEWS))if(v){v.hidden=true;v.classList.remove('play')}
+      open=null;D.classList.remove('iv-open');lastFocus?.focus?.({preventScroll:true});
       try{history.replaceState(null,'',location.pathname+location.search)}catch{}
       dispatchEvent(new Event('lammps:install-closed'))});
   };
+  window.openInstall=from=>window.openView('install',from);
+
+  /* Know about LAMMPS: a small panel with a live box of atoms */
+  const lammps=$('#lammpsInfo');let boxRun=0;
+  const atomBox=()=>{
+    const cv=$('#lmpBox');if(!cv)return;const run=++boxRun,c=cv.getContext('2d'),dpr=Math.min(2,devicePixelRatio||1);
+    const W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;c.setTransform(dpr,0,0,dpr,0,0);
+    const N=46,s=Math.sqrt(W*H/N),A=[];
+    for(let i=0;i<N;i++)A.push({x:(i%Math.ceil(W/s)+.5)*s,y:(Math.floor(i/Math.ceil(W/s))+.5)*s*.95,vx:(Math.random()-.5)*60,vy:(Math.random()-.5)*60});
+    let last=0;const d0=s*.78;
+    const f=now=>{if(run!==boxRun||!lammps.open)return;requestAnimationFrame(f);const dt=Math.min(.033,(now-(last||now))/1000)||.016;last=now;
+      for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const a=A[i],b=A[j];let dx=b.x-a.x,dy=b.y-a.y;if(dx>W/2)dx-=W;else if(dx<-W/2)dx+=W;if(dy>H/2)dy-=H;else if(dy<-H/2)dy+=H;
+        const r=Math.hypot(dx,dy);if(r>=d0||r<.01)continue;const k=(d0-r)*80*dt/r;a.vx-=dx*k;a.vy-=dy*k;b.vx+=dx*k;b.vy+=dy*k}
+      c.fillStyle='#08090a';c.fillRect(0,0,W,H);
+      c.strokeStyle='rgba(255,255,255,.07)';c.lineWidth=1;c.beginPath();for(let x=0;x<=W;x+=16){c.moveTo(x+.5,0);c.lineTo(x+.5,H)}for(let y=0;y<=H;y+=16){c.moveTo(0,y+.5);c.lineTo(W,y+.5)}c.stroke();
+      for(const a of A){if(!RM){a.vx+=(Math.random()-.5)*30;a.vy+=(Math.random()-.5)*30;a.vx*=.97;a.vy*=.97;a.x=(a.x+a.vx*dt+W)%W;a.y=(a.y+a.vy*dt+H)%H}
+        const v=Math.min(1,Math.hypot(a.vx,a.vy)/120),g=c.createRadialGradient(a.x-1.5,a.y-1.5,0,a.x,a.y,5);
+        g.addColorStop(0,'#fff');g.addColorStop(.5,`rgb(${Math.round(244-120*v)},${Math.round(244-68*v)},255)`);g.addColorStop(1,'rgba(124,176,255,0)');
+        c.fillStyle=g;c.beginPath();c.arc(a.x,a.y,5,0,7);c.fill()}
+      if(RM)boxRun++};
+    requestAnimationFrame(f);
+  };
+  const openLammps=()=>{if(!lammps||lammps.open)return;if(typeof lammps.showModal==='function')lammps.showModal();else lammps.setAttribute('open','');atomBox()};
+  lammps?.addEventListener('click',e=>{if(e.target===lammps)lammps.close()});
+
+  /* Docs: the sidebar follows the section you are reading */
+  const docs=VIEWS.docs;
+  if(docs&&'IntersectionObserver' in window){
+    const links=[...docs.querySelectorAll('.docs-side a')];
+    const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))},{root:docs,rootMargin:'-20% 0px -70% 0px'});
+    docs.querySelectorAll('.doc section').forEach(s=>io.observe(s));
+  }
+
   document.addEventListener('click',e=>{
-    const o=e.target.closest('[data-open-install],a[href="#install"]');
-    if(o&&!e.metaKey&&!e.ctrlKey){e.preventDefault();window.openInstall(o);return}
-    const c=e.target.closest('[data-close-install]');if(c){e.preventDefault();window.closeInstall(c)}
+    if(e.metaKey||e.ctrlKey)return;
+    const side=e.target.closest('.docs-side a,.doc a[href^="#d-"]');
+    if(side){e.preventDefault();docs.querySelector(side.getAttribute('href'))?.scrollIntoView({behavior:RM?'auto':'smooth',block:'start'});return}
+    const l=e.target.closest('[data-open-lammps]');if(l){e.preventDefault();openLammps();return}
+    if(e.target.closest('[data-close-lammps]')){lammps.close();return}
+    const o=e.target.closest('[data-open-install],a[href="#install"]');if(o){e.preventDefault();window.openView('install',o);return}
+    const d=e.target.closest('[data-open-docs],a[href="#docs"]');if(d){e.preventDefault();window.openView('docs',d);return}
+    const c=e.target.closest('[data-close-view],[data-close-install]');if(c){e.preventDefault();window.closeView(c)}
   });
   addEventListener('keydown',e=>{
-    if(!view||view.hidden)return;
-    if(e.key==='Escape'){window.closeInstall(view.querySelector('.iv-back'));return}
-    if(e.key==='Tab'){const f=[...view.querySelectorAll('a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent);if(!f.length)return;
+    if(!open||lammps?.open)return;const view=VIEWS[open];
+    if(e.key==='Escape'){window.closeView(view.querySelector('.iv-back'));return}
+    if(e.key==='Tab'){const f=[...view.querySelectorAll('a[href],button:not([disabled]),summary,[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent);if(!f.length)return;
       if(e.shiftKey&&document.activeElement===f[0]){e.preventDefault();f[f.length-1].focus()}else if(!e.shiftKey&&document.activeElement===f[f.length-1]){e.preventDefault();f[0].focus()}}
   });
-  addEventListener('hashchange',()=>{if(location.hash==='#install')window.openInstall(null)});
-  if(location.hash==='#install'){const go=()=>window.openInstall(null);if(D.classList.contains('go'))setTimeout(go,50);else addEventListener('lammps:go',go,{once:true})}
+  const route=()=>{const n=location.hash.slice(1);if(VIEWS[n])window.openView(n,null)};
+  addEventListener('hashchange',route);
+  if(VIEWS[location.hash.slice(1)]){if(D.classList.contains('go'))setTimeout(route,50);else addEventListener('lammps:go',route,{once:true})}
 }
 
 $('#tl').innerHTML=TL.map(([c,e,b,s])=>`<li class="${c}"><em>${esc(e)}</em><b>${esc(b)}</b><span>${esc(s)}</span></li>`).join('');
