@@ -1,6 +1,8 @@
 """Local LAMMPS Execution Engine with Sandboxing, Trajectory Streaming, and Built-in Physics Engine."""
 import hashlib
 import subprocess
+
+from app.proc import NO_WINDOW
 import threading
 import time
 import os
@@ -44,7 +46,7 @@ def _kill_process_tree(proc: subprocess.Popen) -> None:
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                           capture_output=True, timeout=10)
+                           capture_output=True, timeout=10, creationflags=NO_WINDOW)
         else:
             import signal
             os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
@@ -497,7 +499,7 @@ class SimulationRunner:
         work_dir.mkdir(parents=True, exist_ok=True)
         for name in active_liquid_params.HELPER_FILES:
             shutil.copy2(assets / name, work_dir / name)
-        data_src = assets / values["input"]
+        data_src = active_liquid_params.data_path(values["input"])
         data_text = data_src.read_text(encoding="utf-8")
         data_copy = zero_z_data_copy(data_text)
         data_name = values["input"] + ".z0" if data_copy != data_text else values["input"]
@@ -518,6 +520,7 @@ class SimulationRunner:
             "model": ("reference model + optional rotational noise (dynamics changed)" if values.get("rot_noise")
                       else "reference model (dynamics unchanged)"),
             "input_asset": values["input"], "input_run_copy": data_name,
+            "input_info": active_liquid_params.data_info(values["input"]),
             "input_run_copy_note": ("z coordinate set to 0 (2D; LAMMPS rejects non-zero z in 2D data files)"
                                     if data_name != values["input"] else "unchanged copy"),
             "command": cmd[1:], "estimates": checked["estimates"]}) + "\n", encoding="utf-8")
@@ -589,7 +592,8 @@ class SimulationRunner:
                         subprocess.run(
                             ["wsl", "-d", "Ubuntu", "-u", "root", "--cd", "~", "bash", "-c", f"mkdir -p /mnt/{drive_letter} && mount -t drvfs {drive_letter.upper()}: /mnt/{drive_letter} 2>/dev/null || true"],
                             capture_output=True,
-                            timeout=5
+                            timeout=5,
+                            creationflags=NO_WINDOW
                         )
                     except Exception:
                         pass
@@ -626,7 +630,7 @@ class SimulationRunner:
                     bufsize=1,
                     # own process group, so a timeout can kill LAMMPS together with any children
                     start_new_session=(os.name != "nt"),
-                    creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+                    creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | NO_WINDOW if os.name == "nt" else 0)
                 )
                 with _run_states_lock:
                     _procs[run_id] = proc

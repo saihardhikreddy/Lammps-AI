@@ -38,6 +38,14 @@ case "$1" in
         shift
         exec "$PYTHON_BIN" -m unittest discover -s tests -p "test_*.py" "$@"
         ;;
+    grader-check)
+        shift
+        exec "$PYTHON_BIN" scripts/grader_check.py "$@"
+        ;;
+    package)
+        shift
+        exec "$PYTHON_BIN" scripts/build_grader_package.py "$@"
+        ;;
     help|--help|-h)
         echo "Usage: ./run.sh [command|options]"
         echo ""
@@ -45,6 +53,8 @@ case "$1" in
         echo "  (default)    Start the web application server on localhost"
         echo "  check        Run diagnostic check for LAMMPS binary & packages"
         echo "  test         Run the complete test suite"
+        echo "  grader-check Check LAMMPS and run a short active-liquid run end to end (~15 s)"
+        echo "  package      Build the grader package in dist/"
         echo "  help         Show this message"
         echo ""
         echo "Examples:"

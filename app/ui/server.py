@@ -6,6 +6,8 @@ import time
 import json
 import uuid
 import secrets
+import shutil
+import tempfile
 import urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -17,6 +19,9 @@ from app.chatbot.router import ChatbotRouter
 from app.lammps.detector import detect_lammps
 from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, live_runs, TERMINAL_STATUSES, ACTIVE_LIQUID_REQUIRED_PACKAGES
 from app.lammps import active_liquid_params
+from app.lammps import active_liquid_config
+from app.lammps import run_files
+from app.generation import builder as script_builder
 from app.lammps import sweep as sweeps
 from app.lammps import accel
 from app.lammps.trajectory_parser import frame_payload
@@ -198,6 +203,24 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._send_json(snap)
             return
 
+        # 5d'. Generated-script builder form (Runner, Generated-script mode)
+        if path == "/api/generate/schema":
+            if not self._has_valid_token():
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            self._send_json({"fields": script_builder.FIELDS})
+            return
+
+        # 5e. Files of a run: list (JSON), one file, or an export (zip / XYZ / extended XYZ).
+        # The download links are plain navigations, so the token may come in the query string.
+        if path in ("/api/run/files", "/api/run/file", "/api/run/export"):
+            if not (self._has_valid_token() or
+                    secrets.compare_digest(str(qs.get("token", [""])[0]), SESSION_TOKEN)):
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            self._handle_run_files(path, qs)
+            return
+
         # 6. Static Files
         self._serve_static(path)
 
@@ -279,6 +302,33 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/active-liquid/run":
             self._handle_active_liquid_run(data)
+            return
+
+        # 2g. Generated-script builder: words -> fields, fields -> validated template script
+        if path == "/api/generate/parse":
+            self._send_json(script_builder.parse_text(data.get("text")))
+            return
+        if path == "/api/generate/build":
+            res = script_builder.build(data.get("fields"), router.generator)
+            if res["ok"]:
+                res["validation"] = router.validator.validate_static(res["script"])
+            self._send_json(res, status=200 if res["ok"] else 400)
+            return
+
+        # 2f. Starting states: plain-words description -> parameters, preview, generate a data file
+        if path == "/api/active-liquid/config/parse":
+            self._send_json(active_liquid_config.parse_description(data.get("text")))
+            return
+        if path == "/api/active-liquid/config/resolve":
+            self._send_json(active_liquid_config.resolve(data.get("config")))
+            return
+        if path == "/api/active-liquid/config/generate":
+            try:
+                rec = active_liquid_config.generate(data.get("config"), app_config.CONFIGS_DIR)
+            except active_liquid_config.ConfigError as e:
+                self._send_json({"error": "Invalid starting state", "fields": e.errors}, status=400)
+                return
+            self._send_json({**rec, "choices": active_liquid_params.data_files()})
             return
 
         # 2e. Parameter sweeps (grid of a_force x damp, run in parallel)
@@ -518,6 +568,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         pre = runner.active_liquid_preflight()
         self._send_json({
             "schema": active_liquid_params.schema(),
+            "config_schema": active_liquid_config.SCHEMA,
             "demo": active_liquid_params.DEMO_VALUES,
             "script_name": APP_SCRIPT_NAME,
             "script": app_text,
@@ -533,6 +584,67 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "sweep": {"cpu_count": sweeps.CPU_COUNT, "default_parallel": sweeps.DEFAULT_PARALLEL,
                       "max_runs": sweeps.MAX_SWEEP_RUNS, "max_values_per_axis": sweeps.MAX_VALUES_PER_AXIS},
         })
+
+    def _send_file(self, file_path: Path, download_name: str, content_type: str):
+        size = file_path.stat().st_size
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+        self._set_cors_headers()
+        self.send_header("Content-Length", str(size))
+        self.end_headers()
+        with open(file_path, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
+
+    def _handle_run_files(self, path: str, qs: dict):
+        run_id = qs.get("run_id", [""])[0]
+        work_dir, err = runner._resolve_work_dir(run_id)
+        if err or not work_dir.is_dir():
+            self._send_error_json(err or "Run not found", 404 if not err else 400)
+            return
+        state = get_run_state(run_id)
+        running = bool(state) and state.get("status") not in TERMINAL_STATUSES
+        if path == "/api/run/files":
+            self._send_json({"run_id": run_id, "running": running, "files": run_files.list_files(work_dir),
+                             "formats": list(run_files.EXPORT_FORMATS)})
+            return
+        if running:
+            self._send_error_json("The run is still going; download its files when it has finished.", 409)
+            return
+        if path == "/api/run/file":
+            f = run_files.safe_file(work_dir, qs.get("name", [""])[0])
+            if f is None:
+                self._send_error_json("No such file in this run", 404)
+                return
+            ctype = "application/json" if f.suffix == ".json" else "text/plain; charset=utf-8"
+            self._send_file(f, f.name, ctype)
+            return
+        fmt = qs.get("format", [""])[0]
+        if fmt not in run_files.EXPORT_FORMATS:
+            self._send_error_json("format must be one of " + ", ".join(run_files.EXPORT_FORMATS), 400)
+            return
+        if fmt == "zip":
+            tmp = run_files.zip_run(work_dir)
+            try:
+                self._send_file(tmp, run_files.export_name(work_dir, "zip"), "application/zip")
+            finally:
+                tmp.unlink(missing_ok=True)
+            return
+        dump_name = qs.get("name", [""])[0] or run_files.find_dump(work_dir)
+        dump = run_files.safe_file(work_dir, dump_name or "")
+        if dump is None or not run_files.is_dump(dump.name):
+            self._send_error_json("This run has no dump file to export", 404)
+            return
+        with tempfile.NamedTemporaryFile("w", suffix="." + fmt, delete=False, encoding="utf-8") as out:
+            frames = run_files.write_xyz(dump, out, extended=(fmt == "extxyz"))
+        tmp = Path(out.name)
+        try:
+            if frames == 0:
+                self._send_error_json("The dump has no complete frame to export", 422)
+                return
+            self._send_file(tmp, run_files.export_name(work_dir, fmt, dump.name), "chemical/x-xyz")
+        finally:
+            tmp.unlink(missing_ok=True)
 
     def _handle_active_liquid_run(self, data: dict):
         params = data.get("params")
@@ -729,6 +841,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             body = content.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")   # revalidate, so an update shows without a hard reload
             self._set_cors_headers()
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -749,6 +862,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             content_bytes = target_file.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", content_type)
+            self.send_header("Cache-Control", "no-cache")
             self._set_cors_headers()
             self.send_header("Content-Length", str(len(content_bytes)))
             self.end_headers()

@@ -137,9 +137,11 @@ Configuration lives in `.env` (see `.env.example`). `.env` is git- and Vercel-ig
 #### Linux / macOS / WSL
 
 ```bash
-./run.sh check   # LAMMPS binary and package detection
-./run.sh test    # full test suite
-./run.sh         # start the web server
+./run.sh check         # LAMMPS binary and package detection
+./run.sh test          # full test suite
+./run.sh grader-check  # short active-liquid and generated-script runs end to end, PASS/FAIL per step (~15 s)
+./run.sh               # start the web server
+./run.sh package       # build the grader package (dist/lammps-ai-grader-<date>-<commit>.zip)
 ```
 
 Or directly:
@@ -182,6 +184,16 @@ Superheat melt of the fcc crystal at 0 bar, cool to 1450 K, NPT equilibration, t
 Explains that solid mechanics is not supported and lists the supported liquid workflows.
 
 ---
+
+**F. Number of atoms and box size** — *"molten copper at 1500 K in a 30 x 30 x 60 A box, diffusion"*
+The box is rounded to whole lattice cells (8 × 8 × 17, 4352 atoms) and may be non-cubic; units Å, nm
+or σ (argon boxes in Å are converted with σ = 3.405 Å). A box fixes the atom count, because each
+liquid's density is part of the model. The same phrases work in the chatbot and in the Runner's
+*Build a liquid script* panel (fields, or a description in words), with every rounding and override
+listed. See [`docs/generated_scripts_guide.md`](docs/generated_scripts_guide.md).
+
+Run files (downloads, zip, XYZ / extended XYZ export) and *Open dump* work for generated scripts as
+well as for the active-liquid mode.
 
 ### 6. Security Controls
 
@@ -258,7 +270,7 @@ asset is unchanged.
 | `nprod` | int | 1 000 – 2 000 000 | 100 000 | Production steps (dumped) |
 | `dump_every` | int | 10 – 100 000 | 1000 (app); the original uses 50 | Dump interval |
 | `thermo_every` | int | 10 – 100 000 | 100 | Thermo interval |
-| `input` | choice | reference data files | `mips.ss.1000.2026` | Initial configuration |
+| `input` | choice | reference and generated data files | `mips.ss.1000.2026` | Starting state (see below) |
 | `rot_noise` | bool | true / false | **false** | Optional rotational noise (changes the dynamics, see below) |
 | `d_r` | float | > 0, ≤ 5 (1/τ) | none: enter a value | Rotational diffusion rate; used only when `rot_noise` is on |
 
@@ -289,9 +301,26 @@ LAMMPS has no rotation-only Langevin noise for spheres, so the same T also adds 
 noise D_t = D_r·d²/3 (thermal speed √T; 0.18 σ/τ at D_r = 0.1, damp = 1). Fix IDs, damping time and
 seed are those of the reference script. `params.json` records `"model"`, `rot_noise`, `d_r` and `rot_temp`.
 
+**Starting states.** The *Starting state* section writes a new data file in the format of
+`mips.ss.1000.2026` (`app/lammps/active_liquid_config.py`): N discs (2 – 50 000) in a periodic
+Lx × Ly box, set directly or from the packing fraction φ = N·π(d/2)²/(Lx·Ly); positions random
+(no two centres closer than one diameter, φ ≤ 0.5) or on a triangular lattice (φ ≤ 0.85); headings
+random or all at one angle; z = 0, q = 0, unit dipole, diameter 1, no velocities. The same values and
+seed always give the same file. Files go to `simulations/configs/` (with a `.json` record) and become
+choices for `input`; the reference assets are never touched. A plain-words box ("400 discs at packing
+fraction 0.4, all pointing right") fills the same fields through fixed rules, not a language model,
+and lists what it used, what it defaulted and what it ignored.
+
+**Downloads and export.** After a run, *Run files* lists the run folder with a download link per file,
+a zip of the folder, and the trajectory as XYZ or extended XYZ (box, pbc, id, type, velocities,
+dipoles and every dump column; read by OVITO and ASE). *Open dump* in the viewer plays a LAMMPS text
+dump from disk without running LAMMPS. Step-by-step instructions:
+[`docs/active_liquid_user_guide.md`](docs/active_liquid_user_guide.md). For graders:
+[`docs/GRADERS.md`](docs/GRADERS.md).
+
 **Frames and dump size.** Frames ≈ nprod / dump_every, and the dump is about
-frames × 1000 atoms × 18 columns × ~12 bytes. At the app default (nprod 100 000, every 1000) that is
-~100 frames and ~22 MB. The original interval of 50 would give 2000 frames and ~430 MB. Above
+frames × N atoms × 18 columns × ~12 bytes. At the app default (nprod 100 000, every 1000) that is
+~100 frames and ~22 MB for 1000 discs. The original interval of 50 would give 2000 frames and ~430 MB. Above
 2000 frames the form warns (without blocking).
 
 **Viewer.** 2D dumps open in a top-down viewer that draws the wrapped `x y` (not `xu yu`) inside the

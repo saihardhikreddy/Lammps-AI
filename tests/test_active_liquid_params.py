@@ -23,7 +23,7 @@ class TestSchema(unittest.TestCase):
             self.assertEqual(by[name]["default_source"], "project")
         self.assertEqual(by["dump_every"]["default"], 1000)
         self.assertEqual(by["nequil"]["default"], 500000)
-        self.assertEqual(by["input"]["choices"], ["mips.ss.1000.2026"])
+        self.assertEqual(by["input"]["choices"][0], "mips.ss.1000.2026")   # then any generated states
 
 
 class TestValidation(unittest.TestCase):

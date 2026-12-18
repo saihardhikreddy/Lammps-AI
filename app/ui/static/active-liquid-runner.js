@@ -36,6 +36,7 @@
         $("runner-mode-generated").classList.toggle("active", !active);
         $("runner-mode-active").classList.toggle("active", active);
         $("liq-panel").classList.toggle("hidden", !active);
+        $("gen-panel")?.classList.toggle("hidden", active);
         // No free-text script in this mode: the derived script is shown read-only instead
         $("runner-load-script-btn").classList.toggle("hidden", active);
         const eng = $("runner-engine-wrap");
@@ -89,7 +90,19 @@
           ${input}
           <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}${range ? ` <span class="font-mono text-gray-500">(${escapeHtml(range)})</span>` : ""}</div>
           ${unconfirmed}
+          ${e.type === "enum" ? `<div id="liq-i-${e.name}" class="text-[11px] font-mono text-sky-200 mt-1"></div>` : ""}
           <div id="liq-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
+    }
+
+    // N, box and packing fraction of the chosen data file
+    function describeInput() {
+        const sel = $("liq-f-input"), out = $("liq-i-input");
+        if (!sel || !out) return;
+        const inp = info.schema.find((e) => e.name === "input");
+        const d = ((inp && inp.choice_info) || {})[sel.value];
+        out.textContent = d && d.n_atoms
+            ? `${d.n_atoms} discs · box ${fmt(d.lx)} × ${fmt(d.ly)} σ · φ = ${fmt(d.phi, 3)}${d.generated ? " · generated" : " · reference"}`
+            : "";
     }
 
     function buildForm() {
@@ -105,6 +118,8 @@
             el.addEventListener("change", scheduleValidate);
         }
         $("liq-f-rot_noise")?.addEventListener("change", syncOptional);
+        $("liq-f-input")?.addEventListener("change", describeInput);
+        describeInput();
         syncOptional();
         scheduleValidate();
     }
@@ -194,7 +209,7 @@
         }
         if (est.frames !== undefined) {
             rows.push(`Dump frames ≈ <b>${est.frames}</b> (production steps / dump interval)`);
-            rows.push(`Estimated dump size ≈ <b>${(est.dump_bytes / 1e6).toFixed(1)} MB</b> (frames × 1000 atoms × 18 columns × ~12 bytes)`);
+            rows.push(`Estimated dump size ≈ <b>${(est.dump_bytes / 1e6).toFixed(1)} MB</b> (frames × ${est.n_atoms} atoms × 18 columns × ~12 bytes)`);
         }
         if (est.rot_temp !== undefined) {
             rows.push(`<span class="text-amber-200">Rotational noise ON:</span> D_r → Langevin T = <b>${fmt(est.rot_temp)}</b>, ` +
@@ -204,6 +219,10 @@
         }
         if (est.total_steps !== undefined) {
             rows.push(`Total MD steps: ${est.total_steps.toLocaleString()} (+ minimization) ≈ ${fmt(est.total_steps * info.timestep)} τ`);
+            if (est.runtime_seconds !== undefined) {
+                rows.push(`Expected run time on one core ≈ <b>${fmtDuration(est.runtime_seconds)}</b> ` +
+                          `(measured 1.12×10⁻⁴ s per step per 1000 discs; your machine may differ)`);
+            }
         }
         if ((data.errors || {}).v0) rows.push(`<span class="text-red-300">${escapeHtml(data.errors.v0)}</span>`);
         for (const w of data.warnings || []) rows.push(`<span class="text-amber-300">⚠ ${escapeHtml(w)}</span>`);
@@ -251,6 +270,7 @@
         renderScript();
         buildThermoModes();
         sweepInit();
+        stateInit();
     }
 
     // ── run, cancel ──────────────────────────────────────────────────────────
@@ -366,6 +386,149 @@
             $("liq-cancel-btn").classList.add("hidden");
             validateNow();
         }
+    };
+
+    // ── starting state: N, box, positions, headings (and the same in words) ───────
+    let stateTimer = null;
+
+    function stateFieldHtml(e) {
+        const id = `st-f-${e.name}`;
+        let input;
+        if (e.type === "enum") {
+            input = `<select id="${id}" class="input-glass w-full font-mono text-xs">` +
+                e.choices.map((c) => `<option value="${c}"${c === e.default ? " selected" : ""}>${c}</option>`).join("") + `</select>`;
+        } else {
+            const v = e.default === null || e.default === undefined ? "" : String(e.default);
+            input = `<input id="${id}" class="input-glass w-full font-mono text-xs" type="text" inputmode="decimal" spellcheck="false" value="${escapeHtml(v)}">`;
+        }
+        return `
+          <label class="flex justify-between gap-2 text-xs font-bold text-gray-200 mb-1" for="${id}" title="${escapeHtml(e.help)}">
+            <span>${escapeHtml(e.label)}</span><span class="text-gray-500 font-normal font-mono">${escapeHtml(e.units || "")}</span>
+          </label>
+          ${input}
+          <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}</div>
+          <div id="st-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
+    }
+
+    function stateInit() {
+        const box = $("liq-state-fields");
+        if (!box || !info.config_schema) return;
+        box.innerHTML = "";
+        for (const e of info.config_schema) {
+            const wrap = document.createElement("div");
+            wrap.id = `st-w-${e.name}`;
+            wrap.innerHTML = stateFieldHtml(e);
+            box.appendChild(wrap);
+            const el = $(`st-f-${e.name}`);
+            el.addEventListener("input", stateSchedule);
+            el.addEventListener("change", stateSchedule);
+        }
+        stateSchedule();
+    }
+
+    function stateValues() {
+        const out = {};
+        for (const e of info.config_schema) {
+            const raw = $(`st-f-${e.name}`).value.trim();
+            if (raw !== "") out[e.name] = raw;
+        }
+        return out;
+    }
+
+    function stateSetValues(params) {
+        for (const e of info.config_schema) {
+            const el = $(`st-f-${e.name}`);
+            const v = e.name in params ? params[e.name] : e.default;
+            el.value = v === null || v === undefined ? "" : String(v);
+        }
+        stateSchedule();
+    }
+
+    function stateSchedule() {
+        // heading angle only matters for aligned headings
+        $("st-w-heading_angle")?.classList.toggle("hidden", $("st-f-heading")?.value !== "aligned");
+        $("liq-state-gen-btn").disabled = true;
+        clearTimeout(stateTimer);
+        stateTimer = setTimeout(statePreview, 200);
+    }
+
+    function stateErrors(errors) {
+        for (const e of info.config_schema) $(`st-e-${e.name}`).textContent = (errors || {})[e.name] || "";
+        const other = Object.entries(errors || {}).filter(([k]) => !info.config_schema.some((e) => e.name === k));
+        const el = $("liq-state-error");
+        el.textContent = other.map(([k, m]) => `${k}: ${m}`).join("; ");
+        el.classList.toggle("hidden", !other.length);
+    }
+
+    async function statePreview() {
+        let data;
+        try {
+            ({ data } = await postJSON("/api/active-liquid/config/resolve", { config: stateValues() }));
+        } catch (err) {
+            stateErrors({ request: err.message });
+            return;
+        }
+        stateErrors(data.errors);
+        const v = data.values || {};
+        const rows = [];
+        if (v.lx && v.ly && v.phi) {
+            rows.push(`${v.n_atoms} discs in a <b>${fmt(v.lx)} × ${fmt(v.ly)}</b> σ periodic box, packing fraction φ = <b>${fmt(v.phi, 3)}</b>`);
+            rows.push(`Positions: ${v.placement === "lattice" ? "triangular lattice" : "random, no overlaps"} · ` +
+                      `headings: ${v.heading === "aligned" ? `all at ${fmt(v.heading_angle)}° (0° = +x)` : "random"} · ` +
+                      `seed: ${v.seed ?? "drawn on Generate"}`);
+        }
+        for (const n of data.notes || []) rows.push(`<span class="text-gray-400">${escapeHtml(n)}</span>`);
+        $("liq-state-preview").innerHTML = rows.map((r) => `<div>${r}</div>`).join("");
+        $("liq-state-gen-btn").disabled = !data.ok;
+    }
+
+    window.liqStateInterpret = async function () {
+        const text = $("liq-state-text").value;
+        const out = $("liq-state-parse");
+        let data;
+        try {
+            ({ data } = await postJSON("/api/active-liquid/config/parse", { text }));
+        } catch (err) {
+            out.innerHTML = `<div class="text-red-300">Could not interpret: ${escapeHtml(err.message)}</div>`;
+            return;
+        }
+        const list = (title, items, cls) => items.length
+            ? `<div class="${cls}"><span class="font-bold">${title}</span><ul class="list-disc ml-5">${items.map((i) => `<li>${escapeHtml(i)}</li>`).join("")}</ul></div>` : "";
+        out.innerHTML = list("Understood:", data.understood, "text-emerald-300") +
+            list("Not stated, so defaulted:", data.defaulted, "text-gray-400") +
+            list("Not used:", data.unclear, "text-amber-300") +
+            (data.understood.length ? `<div class="text-gray-400">The fields below now hold these values. Check them, then Generate.</div>` : "");
+        if (data.understood.length) stateSetValues(data.params);
+    };
+
+    window.liqStateGenerate = async function () {
+        $("liq-state-gen-btn").disabled = true;
+        const { res, data } = await postJSON("/api/active-liquid/config/generate", { config: stateValues() });
+        if (!res.ok) {
+            stateErrors(data.fields || { request: data.error });
+            $("liq-state-gen-btn").disabled = false;
+            return;
+        }
+        // reload the schema so the new file is a Data file choice, then select it
+        const keep = values();
+        try {
+            const r = await fetch("/api/active-liquid/schema", { headers: { "X-Session-Token": token() } });
+            if (r.ok) info.schema = (await r.json()).schema;
+        } catch (err) { /* keep the old list; the file still exists */ }
+        buildForm();
+        for (const e of info.schema) {
+            const el = $(`liq-f-${e.name}`);
+            if (!el || !(e.name in keep)) continue;
+            if (e.type === "bool") el.checked = !!keep[e.name]; else el.value = keep[e.name];
+        }
+        $("liq-f-input").value = data.name;
+        describeInput();
+        syncOptional();
+        scheduleValidate();
+        if (data.values && data.values.seed) $("st-f-seed").value = data.values.seed;
+        $("liq-state-preview").innerHTML += `<div class="text-emerald-300">✓ Wrote <code>${escapeHtml(data.name)}</code> and chose it as the Data file.</div>`;
+        showToast("Starting state generated", "success");
+        $("liq-state-gen-btn").disabled = false;
     };
 
     // ── parameter sweep ──────────────────────────────────────────────────────

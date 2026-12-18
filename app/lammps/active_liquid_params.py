@@ -8,7 +8,11 @@ import math
 import re
 from typing import Any, Dict, List, Optional
 
+from pathlib import Path
+
+from app import config as app_config
 from app.config import APP_DIR
+from app.lammps import active_liquid_config
 from app.lammps.active_liquid_script import APP_SCRIPT_NAME
 
 ASSETS_DIR = APP_DIR / "assets" / "active_liquid"
@@ -22,7 +26,7 @@ LOG_FILE = "log.lammps"
 
 TIMESTEP = 0.005     # from the reference script
 MASS = 1.0           # `set group all mass 1.0`
-N_ATOMS = 1000       # mips.ss.1000.2026
+N_ATOMS = 1000       # mips.ss.1000.2026 (generated starting states have their own N)
 DUMP_COLUMNS = 18    # id type x y xs ys xu yu vx vy mux muy c_lstress[1,2,4] f_f5[1,2] c_peratom
 BYTES_PER_VALUE = 12
 MAX_STEP_DISPLACEMENT = 0.1   # sigma per step
@@ -33,15 +37,45 @@ DIAMETER = 1.0       # `set group all diameter 1.0`
 # passes T = D_r m d^2 / (3 damp) as rot_temp. The same T adds translational noise D_t = T damp / m = D_r d^2 / 3.
 ROT_FRICTION_FACTOR = 3.0
 FRAME_WARNING = 2000
+SECONDS_PER_STEP_PER_1000 = 1.12e-4   # measured: 600 000 steps of the 1000-disc script in 67.6 s, one core
 
 NUMBER_RE = re.compile(r"^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$")
 INT_RE = re.compile(r"^[+-]?\d+$")
 
 
-def data_files() -> List[str]:
-    """Data files among the reference assets (the choices for `input`)."""
+def reference_data_files() -> List[str]:
+    """Data files among the reference assets."""
     skip = {ORIGINAL_SCRIPT, "MANIFEST.json", *HELPER_FILES}
     return sorted(p.name for p in ASSETS_DIR.iterdir() if p.is_file() and p.name not in skip)
+
+
+def data_files() -> List[str]:
+    """Choices for `input`: the reference data files, then generated starting states."""
+    return reference_data_files() + active_liquid_config.generated_files(app_config.CONFIGS_DIR)
+
+
+def data_path(name: str) -> Optional[Path]:
+    """Path of a data file choice, or None if `name` is not one."""
+    if name in reference_data_files():
+        return ASSETS_DIR / name
+    if name in active_liquid_config.generated_files(app_config.CONFIGS_DIR):
+        return app_config.CONFIGS_DIR / name
+    return None
+
+
+_info_cache: Dict[str, Any] = {}
+
+
+def data_info(name: str) -> Optional[Dict[str, Any]]:
+    """N, box and packing fraction of a data file choice (cached by path and mtime)."""
+    p = data_path(name)
+    if p is None:
+        return None
+    key = (str(p), p.stat().st_mtime_ns)
+    if _info_cache.get(name, (None,))[0] != key:
+        _info_cache[name] = (key, {**active_liquid_config.header_info(p),
+                                   "generated": p.parent != ASSETS_DIR})
+    return _info_cache[name][1]
 
 
 SCHEMA: List[Dict[str, Any]] = [
@@ -65,7 +99,8 @@ SCHEMA: List[Dict[str, Any]] = [
     {"name": "thermo_every", "type": "int", "min": 10, "max": 100_000, "default": 100, "default_confirmed": True,
      "label": "Thermo interval", "units": "steps", "help": "Steps between thermo lines in both runs."},
     {"name": "input", "type": "enum", "default": DEFAULT_INPUT, "default_confirmed": True,
-     "label": "Data file", "units": "", "help": "Initial configuration (read_data). Reference data files only."},
+     "label": "Data file", "units": "", "help": "Starting state (read_data): the reference file or one made with "
+     "'Starting state' below."},
     # Optional, OFF by default: changes the dynamics (see active_liquid_script.add_rotational_noise)
     {"name": "rot_noise", "type": "bool", "default": False, "default_confirmed": True, "optional_dynamics": True,
      "label": "Rotational noise (headings diffuse)", "units": "",
@@ -94,6 +129,7 @@ def schema() -> List[Dict[str, Any]]:
         e = dict(e)
         if e["type"] == "enum":
             e["choices"] = data_files()
+            e["choice_info"] = {c: data_info(c) for c in e["choices"]}
         out.append(e)
     return out
 
@@ -144,12 +180,19 @@ def estimates(values: Dict[str, Any]) -> Dict[str, Any]:
         v0 = values["a_force"] * values["damp"] / MASS
         out["v0"] = v0
         out["displacement_per_step"] = v0 * TIMESTEP
+    info = data_info(values["input"]) if values.get("input") else None
+    n_atoms = (info or {}).get("n_atoms") or N_ATOMS
+    out["n_atoms"] = n_atoms
+    if info and info.get("phi"):
+        out["box"] = [info["lx"], info["ly"]]
+        out["phi"] = info["phi"]
     if values.get("nprod") and values.get("dump_every"):
         frames = values["nprod"] // values["dump_every"]
         out["frames"] = frames
-        out["dump_bytes"] = frames * N_ATOMS * DUMP_COLUMNS * BYTES_PER_VALUE
+        out["dump_bytes"] = frames * n_atoms * DUMP_COLUMNS * BYTES_PER_VALUE
     if values.get("nequil") and values.get("nprod"):
         out["total_steps"] = values["nequil"] + values["nprod"]
+        out["runtime_seconds"] = out["total_steps"] * SECONDS_PER_STEP_PER_1000 * n_atoms / 1000
     if values.get("rot_noise") and values.get("d_r") and values.get("damp"):
         t = rot_temp(values["d_r"], values["damp"])
         out["rot_temp"] = t
@@ -198,7 +241,7 @@ def validate(params: Any) -> Dict[str, Any]:
             continue
         if entry["type"] == "enum":
             if not isinstance(raw, str) or raw not in data_files():
-                errors[name] = "choose one of the reference data files"
+                errors[name] = "choose one of the listed data files"
             else:
                 values[name] = raw
             continue

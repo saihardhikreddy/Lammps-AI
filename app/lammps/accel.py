@@ -12,6 +12,8 @@ import os
 import re
 import shutil
 import subprocess
+
+from app.proc import NO_WINDOW
 import threading
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
@@ -63,7 +65,7 @@ def gpu_backend(force: bool = False) -> Dict[str, Any]:
                              "~/.local/lammps-gpu-env/bin/lmp).")
         else:
             try:
-                out = subprocess.run([exe, "-h"], capture_output=True, text=True, timeout=30).stdout
+                out = subprocess.run([exe, "-h"], capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW).stdout
             except (OSError, subprocess.SubprocessError) as e:
                 out = ""
                 res["reason"] = f"{exe} could not start: {e}"
@@ -77,7 +79,7 @@ def gpu_backend(force: bool = False) -> Dict[str, Any]:
         if shutil.which("nvidia-smi"):
             try:
                 q = subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
-                                   capture_output=True, text=True, timeout=10)
+                                   capture_output=True, text=True, timeout=10, creationflags=NO_WINDOW)
                 res["gpu_name"] = q.stdout.strip().splitlines()[0] if q.returncode == 0 and q.stdout.strip() else None
             except (OSError, subprocess.SubprocessError, IndexError):
                 pass

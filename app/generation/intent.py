@@ -5,7 +5,7 @@ timesteps, dump/thermo intervals) into a plain dataclass. Standard library only.
 """
 import re
 from dataclasses import dataclass, asdict
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 
 
 @dataclass
@@ -22,12 +22,45 @@ class SimulationParameters:
     timestep_unit: Optional[str] = None          # "fs", "ps", "tau" or None if not given
     dump_interval: Optional[int] = None          # steps between trajectory frames
     thermo_interval: Optional[int] = None        # steps between thermo lines
+    box: Optional[List[float]] = None            # requested box [Lx, Ly, Lz]
+    box_unit: Optional[str] = None               # "A", "nm", "sigma" or None if not given
     simulation_type: str = "equilibration"
     user_temperature_specified: bool = False
 
     def model_dump(self) -> Dict[str, Any]:
         """Compatibility with the previous pydantic model."""
         return asdict(self)
+
+
+_LEN = r"(\d+(?:\.\d+)?)"
+_UNIT = r"(?:\s*(å|angstroms?|ang\b|a\b|nm\b|nanometers?|nanometres?|sigma|σ))?"
+
+
+def _unit(token: Optional[str]) -> Optional[str]:
+    if not token:
+        return None
+    if token.startswith(("n",)):
+        return "nm"
+    if token in ("sigma", "σ"):
+        return "sigma"
+    return "A"
+
+
+def parse_box(lower: str) -> Tuple[Optional[List[float]], Optional[str]]:
+    """Box lengths from text: '30 x 30 x 40 A', 'box 20 sigma', 'box of side 3 nm', 'Lx = 30, Ly = 30, Lz = 60'."""
+    m = re.search(rf"{_LEN}\s*(?:x|×|\*|by)\s*{_LEN}\s*(?:x|×|\*|by)\s*{_LEN}{_UNIT}", lower)
+    if m:
+        return [float(m.group(i)) for i in (1, 2, 3)], _unit(m.group(4))
+    axes = {a: re.search(rf"\bl{a}\s*(?:=|:|of|is)?\s*{_LEN}{_UNIT}", lower) for a in "xyz"}
+    if all(axes.values()):
+        return [float(axes[a].group(1)) for a in "xyz"], _unit(next((axes[a].group(2) for a in "xyz" if axes[a].group(2)), None))
+    m = (re.search(rf"\b(?:cubic\s+)?box\s*(?:size|length|side|edge|width)?\s*(?:of\s+(?:side|size|length|edge)?\s*)?(?:=|:|is)?\s*{_LEN}{_UNIT}", lower)
+         or re.search(rf"\b{_LEN}{_UNIT}\s*(?:cubic\s+|wide\s+|periodic\s+)?box\b", lower)
+         or re.search(rf"\b(?:side|edge|l)\s*(?:length)?\s*(?:=|:|of|is)\s*{_LEN}{_UNIT}", lower))
+    if m:
+        L = float(m.group(1))
+        return [L, L, L], _unit(m.group(2))
+    return None, None
 
 
 class IntentExtractor:
@@ -56,7 +89,7 @@ class IntentExtractor:
 
     def extract_structured_parameters(self, text: str) -> SimulationParameters:
         """Extracts dynamic simulation parameters cleanly using Pydantic."""
-        lower = text.lower()
+        lower = re.sub(r"(?<=\d),(?=\d{3}\b)", "", text.lower())   # 10,000 atoms -> 10000 atoms
 
         # Material
         material_key = None
@@ -77,9 +110,14 @@ class IntentExtractor:
             target_temp = float(range_match.group(2))
             user_temp_specified = True
         else:
-            temp_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:k\b|kelvin)', lower)
+            # "2k atoms" is a count, not 2 K
+            temp_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:k\b|kelvin)(?!\s*(?:atoms|particles|molecules)\b)', lower)
+            reduced_match = re.search(r't\*\s*(?:=|of|:)?\s*(\d+(?:\.\d+)?)', lower)   # reduced LJ temperature
             if temp_match:
                 target_temp = float(temp_match.group(1))
+                user_temp_specified = True
+            elif reduced_match:
+                target_temp = float(reduced_match.group(1))
                 user_temp_specified = True
             else:
                 # Baseline fallback only if no temperature specified; marked as not user-specified
@@ -131,10 +169,13 @@ class IntentExtractor:
 
         # Atom count (e.g., "5000 atoms", "32000 particles", "N=10000")
         atom_count = None
-        atom_match = re.search(r'\b(\d+)\s*(?:atoms|particles|molecules)\b|\bn\s*=\s*(\d+)\b', lower)
+        atom_match = re.search(r'\b(\d+(?:\.\d+)?)\s*(k)?\s*(?:atoms|particles|molecules)\b|\bn\s*=\s*(\d+)\b', lower)
         if atom_match:
-            val = atom_match.group(1) or atom_match.group(2)
-            atom_count = int(val)
+            if atom_match.group(3):
+                atom_count = int(atom_match.group(3))
+            else:
+                atom_count = int(float(atom_match.group(1)) * (1000 if atom_match.group(2) else 1))
+        box, box_unit = parse_box(lower)
 
         # Quench Rate (e.g. "quench rate 1e12 K/s", "cooling rate of 0.5 K/ps")
         quench_rate = None
@@ -175,6 +216,8 @@ class IntentExtractor:
             timestep_unit=dt_unit,
             dump_interval=dump_interval,
             thermo_interval=thermo_interval,
+            box=box,
+            box_unit=box_unit,
             simulation_type=sim_type,
             user_temperature_specified=user_temp_specified
         )
@@ -232,6 +275,8 @@ class IntentExtractor:
             "timestep": params.timestep,
             "dump_interval": params.dump_interval,
             "thermo_interval": params.thermo_interval,
+            "box": params.box,
+            "box_unit": params.box_unit,
             "user_temperature_specified": params.user_temperature_specified,
             "missing_parameters": missing,
             "structured_params": asdict(params)

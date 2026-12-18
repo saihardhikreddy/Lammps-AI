@@ -46,7 +46,8 @@ class TestActiveLiquidEndpoints(unittest.TestCase):
         by = {e["name"]: e for e in data["schema"]}
         self.assertFalse(by["a_force"]["default_confirmed"])
         self.assertEqual(by["damp"]["default"], 1.0)
-        self.assertEqual(by["input"]["choices"], ["mips.ss.1000.2026"])
+        self.assertEqual(by["input"]["choices"][0], "mips.ss.1000.2026")   # then any generated states
+        self.assertEqual(by["input"]["choice_info"]["mips.ss.1000.2026"]["n_atoms"], 1000)
         self.assertEqual(data["script_name"], "in.activeliquid.app")
         self.assertEqual(data["demo"]["nequil"], 500000)
         lines = data["script"].split("\n")

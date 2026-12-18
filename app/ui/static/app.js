@@ -1002,6 +1002,7 @@ async function executeFromChat(script, startRun) {
     if (terminalStatus) terminalStatus.innerText = "Running...";
     if (syntheticBanner) syntheticBanner.classList.add("hidden");
     if (ovitoCard) ovitoCard.classList.add("hidden");
+    if (window.hideRunFiles) window.hideRunFiles();
 
     const btnSim = document.getElementById("btn-traj-run-sim");
     if (btnSim) {
@@ -1128,6 +1129,7 @@ async function executeFromChat(script, startRun) {
                 const doneData = JSON.parse(e.data);
                 handleRunDone(doneData);
                 emit("done", doneData);
+                if (window.showRunFiles) window.showRunFiles(runId);
             } catch (err) {
                 console.warn("Done parse error", err);
             }

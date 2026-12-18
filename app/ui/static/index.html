@@ -475,12 +475,59 @@
               </button>
             </div>
           </div>
+          <!-- Generated-script mode: build a validated liquid script from fields or words (script-builder.js) -->
+          <details id="gen-panel" class="mb-4 rounded-xl border border-white/10 bg-black/30">
+            <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
+              Build a liquid script <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">system, temperature, number of atoms, box size; validated templates, as in the chatbot</span>
+            </summary>
+            <div class="p-3 space-y-3">
+              <label class="block space-y-1 text-xs" for="gen-text"><span class="font-bold text-gray-200">Describe it in words</span>
+                <textarea id="gen-text" rows="2" class="input-glass w-full font-mono text-xs" spellcheck="false"
+                  placeholder="e.g. molten copper at 1500 K in a 30 x 30 x 60 A box, diffusion"></textarea></label>
+              <div class="flex gap-2 items-start flex-wrap">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="genInterpret()">Interpret</button>
+                <span class="text-[11px] text-gray-400">Reads the system, temperature (K, or T* for LJ), ensemble, atom count, box (Å, nm or σ), timestep and intervals. No language model; it shows what it used.</span>
+              </div>
+              <div id="gen-parse" class="text-[11px] font-mono space-y-1"></div>
+              <div id="gen-fields" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+              <div id="gen-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
+              <div id="gen-summary" class="text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 space-y-1"></div>
+              <div class="flex gap-2 flex-wrap">
+                <button type="button" id="gen-run-btn" class="btn btn-primary btn-sm" onclick="genRun()" disabled>🚀 Run in LAMMPS</button>
+                <button type="button" id="gen-copy-btn" class="btn btn-secondary btn-sm" onclick="genCopy()" disabled>📋 Copy script</button>
+              </div>
+              <details class="rounded-lg border border-white/10">
+                <summary class="cursor-pointer px-3 py-1.5 text-[11px] font-mono text-gray-400">Script preview</summary>
+                <pre id="gen-script" class="font-mono text-[11px] leading-relaxed text-gray-300 bg-[#070b14] p-3 max-h-[420px] overflow-auto whitespace-pre"></pre>
+              </details>
+            </div>
+          </details>
           <!-- Active-liquid mode: form from /api/active-liquid/schema; the script itself is read-only -->
           <div id="liq-panel" class="hidden space-y-4 mb-4">
             <div id="liq-preflight" class="hidden p-3 rounded-lg border border-red-500/40 bg-red-950/30 text-xs font-mono text-red-200"></div>
             <div id="liq-engine-note" class="hidden text-[11px] font-mono text-gray-400"></div>
             <p class="text-xs text-gray-400">Active liquid (reference model): the reference <code>in.activeliquid</code> runs unmodified except for
               the marked output-control lines in <code>in.activeliquid.app</code>. Requires a real LAMMPS binary with DIPOLE and BROWNIAN; there is no synthetic fallback in this mode.</p>
+            <!-- Starting state: generate a data file with N discs, a box, positions and headings, or describe it in words -->
+            <details id="liq-state-section" class="rounded-xl border border-white/10 bg-black/30">
+              <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
+                Starting state <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">number of discs, box size, positions and headings; makes a new Data file</span>
+              </summary>
+              <div class="p-3 space-y-3">
+                <label class="block space-y-1 text-xs" for="liq-state-text"><span class="font-bold text-gray-200">Describe it in words</span>
+                  <textarea id="liq-state-text" rows="2" class="input-glass w-full font-mono text-xs" spellcheck="false"
+                    placeholder="e.g. 2000 discs at packing fraction 0.4, all pointing up, seed 7"></textarea></label>
+                <div class="flex gap-2 items-start flex-wrap">
+                  <button type="button" class="btn btn-secondary btn-sm" onclick="liqStateInterpret()">Interpret</button>
+                  <span class="text-[11px] text-gray-400">Reads numbers and a few key words (lattice, random, aligned, pointing right/up…). No language model; it shows what it used.</span>
+                </div>
+                <div id="liq-state-parse" class="text-[11px] font-mono space-y-1"></div>
+                <div id="liq-state-fields" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
+                <div id="liq-state-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
+                <div id="liq-state-preview" class="text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 space-y-1"></div>
+                <button type="button" id="liq-state-gen-btn" class="btn btn-primary btn-sm" onclick="liqStateGenerate()" disabled>⚙ Generate data file</button>
+              </div>
+            </details>
             <div class="grid grid-cols-1 lg:grid-cols-[minmax(300px,420px)_1fr] gap-6">
               <form id="liq-form" class="space-y-3" onsubmit="event.preventDefault(); liqRun();" novalidate>
                 <div id="liq-fields" class="space-y-3"></div>
@@ -572,6 +619,8 @@
               <pre id="liq-script" class="font-mono text-[11px] leading-relaxed text-gray-300 bg-[#070b14] p-3 max-h-[520px] overflow-auto rounded-b-xl whitespace-pre"></pre>
             </details>
           </div>
+          <!-- Files of the last finished run: downloads and exports (run-files.js) -->
+          <div id="runner-files" class="hidden mb-4 rounded-xl border border-white/10 bg-black/30 p-3"></div>
           <div id="runner-output-container" class="text-sm text-gray-400 font-mono">
             No simulation has been executed in this session yet. Build a script in the <a href="#" data-tab="tab-studio" class="text-accent underline">Script Studio</a> or request one in the AI Chat.
           </div>
@@ -651,6 +700,12 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
               <!-- Direct Run Button -->
               <button id="btn-traj-run-sim" class="btn btn-primary btn-sm bg-gradient-to-r from-accent to-pink-500 hover:brightness-110 text-white font-bold flex items-center gap-1.5 shadow-[0_0_15px_rgba(224,64,251,0.35)]" onclick="runWebGL3DRunnerSimulation()">
                 <span>🚀 Run WebGL Simulation</span>
+              </button>
+
+              <!-- Open a dump file from disk in the viewer (run-files.js) -->
+              <input type="file" id="traj-dump-input" class="hidden" accept=".lammpstrj,.dump,.txt,.atom,application/octet-stream,text/plain" onchange="trajOpenDump(event)">
+              <button id="btn-traj-open-dump" class="btn btn-secondary btn-sm" onclick="document.getElementById('traj-dump-input').click()" title="Show a LAMMPS dump file from your computer in the viewer, without running LAMMPS">
+                <span>📂 Open dump</span>
               </button>
 
               <!-- Expand Canvas Button -->
@@ -1063,6 +1118,8 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   <script src="trajectory-viewer-2d.js"></script>
   <script src="app.js"></script>
   <script src="active-liquid-runner.js"></script>
+  <script src="run-files.js"></script>
+  <script src="script-builder.js"></script>
   <script src="lammps-status.js"></script>
   <script src="gif-encoder.js"></script>
   <script src="viewer-export.js"></script>
