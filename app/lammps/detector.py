@@ -1,6 +1,8 @@
 """Local LAMMPS Executable Detection and Capabilities Inspection."""
 import shutil
 import subprocess
+
+from app.proc import NO_WINDOW
 import os
 import glob
 from pathlib import Path
@@ -92,7 +94,8 @@ def detect_lammps(custom_path: Optional[str] = None, force_refresh: bool = False
                 ["wsl", "-d", "Ubuntu", "--cd", "~", "bash", "-c", "which lmp lmp_serial lmp_mpi lammps 2>/dev/null"],
                 capture_output=True,
                 text=True,
-                timeout=12
+                timeout=12,
+                creationflags=NO_WINDOW
             )
             clean_out = wsl_check.stdout.replace("\x00", "")
             lines = [l.strip() for l in clean_out.splitlines() if l.strip() and not l.startswith("wsl:")]
@@ -121,7 +124,7 @@ def detect_lammps(custom_path: Optional[str] = None, force_refresh: bool = False
             cmd = ["wsl", "-d", "Ubuntu", "--cd", "~", wsl_bin, "-help"]
         else:
             cmd = [found_path, "-help"]
-        res_proc = subprocess.run(cmd, capture_output=True, text=True, timeout=8)
+        res_proc = subprocess.run(cmd, capture_output=True, text=True, timeout=8, creationflags=NO_WINDOW)
         stdout = res_proc.stdout
         for line in stdout.splitlines():
             if "LAMMPS (" in line or "Large-scale Atomic" in line:

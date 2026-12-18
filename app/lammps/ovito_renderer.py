@@ -43,6 +43,11 @@ def ovito_python() -> str:
     import importlib.util
     candidates = []
     env = os.environ.get("LAMMPS_ASSISTANT_OVITO_PYTHON", "").strip()
+    if getattr(sys, "frozen", False):
+        # Packaged app (.exe): sys.executable is the app itself, not a Python. Only an
+        # interpreter named in LAMMPS_ASSISTANT_OVITO_PYTHON can run the worker; "" = no OVITO.
+        _OVITO_PYTHON_CACHE["python"] = env if env and Path(env).exists() else ""
+        return _OVITO_PYTHON_CACHE["python"]
     if env:
         candidates.append(env)
     chosen = None
@@ -317,6 +322,10 @@ def render_final_frame(
         return _render_direct(dump_path, output_png, coordination_cutoff, units)
 
     # Spawn the isolated worker process (app/lammps/ovito_render_worker.py)
+    if not ovito_python():
+        return {"available": False,
+                "reason": "OVITO rendering needs a Python with the ovito package; set "
+                          "LAMMPS_ASSISTANT_OVITO_PYTHON to it (packaged app)."}
     from app.lammps.ovito_render_worker import RESULT_MARKER, qt_platform
     args = json.dumps({"dump_path": str(dump_path.resolve()), "output_png": str(output_png.resolve()),
                        "coordination_cutoff": coordination_cutoff, "units": units})

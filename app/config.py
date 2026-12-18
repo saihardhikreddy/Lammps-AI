@@ -1,19 +1,42 @@
 """Configuration settings for Local LAMMPS Research Assistant."""
 import os
+import sys
 from pathlib import Path
 
-# Base project paths
+# Base project paths: code, UI and bundled assets (read-only once installed)
 BASE_DIR = Path(__file__).resolve().parent.parent
 APP_DIR = BASE_DIR / "app"
-DATA_DIR = BASE_DIR / "data"
+
+
+def _user_home() -> Path:
+    """Where the app writes runs, chat memory, generated scripts and .env.
+
+    A source checkout writes next to the code, as before. An installed copy (the RPM's /opt, the
+    Windows .exe, any folder the user cannot write) uses a per-user folder instead:
+    %LOCALAPPDATA%\\LiquidLAMMPS on Windows, $XDG_DATA_HOME/liquidlammps (~/.local/share) elsewhere.
+    LIQUIDLAMMPS_HOME overrides both.
+    """
+    env = os.getenv("LIQUIDLAMMPS_HOME", "").strip()
+    if env:
+        return Path(env).expanduser()
+    if not getattr(sys, "frozen", False) and os.access(BASE_DIR, os.W_OK):
+        return BASE_DIR
+    if os.name == "nt":
+        return Path(os.getenv("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "LiquidLAMMPS"
+    return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "liquidlammps"
+
+
+USER_DIR = _user_home()
+DATA_DIR = USER_DIR / "data"
 DOCS_DIR = DATA_DIR / "docs"
 EXAMPLES_DIR = DATA_DIR / "examples"
 INDEX_DIR = DATA_DIR / "index"
-SIMULATIONS_DIR = BASE_DIR / "simulations"
+SIMULATIONS_DIR = USER_DIR / "simulations"
 GENERATED_DIR = SIMULATIONS_DIR / "generated"
 RUNS_DIR = SIMULATIONS_DIR / "runs"
+CONFIGS_DIR = SIMULATIONS_DIR / "configs"  # generated active-liquid starting states
 DB_PATH = DATA_DIR / "memory.db"
-ENV_FILE = BASE_DIR / ".env"
+ENV_FILE = USER_DIR / ".env"
 
 # Ensure all runtime and persistence directories exist
 for p in [DOCS_DIR, EXAMPLES_DIR, INDEX_DIR, GENERATED_DIR, RUNS_DIR]:

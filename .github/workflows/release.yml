@@ -1,0 +1,102 @@
+# Builds the Windows installer (.exe) and the Linux RPM, and attaches them to a GitHub release.
+# Push a tag such as v0.1.0, or run it by hand (Actions → Release → Run workflow) to get the files as
+# workflow artifacts without a release.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version number (digits and dots)"
+        default: "0.1.0"
+
+permissions:
+  contents: write
+
+env:
+  VERSION: ${{ github.event_name == 'push' && github.ref_name || inputs.version }}
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Version
+        shell: bash
+        run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - name: Install build tools
+        run: python -m pip install --upgrade pip pyinstaller pywebview
+      - name: Smoke test (server answers on Windows)
+        run: >
+          python -c "from app.desktop.webview_app import start_server; import urllib.request;
+          h, u = start_server(); r = urllib.request.urlopen(u); print(u, r.status); assert r.status == 200; h.shutdown()"
+      - name: Build the app folder (PyInstaller)
+        run: python -m PyInstaller --noconfirm --clean packaging/windows/liquidlammps.spec
+      - name: Portable zip
+        shell: pwsh
+        run: Compress-Archive -Path dist/LiquidLAMMPS -DestinationPath "dist/LiquidLAMMPS-$env:V-windows-portable.zip"
+      - name: Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DAppVersion=$env:V" packaging\windows\installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/LiquidLAMMPS-Setup-*.exe
+            dist/LiquidLAMMPS-*-windows-portable.zip
+
+  rpm:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - name: Tools
+        run: dnf install -y rpm-build python3 tar gzip
+      - uses: actions/checkout@v4
+      - name: Version
+        run: echo "V=${VERSION#v}" >> "$GITHUB_ENV"
+      - name: Source tarball
+        run: |
+          mkdir -p ~/rpmbuild/SOURCES
+          tar czf ~/rpmbuild/SOURCES/liquidlammps-$V.tar.gz --exclude=./.git --exclude=./.github \
+              --transform "s,^\.,liquidlammps-$V," .
+      - name: Build the RPM
+        run: rpmbuild -bb --define "app_version $V" packaging/rpm/liquidlammps.spec
+      - name: Install and check it
+        run: |
+          dnf install -y ~/rpmbuild/RPMS/noarch/liquidlammps-$V-*.rpm
+          liquidlammps --check
+          cd /tmp && python3 -c "import sys; sys.path.insert(0, '/usr/share/liquidlammps'); \
+            from app import config; print('user data:', config.USER_DIR); \
+            from app.desktop.webview_app import start_server; import urllib.request; \
+            h, u = start_server(); print(u, urllib.request.urlopen(u).status); h.shutdown()"
+          mkdir -p dist && cp ~/rpmbuild/RPMS/noarch/liquidlammps-$V-*.rpm dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm
+          path: dist/*.rpm
+
+  release:
+    if: github.event_name == 'push'
+    needs: [windows, rpm]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -la out
+          gh release create "$GITHUB_REF_NAME" out/* --repo "$GITHUB_REPOSITORY" --title "LiquidLAMMPS $GITHUB_REF_NAME" \
+            --notes "Windows installer (.exe), portable Windows zip and Fedora/RHEL RPM. LAMMPS itself is not included: install it separately (conda-forge \`lammps\`, or your distribution) and the app finds \`lmp\`."
