@@ -11,7 +11,7 @@ APP_DIR = BASE_DIR / "app"
 def _user_home() -> Path:
     """Where the app writes runs, chat memory, generated scripts and .env.
 
-    A source checkout writes next to the code, as before. An installed copy (the RPM's /opt, the
+    A source checkout writes next to the code, as before. An installed copy (the RPM in /usr/share, the
     Windows .exe, any folder the user cannot write) uses a per-user folder instead:
     %LOCALAPPDATA%\\LiquidLAMMPS on Windows, $XDG_DATA_HOME/liquidlammps (~/.local/share) elsewhere.
     LIQUIDLAMMPS_HOME overrides both.
@@ -19,7 +19,8 @@ def _user_home() -> Path:
     env = os.getenv("LIQUIDLAMMPS_HOME", "").strip()
     if env:
         return Path(env).expanduser()
-    if not getattr(sys, "frozen", False) and os.access(BASE_DIR, os.W_OK):
+    installed = str(BASE_DIR).startswith(("/usr/", "/opt/"))   # RPM and other system installs
+    if not getattr(sys, "frozen", False) and not installed and os.access(BASE_DIR, os.W_OK):
         return BASE_DIR
     if os.name == "nt":
         return Path(os.getenv("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "LiquidLAMMPS"
