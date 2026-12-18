@@ -205,9 +205,13 @@ class TestRunnerSafety(unittest.TestCase):
 
     def test_timeout_kills_a_hung_process(self):
         import app.lammps.runner as runner_mod
-        fake = self.tmp / "fake_lmp"
-        fake.write_text("#!/bin/sh\necho started\nsleep 60\n", encoding="utf-8")
-        fake.chmod(0o755)
+        if os.name == "nt":   # a batch file stands in for lmp.exe; ping waits ~60 s
+            fake = self.tmp / "fake_lmp.cmd"
+            fake.write_text("@echo started\r\n@ping -n 60 127.0.0.1 >nul\r\n", encoding="utf-8")
+        else:
+            fake = self.tmp / "fake_lmp"
+            fake.write_text("#!/bin/sh\necho started\nsleep 60\n", encoding="utf-8")
+            fake.chmod(0o755)
         script = self.tmp / "x.in"
         script.write_text("units lj\nrun 10\n", encoding="utf-8")
         original = runner_mod.EXECUTION_TIMEOUT_SECONDS

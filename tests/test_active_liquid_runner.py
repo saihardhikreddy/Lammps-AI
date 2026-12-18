@@ -203,7 +203,7 @@ class TestRealActiveLiquidRun(_TmpRuns):
         res = SimulationRunner().run_active_liquid(GOOD, run_id="liq_real", sync=True)
         self.assertEqual(res["status"], "completed", res.get("error"))
         self.assertFalse(res["is_synthetic"])
-        self.assertTrue(res["engine"].startswith("Local Binary"))
+        self.assertTrue(res["engine"].startswith(("Local Binary", "WSL2 Ubuntu")), res["engine"])
         d = self.runs / "liq_real"
         self.assertTrue((d / "final.activeliquid.data").exists())
         self.assertTrue((d / "dump.activeliquid.lammpstrj").exists())

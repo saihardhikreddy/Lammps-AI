@@ -432,6 +432,12 @@ async function fetchSystemStatus() {
                 : "GPU (not found)";
             gpuOpt.title = data.gpu.available ? `KOKKOS ${data.gpu.api}: ${data.gpu.executable}` : (data.gpu.reason || "");
         }
+        const engineLabel = document.getElementById("chat-engine-label");
+        if (engineLabel) {
+            engineLabel.textContent = data.llm_available
+                ? `${data.llm_model} · validated templates for scripts`
+                : "Offline · validated templates and LAMMPS docs";
+        }
         if (statusText) {
             if (data.gemini_ready) {
                 statusText.innerText = `● Gemini Online (${data.gemini_model || "gemini-2.5-flash"})`;
@@ -441,6 +447,11 @@ async function fetchSystemStatus() {
                 statusText.innerText = `● LLM Online (${data.llm_model})`;
                 statusText.style.color = "#34d399";
                 if (statusDot) statusDot.style.background = "#34d399";
+            } else if (data.gemini_key_set && data.gemini_sdk_installed === false) {
+                statusText.innerText = "⚠️ Gemini package missing · offline answers";
+                statusText.title = "A key is set, but google-genai is not installed: pip install -r requirements-gemini.txt";
+                statusText.style.color = "#fbbf24";
+                if (statusDot) statusDot.style.background = "#fbbf24";
             } else {
                 statusText.innerText = "⚠️ Gemini Key Needed";
                 statusText.style.color = "#fbbf24";

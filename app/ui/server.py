@@ -51,6 +51,18 @@ MIME_TYPES = {
 }
 
 
+class _NullWriter:
+    """Swallows the body of a HEAD response after the headers have gone out."""
+    def __init__(self, raw):
+        self._raw = raw
+
+    def write(self, data):
+        return len(data)
+
+    def flush(self):
+        self._raw.flush()
+
+
 class LAMMPSRequestHandler(BaseHTTPRequestHandler):
     """Zero-dependency HTTP request handler for LAMMPS Research Assistant."""
 
@@ -111,6 +123,16 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
     # ── GET REQUESTS ─────────────────────────────────────────────────────────
+
+    def do_HEAD(self):
+        """Same status and headers as GET, no body (link checkers and preview tools send HEAD)."""
+        self._head_only = True
+        self.do_GET()
+
+    def end_headers(self):
+        super().end_headers()
+        if getattr(self, "_head_only", False):
+            self.wfile = _NullWriter(self.wfile)
 
     def do_GET(self):
         if not self._validate_origin():
@@ -268,10 +290,13 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         # 1. Chatbot Endpoint
         if path in ("/api/chat", "/chat"):
             user_prompt = data.get("message") or data.get("prompt") or data.get("input_text") or ""
+            conv = data.get("conversation_id")
+            if not isinstance(user_prompt, str) or (conv is not None and not isinstance(conv, str)):
+                self._send_error_json("message and conversation_id must be text", 400)
+                return
             if data.get("api_key"):
                 router.set_gemini_api_key(data["api_key"])
-            conv_id = data.get("conversation_id")
-            res = router.process_message(conv_id, user_prompt)
+            res = router.process_message(conv, user_prompt)
             self._send_json(res)
             return
 
@@ -369,8 +394,12 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
         # 4. API Key Configuration
         if path == "/api/key/set":
-            key = data.get("api_key", "").strip()
+            key = data.get("api_key", "")
             model = data.get("model", "gemini-2.5-flash")
+            if not isinstance(key, str) or not isinstance(model, str):
+                self._send_error_json("api_key and model must be text", 400)
+                return
+            key = key.strip()
             if not key or len(key) < 10:
                 self._send_error_json("Invalid API key format", 400)
                 return
@@ -384,7 +413,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                 pass
             self._send_json({
                 "success": True,
-                "gemini_ready": True,
+                "gemini_ready": router.gemini_client.is_available(),
                 "model": router.gemini_client.model_name,
                 "message": f"Gemini API key updated with model {router.gemini_client.model_name}."
             })
@@ -393,6 +422,9 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         # 5. Conversation Multi-turn History
         if path == "/api/history":
             conv_id = data.get("conversation_id")
+            if conv_id is not None and not isinstance(conv_id, str):
+                self._send_error_json("conversation_id must be text", 400)
+                return
             history = router.memory.get_conversation_history(conv_id) if conv_id else []
             self._send_json({"history": history})
             return
@@ -440,13 +472,15 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
     def _handle_get_status(self, refresh: bool = False):
         detection = detect_lammps(force_refresh=refresh)
-        gemini_active = router.gemini_client.is_configured()
+        gemini_active = router.gemini_client.is_available()   # key set AND google-genai importable
         local_active = router.local_llm.is_available()
 
         self._send_json({
             "framework": "Python Standard Library (ThreadingHTTPServer)",
             "lammps": detection,
             "gemini_ready": gemini_active,
+            "gemini_key_set": router.gemini_client.is_configured(),
+            "gemini_sdk_installed": router.gemini_client.sdk_installed(),
             "gemini_model": router.gemini_client.model_name,
             "llm_available": gemini_active or local_active,
             "llm_model": (f"Gemini ({router.gemini_client.model_name})" if gemini_active else (router.local_llm.model_name if local_active else None)),

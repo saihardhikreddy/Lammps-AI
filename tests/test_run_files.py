@@ -66,7 +66,10 @@ class TestWriters(unittest.TestCase):
         (self.dir / "sub").mkdir(exist_ok=True)
         link = self.dir / "link.txt"
         if not link.exists():
-            os.symlink("/etc/hostname", link)
+            try:
+                os.symlink("/etc/hostname", link)
+            except OSError:   # Windows without Developer Mode cannot make symlinks; the rest still runs
+                pass
 
     def tearDown(self):
         shutil.rmtree(self.dir, ignore_errors=True)

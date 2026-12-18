@@ -41,9 +41,18 @@ class CloudGeminiClient:
             return False
         return len(self.api_key) > 10
 
+    @staticmethod
+    def sdk_installed() -> bool:
+        """Is the google-genai package importable (it is optional: requirements-gemini.txt)?"""
+        import importlib.util
+        try:
+            return importlib.util.find_spec("google.genai") is not None
+        except (ImportError, ValueError):
+            return False
+
     def is_available(self) -> bool:
-        """Returns True if the client has an API key configured."""
-        return self.is_configured()
+        """True only when a key is configured AND the Gemini package is installed."""
+        return self.is_configured() and self.sdk_installed()
 
     def _get_client(self):
         """Initializes or returns the google.genai Client."""
@@ -76,6 +85,11 @@ class CloudGeminiClient:
         extracted_params: Optional[Dict[str, Any]] = None
     ) -> Tuple[Optional[str], Optional[str]]:
         """Invokes Cloud Gemini with structured liquid-state physics prompt and returns (response_text, error_message)."""
+        if self.is_configured() and not self.sdk_installed():
+            err = ("The Gemini package (google-genai) is not installed in this copy of the app. "
+                   "Install it with: pip install -r requirements-gemini.txt")
+            self.last_error = err
+            return None, err
         if not self.is_configured():
             err = (
                 "Gemini API key is not configured. "

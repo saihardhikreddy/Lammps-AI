@@ -56,17 +56,17 @@ class TestActiveLiquid2D(unittest.TestCase):
     def test_incomplete_trailing_frame_withheld_then_picked_up(self):
         full = active_liquid_frame(100, [(1.0, 2.0), (3.0, 4.0)]) + active_liquid_frame(200, [(1.1, 2.1), (3.1, 4.1)])
         cut = full.rindex("\n2 1 ")  # second frame missing its last atom line
-        self.dump.write_text(full[:cut + 1], encoding="utf-8")
+        self.dump.write_text(full[:cut + 1], encoding="utf-8", newline="\n")  # byte offsets assume LF, as LAMMPS writes
         frames, off = parse_dump_frames(self.dump, 0, columns=("id", "x"))
         self.assertEqual([f["timestep"] for f in frames], [100])
         self.assertEqual(off, len(active_liquid_frame(100, [(1.0, 2.0), (3.0, 4.0)]).encode()))
         # a half-written line (no newline yet) must not be taken as complete
-        with open(self.dump, "a", encoding="utf-8") as f:
+        with open(self.dump, "a", encoding="utf-8", newline="\n") as f:
             f.write(full[cut + 1:-5])
         frames, off2 = parse_dump_frames(self.dump, off, columns=("id", "x"))
         self.assertEqual(frames, [])
         self.assertEqual(off2, off)
-        with open(self.dump, "a", encoding="utf-8") as f:
+        with open(self.dump, "a", encoding="utf-8", newline="\n") as f:
             f.write(full[-5:])
         frames, off3 = parse_dump_frames(self.dump, off, columns=("id", "x"))
         self.assertEqual([f["timestep"] for f in frames], [200])

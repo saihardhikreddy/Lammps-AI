@@ -86,7 +86,8 @@ def validate(fields: Any) -> Dict[str, Any]:
         else:
             values[f["name"]] = int(x) if f["type"] == "int" else x
     box = [values.get(a) for a in ("lx", "ly", "lz")]
-    if any(b is not None for b in box) and not all(b is not None for b in box):
+    given = [a for a in ("lx", "ly", "lz") if fields.get(a) not in (None, "")]
+    if given and len(given) < 3 and not any(a in errors for a in ("lx", "ly", "lz")):
         errors["lx"] = "give all three box lengths, or none"
     return {"ok": not errors, "values": values, "errors": errors}
 

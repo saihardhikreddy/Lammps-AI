@@ -123,7 +123,7 @@ class TestActiveLiquidEndpoints(unittest.TestCase):
         self.assertEqual(handshake["mode"], "active_liquid")
         self.assertFalse(handshake["is_synthetic"])
         self.assertEqual(done["status"], "completed", done.get("error"))
-        self.assertTrue(done["engine"].startswith("Local Binary"))
+        self.assertTrue(done["engine"].startswith(("Local Binary", "WSL2 Ubuntu")), done["engine"])
         self.assertEqual(verlet, 2)
         self.assertGreaterEqual(len(eq_rows), 20)  # thermo rows during equilibration (every 1000 of 20000)
         self.assertGreaterEqual(frames, 49)

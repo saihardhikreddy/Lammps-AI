@@ -32,7 +32,8 @@ class SimulationParameters:
         return asdict(self)
 
 
-_LEN = r"(\d+(?:\.\d+)?)"
+# Exponents count ("1e3 A" is 1000 A, not 1 followed by junk); a minus sign is not dropped silently
+_LEN = r"(?<![-\d.])(\d+(?:\.\d+)?(?:e[+-]?\d+)?)(?![\d.])"
 _UNIT = r"(?:\s*(å|angstroms?|ang\b|a\b|nm\b|nanometers?|nanometres?|sigma|σ))?"
 
 
@@ -61,6 +62,10 @@ def parse_box(lower: str) -> Tuple[Optional[List[float]], Optional[str]]:
         L = float(m.group(1))
         return [L, L, L], _unit(m.group(2))
     return None, None
+
+
+def atom_count_given(lower: str) -> bool:
+    return bool(re.search(r'\b\d[\d.,]*\s*k?\s*(?:atoms|particles|molecules)\b|\bn\s*=\s*\d', lower))
 
 
 class IntentExtractor:
@@ -169,7 +174,7 @@ class IntentExtractor:
 
         # Atom count (e.g., "5000 atoms", "32000 particles", "N=10000")
         atom_count = None
-        atom_match = re.search(r'\b(\d+(?:\.\d+)?)\s*(k)?\s*(?:atoms|particles|molecules)\b|\bn\s*=\s*(\d+)\b', lower)
+        atom_match = re.search(r'(?<![-\d.])\b(\d+(?:\.\d+)?)\s*(k)?\s*(?:atoms|particles|molecules)\b|\bn\s*=\s*(\d+)\b', lower)
         if atom_match:
             if atom_match.group(3):
                 atom_count = int(atom_match.group(3))
@@ -239,9 +244,14 @@ class IntentExtractor:
             or bool(re.search(r'\b(write|need|want|give|make|provide|prepare|get)\b.*?\bscript\b', lower))
             or ("script" in lower and (params.material is not None or any(m in lower for m in ["liquid", "fluid", "metal", "molten", "water", "argon", "copper", "aluminum", "nickel", "iron", "lj"])))
             # "Calculate the diffusion coefficient of liquid argon at 85 K" is a request to run one
-            or (bool(re.search(r'\b(calculate|compute|measure|estimate|determine|obtain|run)\b', lower))
+            or (bool(re.search(r'\b(calculate|compute|measure|estimate|determine|obtain|run|make|set\s*up|setup|start|prepare)\b', lower))
                 and params.material is not None
                 and not re.search(r'^\s*(how|what|why|which|explain)\b', lower))
+            # A bare specification ("LJ fluid 500 atoms", "water 2k atoms") asks for a script too
+            or (params.material is not None
+                and (atom_count_given(lower) or params.box is not None or params.user_temperature_specified)
+                and not re.search(r'^\s*(how|what|why|which|explain|is|are|does|do|can)\b', lower)
+                and "?" not in lower)
         ):
             intent = "GENERATE_SCRIPT"
         elif any(w in lower for w in ["did temperature stabilize", "what is final energy", "analyze output", "parse log", "highest temperature", "thermo output"]):
