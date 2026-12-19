@@ -180,9 +180,9 @@ if(FINE){
     for(let i=0;i<9;i++){const an=-Math.PI*(.12+.76*Math.random()),s=2+Math.random()*3.2;emit({x:e.clientX,y:e.clientY,vx:Math.cos(an)*s,vy:Math.sin(an)*s,g:.2,r:1.3+Math.random()*2.4,t:0,life:.75})}});
   document.addEventListener('pointerover',e=>{
     const t=e.target.closest?e.target:null;if(!t)return;
-    M.hide=!!t.closest('input,textarea,select');pt.classList.toggle('off',M.hide);
+    M.hide=!!t.closest('input,textarea,select,a,button,.chip,[role=tab],[role=slider],.btn');pt.classList.toggle('off',M.hide);
     const c=t.closest('a,button,.chip,[role=tab],[role=slider]');
-    M.dock=c&&c.getBoundingClientRect().width<460?c:null;wakeFx()});
+    M.dock=null;wakeFx()});
   document.addEventListener('pointerleave',()=>{M.seen=false;pt.classList.add('off')});
 }
 
