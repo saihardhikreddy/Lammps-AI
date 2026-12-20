@@ -152,6 +152,23 @@ def cancel_run(run_id: str, grace_seconds: float = CANCEL_GRACE_SECONDS) -> Dict
     return {"success": True, "status": "cancelled"}
 
 
+def drop_pair_coeffs(text: str) -> str:
+    """Copy of a data file without its Pair Coeffs section.
+
+    LAMMPS write_data adds `Pair Coeffs # lj/cut`; read_data then needs a pair_style first, which the
+    active-liquid script defines only afterwards ("Must define pair_style before Pair Coeffs"). The
+    script sets `pair_coeff * *` itself, so the section has no effect on the run.
+    """
+    out, skipping = [], False
+    for line in text.split("\n"):
+        head = line.split("#", 1)[0].strip()
+        if head and not head[0].isdigit() and head[0] not in "+-.":
+            skipping = head.split() == ["Pair", "Coeffs"]
+        if not skipping:
+            out.append(line)
+    return "\n".join(out)
+
+
 def zero_z_data_copy(text: str) -> str:
     """Copy of a 2D data file with the z coordinate of every Atoms line set to 0.
 
@@ -516,10 +533,9 @@ class SimulationRunner:
             return {"success": False, "error": pre["error"], "missing_packages": pre.get("missing_packages", [])}
 
         assets = active_liquid_params.ASSETS_DIR
-        original = (assets / active_liquid_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
-        app_text = build_app_script(original)
-        if values.get("rot_noise"):
-            app_text = add_rotational_noise(app_text)  # opt-in; changes the dynamics
+        original = active_liquid_params.original_script_text(values)
+        # opt-in edits (rotational noise, timestep) change the dynamics; without them only output control
+        app_text = active_liquid_params.derive_script(original, values)
 
         # Sandbox: helper lists unchanged, data file as a z = 0 run copy, derived script
         work_dir.mkdir(parents=True, exist_ok=True)
@@ -527,7 +543,7 @@ class SimulationRunner:
             shutil.copy2(assets / name, work_dir / name)
         data_src = active_liquid_params.data_path(values["input"])
         data_text = data_src.read_text(encoding="utf-8")
-        data_copy = zero_z_data_copy(data_text)
+        data_copy = zero_z_data_copy(drop_pair_coeffs(data_text))
         data_name = values["input"] + ".z0" if data_copy != data_text else values["input"]
         (work_dir / data_name).write_text(data_copy, encoding="utf-8")
         script_path = work_dir / APP_SCRIPT_NAME
@@ -543,11 +559,14 @@ class SimulationRunner:
         script_sha = hashlib.sha256(app_text.encode("utf-8")).hexdigest()
         (work_dir / "params.json").write_text(active_liquid_params.params_record(values, script_sha, {
             "original_sha256": hashlib.sha256(original.encode("utf-8")).hexdigest(),
-            "model": ("reference model + optional rotational noise (dynamics changed)" if values.get("rot_noise")
-                      else "reference model (dynamics unchanged)"),
+            "model": ("reference model" + (" + optional rotational noise" if values.get("rot_noise") else "")
+                      + (f" + timestep {values['timestep']:g}" if values.get("timestep") else "")
+                      + (" (dynamics changed)" if values.get("rot_noise") or values.get("timestep")
+                         else " (dynamics unchanged)")),
             "input_asset": values["input"], "input_run_copy": data_name,
             "input_info": active_liquid_params.data_info(values["input"]),
             "input_run_copy_note": ("z coordinate set to 0 (2D; LAMMPS rejects non-zero z in 2D data files)"
+                                    " and any Pair Coeffs section left out (the script sets pair_coeff itself)"
                                     if data_name != values["input"] else "unchanged copy"),
             "command": cmd[1:], "estimates": checked["estimates"]}) + "\n", encoding="utf-8")
 

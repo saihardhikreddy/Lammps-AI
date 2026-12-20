@@ -117,9 +117,9 @@ class TestGenerate(unittest.TestCase):
 
     def test_generated_file_becomes_a_data_choice(self):
         with mock.patch("app.config.CONFIGS_DIR", self.dir):
-            self.assertEqual(lp.data_files(), ["mips.ss.1000.2026"])
+            self.assertEqual(lp.data_files(), ["mips.ss.1000.2026", "input.file"])
             a = cfg.generate({"n_atoms": 200, "phi": 0.3, "seed": 2}, self.dir)
-            self.assertEqual(lp.data_files(), ["mips.ss.1000.2026", a["name"]])
+            self.assertEqual(lp.data_files(), ["mips.ss.1000.2026", "input.file", a["name"]])
             self.assertEqual(lp.data_path(a["name"]), self.dir / a["name"])
             self.assertIsNone(lp.data_path("../../.env"))
             checked = lp.validate({"input": a["name"], "nprod": 10000, "dump_every": 1000})

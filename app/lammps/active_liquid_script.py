@@ -24,14 +24,22 @@ ORIGINAL_NPROD = 100000
 ORIGINAL_DUMP_EVERY = 50
 ORIGINAL_THERMO_EVERY = 100
 
-HEADER = [
-    "# ---- added by Local LAMMPS Research Assistant (output control only) ----",
-    f"variable nequil       index {ORIGINAL_NEQUIL}",
-    f"variable nprod        index {ORIGINAL_NPROD}",
-    f"variable dump_every   index {ORIGINAL_DUMP_EVERY}",
-    f"variable thermo_every index {ORIGINAL_THERMO_EVERY}",
-    "# -------------------------------------------------------------------------",
-]
+
+
+def header(nequil: int = ORIGINAL_NEQUIL, nprod: int = ORIGINAL_NPROD, dump_every: int = ORIGINAL_DUMP_EVERY,
+           thermo_every: int = ORIGINAL_THERMO_EVERY) -> List[str]:
+    """The marked header; its index defaults are the script's own values, so no -var means no change."""
+    return [
+        "# ---- added by Local LAMMPS Research Assistant (output control only) ----",
+        f"variable nequil       index {nequil}",
+        f"variable nprod        index {nprod}",
+        f"variable dump_every   index {dump_every}",
+        f"variable thermo_every index {thermo_every}",
+        "# -------------------------------------------------------------------------",
+    ]
+
+
+HEADER = header()
 LIVE_THERMO_MARK = "# ---- added by Local LAMMPS Research Assistant: thermo output during equilibration (output only) ----"
 LIVE_THERMO_END = "# ---- end of added lines ----"
 
@@ -63,18 +71,23 @@ def _replace_once(lines: List[str], what: str, pattern: str, repl: Callable[[re.
     return i
 
 
-def build_app_script(original_text: str) -> str:
-    """Return the text of in.activeliquid.app derived from the original script text."""
+def build_app_script(original_text: str, nequil: int = ORIGINAL_NEQUIL, nprod: int = ORIGINAL_NPROD,
+                     dump_every: int = ORIGINAL_DUMP_EVERY, thermo_every: int = ORIGINAL_THERMO_EVERY) -> str:
+    """Return the text of in.activeliquid.app derived from the original script text.
+
+    nequil, nprod, dump_every and thermo_every are the values written in that original script (the
+    defaults are those of in.activeliquid); the other reference script has its own.
+    """
     lines = original_text.split("\n")
 
-    eq_idx = _replace_once(lines, f"'run {ORIGINAL_NEQUIL}'", rf"^(\s*run\s+){ORIGINAL_NEQUIL}(\s*)$",
+    eq_idx = _replace_once(lines, f"'run {nequil}'", rf"^(\s*run\s+){nequil}(\s*)$",
                            lambda m: m.group(1) + "${nequil}" + m.group(2))
-    _replace_once(lines, f"'run {ORIGINAL_NPROD}'", rf"^(\s*run\s+){ORIGINAL_NPROD}(\s*)$",
+    _replace_once(lines, f"'run {nprod}'", rf"^(\s*run\s+){nprod}(\s*)$",
                   lambda m: m.group(1) + "${nprod}" + m.group(2))
-    _replace_once(lines, f"dump_modify 'every {ORIGINAL_DUMP_EVERY}'",
-                  rf"^(\s*dump_modify\s.*\bevery\s+){ORIGINAL_DUMP_EVERY}(?=\s|$)",
+    _replace_once(lines, f"dump_modify 'every {dump_every}'",
+                  rf"^(\s*dump_modify\s.*\bevery\s+){dump_every}(?=\s|$)",
                   lambda m: m.group(1) + "${dump_every}")
-    _replace_once(lines, f"'thermo {ORIGINAL_THERMO_EVERY}'", rf"^(\s*thermo\s+){ORIGINAL_THERMO_EVERY}(\s*)$",
+    _replace_once(lines, f"'thermo {thermo_every}'", rf"^(\s*thermo\s+){thermo_every}(\s*)$",
                   lambda m: m.group(1) + "${thermo_every}" + m.group(2))
 
     styles = [l for l in lines if re.match(r"^\s*thermo_style\s+custom\s", _split(l)[0])]
@@ -86,7 +99,7 @@ def build_app_script(original_text: str) -> str:
     # Insert immediately before the equilibration run (line indices above are unchanged by now)
     lines[eq_idx:eq_idx] = [LIVE_THERMO_MARK, "thermo          ${thermo_every}", thermo_style, LIVE_THERMO_END]
 
-    return "\n".join(HEADER + lines)
+    return "\n".join(header(nequil, nprod, dump_every, thermo_every) + lines)
 
 
 def app_edit_lines(original_text: str, app_text: str) -> List[int]:
@@ -122,4 +135,41 @@ def add_rotational_noise(app_text: str) -> str:
                            lambda m: m.group(1) + "${rot_temp} ${rot_temp}" + m.group(2) + " omega yes" + m.group(3))
     for i in sorted((i_nve, i_lang), reverse=True):
         lines[i:i] = [ROT_NOISE_MARK]
+    return "\n".join(lines)
+
+
+# ── Compatibility: reset_timestep after the minimization (reference script B only) ──────────────
+# Script B runs `reset_timestep 0` after `minimize`, when `fix f5 ave/atom` already exists; LAMMPS
+# (2022 and later) stops with "Cannot reset timestep with time-dependent fix ave/atom defined".
+# Script A has the same line commented out (#reset_timestep 0); this applies that same edit to B.
+RESET_MARK = ("# ---- commented out by Local LAMMPS Research Assistant, as in reference script A "
+              "(LAMMPS refuses reset_timestep while fix ave/atom is defined) ----")
+
+
+def comment_reset_after_minimize(app_text: str) -> str:
+    """Comment out the one `reset_timestep 0` line that follows `minimize`."""
+    lines = app_text.split("\n")
+    mins = [i for i, l in enumerate(lines) if re.match(r"^\s*minimize\s", _split(l)[0])]
+    if len(mins) != 1:
+        raise ScriptDerivationError(f"expected exactly one 'minimize' line, found {len(mins)}")
+    after = [i for i, l in enumerate(lines) if i > mins[0] and re.match(r"^\s*reset_timestep\s+0\s*$", _split(l)[0])]
+    if len(after) != 1:
+        raise ScriptDerivationError(f"expected exactly one 'reset_timestep 0' after minimize, found {len(after)}")
+    i = after[0]
+    lines[i] = "#" + lines[i]
+    lines[i:i] = [RESET_MARK]
+    return "\n".join(lines)
+
+
+# ── Optional timestep (OFF by default; changes the dynamics) ─────────────────────────────────────
+TIMESTEP_MARK = ("# ---- OPTIONAL timestep, added by Local LAMMPS Research Assistant "
+                 "(changes the dynamics; off by default) ----")
+
+
+def set_timestep(app_text: str) -> str:
+    """Return app_text with the script's single `timestep X` line read from ${timestep} instead."""
+    lines = app_text.split("\n")
+    i = _replace_once(lines, "'timestep'", r"^(\s*timestep\s+)[0-9.eE+-]+(\s*)$",
+                      lambda m: m.group(1) + "${timestep}" + m.group(2))
+    lines[i:i] = [TIMESTEP_MARK]
     return "\n".join(lines)

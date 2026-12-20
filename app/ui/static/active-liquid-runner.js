@@ -69,13 +69,14 @@
           <div id="liq-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
         }
         if (e.type === "enum") {
+            const text = (c) => (e.name === "script" && (e.choice_info || {})[c]) ? e.choice_info[c].label : c;
             input = `<select id="${id}" class="input-glass w-full font-mono text-xs">` +
-                (e.choices || []).map((c) => `<option value="${escapeHtml(c)}"${c === e.default ? " selected" : ""}>${escapeHtml(c)}</option>`).join("") +
+                (e.choices || []).map((c) => `<option value="${escapeHtml(c)}"${c === e.default ? " selected" : ""}>${escapeHtml(text(c))}</option>`).join("") +
                 `</select>`;
         } else {
             const value = defaultText(e);
             input = `<input id="${id}" class="input-glass w-full font-mono text-xs" type="text" inputmode="decimal" spellcheck="false"
-                       value="${escapeHtml(value)}" placeholder="${e.default_confirmed || e.default !== null ? "" : (e.requires ? "e.g. 0.1" : "enter a value")}" aria-describedby="liq-e-${e.name}">`;
+                       value="${escapeHtml(value)}" placeholder="${e.optional ? "the script's own" : e.default_confirmed || e.default !== null ? "" : (e.requires ? "e.g. 0.1" : "enter a value")}" aria-describedby="liq-e-${e.name}">`;
         }
         const hasDefault = e.default !== null && e.default !== undefined;
         const unconfirmed = e.default_confirmed || e.requires ? "" : hasDefault
@@ -105,6 +106,26 @@
             : "";
     }
 
+    // The chosen reference script: what it is, and its own step counts and intervals in the form
+    function scriptInfo() {
+        return ((info && info.scripts) || {})[$("liq-f-script")?.value] || null;
+    }
+
+    function describeScript() {
+        const out = $("liq-i-script"), s = scriptInfo();
+        if (out) out.textContent = s ? `${s.help} Timestep ${s.timestep}.` : "";
+    }
+
+    function applyScriptDefaults() {
+        const s = scriptInfo();
+        if (!s || !s.defaults) return;
+        for (const [k, v] of Object.entries(s.defaults)) {
+            const el = $(`liq-f-${k}`);
+            if (el) el.value = String(v);
+        }
+        scheduleValidate();
+    }
+
     function buildForm() {
         const box = $("liq-fields");
         box.innerHTML = "";
@@ -119,7 +140,10 @@
         }
         $("liq-f-rot_noise")?.addEventListener("change", syncOptional);
         $("liq-f-input")?.addEventListener("change", describeInput);
+        $("liq-f-script")?.addEventListener("change", () => { applyScriptDefaults(); describeScript(); renderScript(); });
+        $("liq-f-timestep")?.addEventListener("input", renderScript);
         describeInput();
+        describeScript();
         syncOptional();
         scheduleValidate();
     }
@@ -127,6 +151,7 @@
     // Fields that only apply when their switch is on (d_r needs rot_noise) are hidden otherwise;
     // the derived-script view follows the switch
     function syncOptional() {
+        describeScript();
         for (const e of info.schema) {
             if (!e.requires) continue;
             const sw = $(`liq-f-${e.requires}`);
@@ -203,13 +228,13 @@
         const rows = [];
         if (est.v0 !== undefined) {
             rows.push(`v0 = a_force × damp / m ≈ <b>${fmt(est.v0)}</b> σ/τ → ${fmt(est.displacement_per_step)} σ per step ` +
-                `(limit ${info.max_step_displacement} σ at Δt = ${info.timestep})`);
+                `(limit ${info.max_step_displacement} σ at Δt = ${est.timestep ?? info.timestep})`);
         } else {
             rows.push(`v0 = a_force × damp / m: enter a_force and damp`);
         }
         if (est.frames !== undefined) {
             rows.push(`Dump frames ≈ <b>${est.frames}</b> (production steps / dump interval)`);
-            rows.push(`Estimated dump size ≈ <b>${(est.dump_bytes / 1e6).toFixed(1)} MB</b> (frames × ${est.n_atoms} atoms × 18 columns × ~12 bytes)`);
+            rows.push(`Estimated dump size ≈ <b>${(est.dump_bytes / 1e6).toFixed(1)} MB</b> (frames × ${est.n_atoms} atoms × ${(scriptInfo() || {}).dump_columns || 18} columns × ~12 bytes)`);
         }
         if (est.rot_temp !== undefined) {
             rows.push(`<span class="text-amber-200">Rotational noise ON:</span> D_r → Langevin T = <b>${fmt(est.rot_temp)}</b>, ` +
@@ -218,7 +243,7 @@
                 `thermal speed ≈ ${fmt(est.thermal_speed)} σ/τ (v0 unchanged)`);
         }
         if (est.total_steps !== undefined) {
-            rows.push(`Total MD steps: ${est.total_steps.toLocaleString()} (+ minimization) ≈ ${fmt(est.total_steps * info.timestep)} τ`);
+            rows.push(`Total MD steps: ${est.total_steps.toLocaleString()} (+ minimization) ≈ ${fmt(est.total_steps * (est.timestep ?? info.timestep))} τ`);
             if (est.runtime_seconds !== undefined) {
                 rows.push(`Expected run time on one core ≈ <b>${fmtDuration(est.runtime_seconds)}</b> ` +
                           `(measured 1.12×10⁻⁴ s per step per 1000 discs; your machine may differ)`);
@@ -236,10 +261,14 @@
     }
 
     function renderScript() {
-        $("liq-script-name").textContent = info.script_name;
-        const rot = !!$("liq-f-rot_noise")?.checked && info.script_rot_noise;
-        const edited = new Set(rot ? info.edited_lines_rot_noise : info.edited_lines);
-        $("liq-script").innerHTML = (rot ? info.script_rot_noise : info.script).split("\n").map((line, i) => {
+        const s = scriptInfo();
+        $("liq-script-name").textContent = info.script_name + (s ? `  (from ${$("liq-f-script").value})` : "");
+        const rot = !!$("liq-f-rot_noise")?.checked;
+        const dt = !!($("liq-f-timestep")?.value || "").trim();
+        const v = s && s.variants ? s.variants[`${+rot}${+dt}`] : null;
+        const text = v ? v.script : (rot && info.script_rot_noise ? info.script_rot_noise : info.script);
+        const edited = new Set(v ? v.edited_lines : (rot ? info.edited_lines_rot_noise : info.edited_lines));
+        $("liq-script").innerHTML = text.split("\n").map((line, i) => {
             const n = String(i + 1).padStart(3, " ");
             const cls = edited.has(i + 1) ? ' class="bg-amber-400/25 text-amber-100"' : "";
             return `<span${cls}><span class="text-gray-600 select-none">${n}  </span>${escapeHtml(line)}</span>`;
@@ -353,7 +382,7 @@
             run.progress = {
                 pct: 100 * done,
                 text: `${run.stage === "production" ? "Production" : "Equilibration"}: step ${(step - run.eqStartStep).toLocaleString()} / ${run.total.toLocaleString()} ` +
-                      `(${(100 * done).toFixed(1)}%), t = ${fmt((step - run.eqStartStep) * info.timestep)} τ`,
+                      `(${(100 * done).toFixed(1)}%), t = ${fmt((step - run.eqStartStep) * ((lastCheck && lastCheck.estimates.timestep) || info.timestep))} τ`,
             };
         }
         scheduleDraw();
@@ -850,4 +879,10 @@
         });
         ctx.stroke();
     }
+})();
+
+// The reference model is the Runner's main mode: open in it (the Generated script tab is one click away)
+(function () {
+    const start = () => { if (typeof window.setRunnerMode === "function") window.setRunnerMode("active"); };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

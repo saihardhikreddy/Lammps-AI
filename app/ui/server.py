@@ -642,6 +642,17 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
     def _handle_active_liquid_schema(self):
         original = (active_liquid_params.ASSETS_DIR / active_liquid_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
         app_text = build_app_script(original)
+        # every reference script, with and without the opt-in edits, for the read-only view
+        scripts = {}
+        for name in active_liquid_params.SCRIPTS:
+            orig = active_liquid_params.original_script_text({"script": name})
+            variants = {}
+            for rot in (False, True):
+                for dt in (False, True):
+                    text = active_liquid_params.derive_script(orig, {"script": name, "rot_noise": rot,
+                                                                     "timestep": 0.001 if dt else None})
+                    variants[f"{int(rot)}{int(dt)}"] = {"script": text, "edited_lines": app_edit_lines(orig, text)}
+            scripts[name] = {**active_liquid_params.SCRIPTS[name], "variants": variants}
         pre = runner.active_liquid_preflight()
         self._send_json({
             "schema": active_liquid_params.schema(),
@@ -655,6 +666,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "edited_lines_rot_noise": app_edit_lines(original, add_rotational_noise(app_text)),
             "preflight": {"ok": pre["ok"], "error": pre.get("error"), "missing_packages": pre.get("missing_packages", [])},
             "timestep": active_liquid_params.TIMESTEP,
+            "scripts": scripts,
             "frame_warning": active_liquid_params.FRAME_WARNING,
             "max_step_displacement": active_liquid_params.MAX_STEP_DISPLACEMENT,
             "gpu": accel.gpu_readiness(app_text),

@@ -10,7 +10,7 @@ ASSETS = Path(__file__).resolve().parent.parent / "app" / "assets" / "active_liq
 class TestActiveLiquidAssetIntegrity(unittest.TestCase):
     def test_manifest_lists_the_four_originals(self):
         manifest = json.loads((ASSETS / "MANIFEST.json").read_text(encoding="utf-8"))
-        self.assertEqual(sorted(manifest["files"]), sorted(["in.activeliquid", "mips.ss.1000.2026", "xlog.dt", "xl2"]))
+        self.assertEqual(sorted(manifest["files"]), sorted(["in.activeliquid", "in.activeliquid.long", "input.file", "mips.ss.1000.2026", "xlog.dt", "xl2"]))
 
     def test_originals_unchanged(self):
         manifest = json.loads((ASSETS / "MANIFEST.json").read_text(encoding="utf-8"))

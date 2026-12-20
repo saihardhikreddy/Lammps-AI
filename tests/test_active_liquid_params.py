@@ -37,7 +37,7 @@ class TestValidation(unittest.TestCase):
         res = lp.validate(GOOD)
         self.assertTrue(res["ok"], res["errors"])
         self.assertEqual(res["values"], {"a_force": 1.0, "damp": 1.0, "nequil": 500000, "nprod": 100000,
-                                         "dump_every": 1000, "thermo_every": 100, "input": "mips.ss.1000.2026",
+                                         "dump_every": 1000, "thermo_every": 100, "input": "mips.ss.1000.2026", "script": "in.activeliquid",
                                          "rot_noise": False})
 
     def test_rejections(self):

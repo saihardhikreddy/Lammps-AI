@@ -38,6 +38,7 @@ PHI_TOLERANCE = 0.01               # relative mismatch allowed when N, box and p
 # gen_: made by the generator below · user_: a data file the user supplied (see save_upload)
 NAME_RE = re.compile(r"^(gen|user)_[A-Za-z0-9_.-]{1,120}\.data$")
 UPLOAD_MAX_BYTES = 20_000_000
+UPLOAD_N_MAX = 100_000            # uploads may be larger than generated states (the 80 000-disc reference file)
 
 
 class ConfigError(ValueError):
@@ -287,7 +288,8 @@ def generated_files(configs_dir: Optional[Path] = None) -> List[str]:
 
 # ── a data file the user supplies ────────────────────────────────────────────
 
-_SECTIONS = {"Atoms": (11, 14), "Velocities": (7,), "Masses": (2,)}
+# Pair Coeffs is accepted (LAMMPS write_data adds it) but has no effect: the script sets pair_coeff * * itself
+_SECTIONS = {"Atoms": (11, 14), "Velocities": (7,), "Masses": (2,), "Pair Coeffs": (3, 4)}
 
 
 def check_upload(text: Any) -> Dict[str, Any]:
@@ -330,8 +332,8 @@ def check_upload(text: Any) -> Dict[str, Any]:
         i += 1
     if n is None:
         errors.append("The header has no 'N atoms' line.")
-    elif not N_MIN <= n <= N_MAX:
-        errors.append(f"N = {n} atoms: the model runs {N_MIN} to {N_MAX:,} discs.")
+    elif not N_MIN <= n <= UPLOAD_N_MAX:
+        errors.append(f"N = {n} atoms: the model runs {N_MIN} to {UPLOAD_N_MAX:,} discs.")
     if types is not None and types != 1:
         errors.append(f"{types} atom types: the script defines one type (mass 1, diameter 1), so use type 1 only.")
     for d in "xyz":
@@ -354,7 +356,7 @@ def check_upload(text: Any) -> Dict[str, Any]:
         if not head:
             continue
         if head not in _SECTIONS:
-            errors.append(f"Section '{head}' is not used by this model (allowed: Atoms, Velocities, Masses).")
+            errors.append(f"Section '{head}' is not used by this model (allowed: Atoms, Velocities, Masses, Pair Coeffs).")
             break
         if head in seen:
             errors.append(f"Section '{head}' appears twice.")

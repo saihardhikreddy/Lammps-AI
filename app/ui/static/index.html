@@ -552,8 +552,8 @@
             <div class="flex items-center gap-3 flex-wrap">
               <!-- Run mode: generated/loaded script (existing) or the active-liquid reference script -->
               <div class="flex items-center gap-1.5 text-xs font-mono" id="runner-mode-switch" role="tablist" aria-label="Run mode">
-                <button type="button" id="runner-mode-generated" class="pill-tab-btn active" onclick="setRunnerMode('generated')">Generated script</button>
-                <button type="button" id="runner-mode-active" class="pill-tab-btn" onclick="setRunnerMode('active')">Active matter</button>
+                <button type="button" id="runner-mode-active" class="pill-tab-btn active" onclick="setRunnerMode('active')">Reference model</button>
+                <button type="button" id="runner-mode-generated" class="pill-tab-btn" onclick="setRunnerMode('generated')">Generated script</button>
               </div>
               <!-- Engine for generated scripts: CPU build or the KOKKOS/CUDA GPU build -->
               <label id="runner-engine-wrap" class="flex items-center gap-1.5 text-xs font-mono" title="Auto uses the GPU only when every per-step style of the script has a GPU version and the system is large enough">
@@ -603,8 +603,10 @@
           <div id="liq-panel" class="hidden space-y-4 mb-4">
             <div id="liq-preflight" class="hidden p-3 rounded-lg border border-red-500/40 bg-red-950/30 text-xs font-mono text-red-200"></div>
             <div id="liq-engine-note" class="hidden text-[11px] font-mono text-gray-400"></div>
-            <p class="text-xs text-gray-400">Active matter (reference model): the reference <code>in.activeliquid</code> runs unmodified except for
-              the marked output-control lines in <code>in.activeliquid.app</code>. Requires a real LAMMPS binary with DIPOLE and BROWNIAN; there is no synthetic fallback in this mode.</p>
+            <p class="text-xs text-gray-400">Active matter (reference model): choose one of the two reference scripts (<code>in.activeliquid</code>, or the earlier
+              <code>in.activeliquid.long</code>) and a reference data file (<code>mips.ss.1000.2026</code>, 1000 discs, or
+              <code>input.file</code>, 80 000 discs), or a starting state of your own. The script runs unmodified except for the marked
+              lines in <code>in.activeliquid.app</code>. Requires a real LAMMPS binary with DIPOLE and BROWNIAN; there is no synthetic fallback in this mode.</p>
             <!-- Starting state: generate a data file with N discs, a box, positions and headings, or describe it in words -->
             <details id="liq-state-section" class="rounded-xl border border-white/10 bg-black/30">
               <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">

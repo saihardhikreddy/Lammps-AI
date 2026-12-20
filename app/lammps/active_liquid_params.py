@@ -16,7 +16,26 @@ from app.lammps import active_liquid_config
 from app.lammps.active_liquid_script import APP_SCRIPT_NAME
 
 ASSETS_DIR = APP_DIR / "assets" / "active_liquid"
-ORIGINAL_SCRIPT = "in.activeliquid"
+ORIGINAL_SCRIPT = "in.activeliquid"   # the main reference script (the default)
+# The reference scripts, each with the values written in it. build_app_script needs these to find the
+# lines it edits; the form starts from them when a script is chosen.
+SCRIPTS: Dict[str, Dict[str, Any]] = {
+    "in.activeliquid": {
+        "label": "Reference script A: dt 0.005, 500 000 + 100 000 steps",
+        "help": "The main reference script (in.activeliquid). Production run dumped every 50 steps.",
+        "timestep": 0.005, "nequil": 500_000, "nprod": 100_000, "dump_every": 50, "thermo_every": 100,
+        "dump_columns": 18,
+        # what the form starts from: the script's counts, with ~100 dump frames instead of 2000
+        "defaults": {"nequil": 500_000, "nprod": 100_000, "dump_every": 1000, "thermo_every": 100}},   # id type x y xs ys xu yu vx vy mux muy c_lstress[1,2,4] f_f5[1,2] c_peratom
+    "in.activeliquid.long": {
+        "label": "Reference script B: dt 0.001, 50 000 + 500 000 steps",
+        "help": "The earlier reference script (received as 'in (1).activeliquid'): a 5x smaller timestep, "
+                "a short equilibration and a long production run dumped every 50 000 steps; no unwrapped xu yu.",
+        "timestep": 0.001, "nequil": 50_000, "nprod": 500_000, "dump_every": 50_000, "thermo_every": 100,
+        "dump_columns": 16,
+        "comment_reset_after_minimize": True,   # needed on LAMMPS 2022+, see active_liquid_script
+        "defaults": {"nequil": 50_000, "nprod": 500_000, "dump_every": 5000, "thermo_every": 100}},
+}
 HELPER_FILES = ("xlog.dt", "xl2")  # opened by `variable ... file`; must exist in the run folder
 DEFAULT_INPUT = "mips.ss.1000.2026"
 
@@ -45,8 +64,9 @@ INT_RE = re.compile(r"^[+-]?\d+$")
 
 def reference_data_files() -> List[str]:
     """Data files among the reference assets."""
-    skip = {ORIGINAL_SCRIPT, "MANIFEST.json", *HELPER_FILES}
-    return sorted(p.name for p in ASSETS_DIR.iterdir() if p.is_file() and p.name not in skip)
+    skip = {*SCRIPTS, "MANIFEST.json", *HELPER_FILES}
+    names = sorted(p.name for p in ASSETS_DIR.iterdir() if p.is_file() and p.name not in skip)
+    return sorted(names, key=lambda n: n != DEFAULT_INPUT)   # the default first
 
 
 def data_files() -> List[str]:
@@ -79,6 +99,9 @@ def data_info(name: str) -> Optional[Dict[str, Any]]:
 
 
 SCHEMA: List[Dict[str, Any]] = [
+    {"name": "script", "type": "enum", "default": ORIGINAL_SCRIPT, "default_confirmed": True,
+     "label": "Reference script", "units": "",
+     "help": "Which of the two reference scripts to run. Choosing one fills in its own step counts and intervals."},
     {"name": "a_force", "type": "float", "min": 0.0, "min_exclusive": True, "max": 50.0,
      # Project default chosen by the user (tested value), not taken from the reference runs.
      "default": 1.0, "default_confirmed": False, "default_source": "project",
@@ -98,6 +121,12 @@ SCHEMA: List[Dict[str, Any]] = [
      "help": "Steps between dump frames. ~100 frames at nprod = 100 000. The reference script's value is 50."},
     {"name": "thermo_every", "type": "int", "min": 10, "max": 100_000, "default": 100, "default_confirmed": True,
      "label": "Thermo interval", "units": "steps", "help": "Steps between thermo lines in both runs."},
+    # Optional: empty = the chosen script's own timestep (no change to the script)
+    {"name": "timestep", "type": "float", "min": 0.0001, "max": 0.01, "default": None, "default_confirmed": True,
+     "optional": True, "optional_dynamics": True,
+     "label": "Timestep", "units": "LJ time (τ)",
+     "help": "Empty: the script's own (A: 0.005, B: 0.001). A value replaces the script's timestep line; "
+             "this changes the dynamics."},
     {"name": "input", "type": "enum", "default": DEFAULT_INPUT, "default_confirmed": True,
      "label": "Data file", "units": "", "help": "Starting state (read_data): the reference file or one made with "
      "'Starting state' below."},
@@ -118,7 +147,7 @@ _BY_NAME = {e["name"]: e for e in SCHEMA}
 
 # "Demo values" button: a full-length run (500 000 + 100 000 steps, 100 frames, ~70 s on one core here)
 # with the tested a_force = damp = 1.0. Kept separate from the defaults so either can change on its own.
-DEMO_VALUES: Dict[str, Any] = {"a_force": 1.0, "damp": 1.0, "nequil": 500_000, "nprod": 100_000,
+DEMO_VALUES: Dict[str, Any] = {"script": ORIGINAL_SCRIPT, "a_force": 1.0, "damp": 1.0, "nequil": 500_000, "nprod": 100_000,
                                "dump_every": 1000, "thermo_every": 100, "input": DEFAULT_INPUT, "rot_noise": False}
 
 
@@ -127,7 +156,10 @@ def schema() -> List[Dict[str, Any]]:
     out = []
     for e in SCHEMA:
         e = dict(e)
-        if e["type"] == "enum":
+        if e["name"] == "script":
+            e["choices"] = list(SCRIPTS)
+            e["choice_info"] = SCRIPTS
+        elif e["type"] == "enum":
             e["choices"] = data_files()
             e["choice_info"] = {c: data_info(c) for c in e["choices"]}
         out.append(e)
@@ -174,12 +206,21 @@ def _number(entry: Dict[str, Any], raw: Any):
     return x, None
 
 
+def script_info(values: Dict[str, Any]) -> Dict[str, Any]:
+    return SCRIPTS.get(values.get("script") or ORIGINAL_SCRIPT, SCRIPTS[ORIGINAL_SCRIPT])
+
+
+def timestep_of(values: Dict[str, Any]) -> float:
+    """The timestep the run uses: the optional override, else the chosen script's own."""
+    return values.get("timestep") or script_info(values)["timestep"]
+
+
 def estimates(values: Dict[str, Any]) -> Dict[str, Any]:
-    out: Dict[str, Any] = {}
+    out: Dict[str, Any] = {"timestep": timestep_of(values)}
     if values.get("a_force") is not None and values.get("damp") is not None:
         v0 = values["a_force"] * values["damp"] / MASS
         out["v0"] = v0
-        out["displacement_per_step"] = v0 * TIMESTEP
+        out["displacement_per_step"] = v0 * out["timestep"]
     info = data_info(values["input"]) if values.get("input") else None
     n_atoms = (info or {}).get("n_atoms") or N_ATOMS
     out["n_atoms"] = n_atoms
@@ -189,7 +230,7 @@ def estimates(values: Dict[str, Any]) -> Dict[str, Any]:
     if values.get("nprod") and values.get("dump_every"):
         frames = values["nprod"] // values["dump_every"]
         out["frames"] = frames
-        out["dump_bytes"] = frames * n_atoms * DUMP_COLUMNS * BYTES_PER_VALUE
+        out["dump_bytes"] = frames * n_atoms * script_info(values)["dump_columns"] * BYTES_PER_VALUE
     if values.get("nequil") and values.get("nprod"):
         out["total_steps"] = values["nequil"] + values["nprod"]
         out["runtime_seconds"] = out["total_steps"] * SECONDS_PER_STEP_PER_1000 * n_atoms / 1000
@@ -220,16 +261,20 @@ def validate(params: Any) -> Dict[str, Any]:
             errors[str(key)[:64]] = "unknown parameter"
 
     rot_on, _ = _bool(params.get("rot_noise", False))
+    chosen = params.get("script")
+    step_defaults = SCRIPTS[chosen]["defaults"] if isinstance(chosen, str) and chosen in SCRIPTS else {}
     for entry in SCHEMA:
         name = entry["name"]
         if entry.get("requires") and not rot_on:
             continue  # d_r is used (and checked) only when rotational noise is on
         if name not in params or params[name] in ("", None):
+            if entry.get("optional"):
+                continue  # e.g. timestep: empty keeps the script's own value
             if entry["default"] is None:
                 errors[name] = ("enter a value (needed when rotational noise is on)" if entry.get("requires")
                                 else "default unconfirmed. Enter a value.")
             else:
-                values[name] = entry["default"]
+                values[name] = step_defaults.get(name, entry["default"])
             continue
         raw = params[name]
         if entry["type"] == "bool":
@@ -238,6 +283,12 @@ def validate(params: Any) -> Dict[str, Any]:
                 errors[name] = err
             else:
                 values[name] = b
+            continue
+        if name == "script":
+            if not isinstance(raw, str) or raw not in SCRIPTS:
+                errors[name] = "choose one of the reference scripts"
+            else:
+                values[name] = raw
             continue
         if entry["type"] == "enum":
             if not isinstance(raw, str) or raw not in data_files():
@@ -254,7 +305,7 @@ def validate(params: Any) -> Dict[str, Any]:
     est = estimates(values)
     if "displacement_per_step" in est and est["displacement_per_step"] > MAX_STEP_DISPLACEMENT:
         errors["v0"] = (f"steady self-propulsion speed v0 = a_force × damp / m = {est['v0']:g} σ/τ moves a disc "
-                        f"{est['displacement_per_step']:g} σ per step (timestep {TIMESTEP}). More than "
+                        f"{est['displacement_per_step']:g} σ per step (timestep {est['timestep']:g}). More than "
                         f"{MAX_STEP_DISPLACEMENT} σ per step lets WCA discs (range 1.12 σ) jump into each other "
                         f"between force evaluations, so the run becomes unstable. Lower a_force or damp.")
     if est.get("frames", 0) > FRAME_WARNING:
@@ -273,6 +324,7 @@ def build_command(lmp: str, values: Dict[str, Any], input_name: Optional[str] = 
     (the run copy written into the sandbox). rot_temp is added only when rotational noise is on."""
     rot = (["-var", "rot_temp", _fmt(rot_temp(values["d_r"], values["damp"]))]
            if values.get("rot_noise") else [])
+    dt = ["-var", "timestep", _fmt(float(values["timestep"]))] if values.get("timestep") else []
     return [lmp, "-in", APP_SCRIPT_NAME,
             "-var", "input", input_name or values["input"],
             "-var", "a_force", _fmt(values["a_force"]),
@@ -283,11 +335,34 @@ def build_command(lmp: str, values: Dict[str, Any], input_name: Optional[str] = 
             "-var", "thermo_every", _fmt(values["thermo_every"]),
             "-var", "dumpfile", DUMP_FILE,
             "-var", "output", OUTPUT_FILE,
-            *rot,
+            *rot, *dt,
             "-log", LOG_FILE]
 
 
 def params_record(values: Dict[str, Any], script_sha256: str, extra: Optional[Dict[str, Any]] = None) -> str:
     """params.json content saved in the run folder."""
     return json.dumps({"mode": "active_liquid", "values": values,
-                       "script": APP_SCRIPT_NAME, "script_sha256": script_sha256, **(extra or {})}, indent=2)
+                       "script": APP_SCRIPT_NAME, "script_sha256": script_sha256,
+                       "original_script": values.get("script") or ORIGINAL_SCRIPT, **(extra or {})}, indent=2)
+
+
+def derive_script(original_text: str, values: Dict[str, Any]) -> str:
+    """The run copy of the chosen script with the opted-in edits (rotational noise, timestep)."""
+    from app.lammps.active_liquid_script import (build_app_script, add_rotational_noise, set_timestep,
+                                                 comment_reset_after_minimize)
+    info = script_info(values)
+    text = build_app_script(original_text, info["nequil"], info["nprod"], info["dump_every"], info["thermo_every"])
+    if info.get("comment_reset_after_minimize"):
+        text = comment_reset_after_minimize(text)
+    if values.get("rot_noise"):
+        text = add_rotational_noise(text)
+    if values.get("timestep"):
+        text = set_timestep(text)
+    return text
+
+
+def original_script_text(values: Dict[str, Any]) -> str:
+    name = values.get("script") or ORIGINAL_SCRIPT
+    if name not in SCRIPTS:
+        raise ValueError("unknown script")
+    return (ASSETS_DIR / name).read_text(encoding="utf-8")

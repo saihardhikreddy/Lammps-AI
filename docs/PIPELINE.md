@@ -148,14 +148,37 @@ After the run:
 
 ## 9. The active-matter model
 
-The second path runs a fixed reference script: 2D self-propelled discs, with atom_style hybrid
-dipole sphere and the BROWNIAN and DIPOLE packages. Its starting state is read with
-`read_data ${input}`.
+The second path runs the reference active-matter model, and it is the Runner's default mode: 2D
+self-propelled discs, with atom_style hybrid dipole sphere and the BROWNIAN and DIPOLE packages. The
+reference files sit unmodified in `app/assets/active_liquid/` (`MANIFEST.json` records their hashes):
 
-**Parameters** (`active_liquid_params.py`). The propulsion force `a_force`, damping `damp`,
-equilibration and production steps, dump and thermo intervals and the data file are all checked
-against a schema. Before the run, the user sees estimates: swim speed, displacement per step,
-packing fraction and run time.
+| File | What it is |
+|---|---|
+| `in.activeliquid` | Reference script A (the default): timestep 0.005, 500 000 + 100 000 steps |
+| `in.activeliquid.long` | Reference script B, the earlier version: timestep 0.001, 50 000 + 500 000 steps |
+| `mips.ss.1000.2026` | Starting state, 1000 discs, φ ≈ 0.34 (the default) |
+| `input.file` | Starting state, 80 000 discs, φ ≈ 0.34 |
+| `xl2`, `xlog.dt` | Helper lists the scripts read with `variable ... file` |
+
+Each run works on copies in its own folder. The copy of the script (`in.activeliquid.app`) differs only
+in marked lines:
+- run lengths and output intervals as `${...}` variables, whose defaults are the script's own values;
+- optional rotational noise, or a different timestep, when the user asks for them;
+- for script B, the `reset_timestep 0` after the minimization is commented out, as script A already
+  has it, because current LAMMPS refuses it while `fix ave/atom` is defined.
+
+The copy of the data file has z = 0 (LAMMPS rejects non-zero z in 2D) and no `Pair Coeffs` section
+(the script sets `pair_coeff` itself).
+
+**Parameters** (`active_liquid_params.py`):
+- which reference script; choosing one fills in its step counts and intervals;
+- the propulsion force `a_force` and damping `damp`;
+- equilibration and production steps, dump and thermo intervals;
+- the timestep (empty: the script's own);
+- the data file.
+
+All of them are checked against a schema. Before the run, the user sees estimates: swim speed,
+displacement per step, packing fraction and run time.
 
 **Starting state.** Three ways to supply it:
 - **Generate one** (`active_liquid_config.py`). Set N, the box or the packing fraction, random or
@@ -166,11 +189,11 @@ packing fraction and run time.
   - one atom type;
   - every disc inside the box;
   - an in-plane dipole for each disc (its swimming direction);
-  - N matching the Atoms section;
-  - only Atoms, Velocities and Masses sections.
+  - N matching the Atoms section (up to 100 000 discs);
+  - only Atoms, Velocities, Masses and Pair Coeffs sections.
   Close overlaps are flagged as warnings. The file is stored as `simulations/configs/user_<name>.data`
   and becomes a Data file choice.
-- **The reference file** `mips.ss.1000.2026` (1000 discs, φ ≈ 0.34).
+- **A reference file**: `mips.ss.1000.2026` (1000 discs) or `input.file` (80 000 discs).
 
 **Run.** The script is written with the chosen values, run like any other (stages 5–6), and
 streamed into the 2D player.

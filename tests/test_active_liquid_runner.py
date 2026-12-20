@@ -92,7 +92,7 @@ class TestSandbox(_TmpRuns):
         self.assertIn("mips.ss.1000.2026.z0", launch_info["lmp_args"])
         # nothing written next to the originals
         self.assertEqual({p.name for p in ASSETS.iterdir()},
-                         {"in.activeliquid", "mips.ss.1000.2026", "xlog.dt", "xl2", "MANIFEST.json"})
+                         {"in.activeliquid", "in.activeliquid.long", "input.file", "mips.ss.1000.2026", "xlog.dt", "xl2", "MANIFEST.json"})
 
     def test_zero_z_copy_changes_only_atom_z(self):
         out = zero_z_data_copy(DATA)
