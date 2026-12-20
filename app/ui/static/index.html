@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>γLAMMPS</title>
-<meta name="description" content="Liquid simulations that simply work. Describe a system, run it in LAMMPS, watch it come alive.">
+<meta name="description" content="Simulations that simply work. Describe a system, run it in LAMMPS, watch it come alive.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%23e4e4e7' stroke-width='1.6'%3E%3Cellipse cx='16' cy='16' rx='13' ry='5.2'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='5.2' transform='rotate(60 16 16)'/%3E%3Cellipse cx='16' cy='16' rx='13' ry='5.2' transform='rotate(120 16 16)'/%3E%3C/g%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%237cb0ff'/%3E%3C/svg%3E">
 <script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("rvjs");document.documentElement.classList.add("go")</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="tailwind.css">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="vendor/liquid-glass-ui/kit.css">
+<link rel="stylesheet" href="vendor/liquid-glass-ui-full/liquid-glass-ui.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="app-skin.css">
 </head>
@@ -79,7 +80,7 @@
 <section class="stats" aria-label="Project in numbers">
   <div class="stat"><b>315</b><span>automated tests, run in CI on Python 3.9 and 3.12</span></div>
   <div class="stat"><b><em>0</em></b><span>third-party packages needed by the core: Python standard library only</span></div>
-  <div class="stat"><b>6</b><span>liquids with validated templates: LJ fluid or argon, SPC/E water, molten Al, Cu, Ni and Fe</span></div>
+  <div class="stat"><b>6</b><span>systems with validated templates: LJ fluid or argon, SPC/E water, molten Al, Cu, Ni and Fe</span></div>
   <div class="stat"><b>22 Jul 2025</b><span>LAMMPS release every template was run against</span></div>
 </section>
 
@@ -97,7 +98,7 @@
         <p class="mark">Scripts come from the validated templates and are checked by the same validator the runner uses. With a Gemini key, questions outside the templates are answered by Gemini and labelled.</p>
       </div>
       <div class="main" id="chat">
-        <div class="empty"><div><h3 style="color:var(--ink)">Select an example request</h3><p style="margin-top:8px">The installed application accepts requests of your own: a liquid, a temperature and the property to measure.</p></div></div>
+        <div class="empty"><div><h3 style="color:var(--ink)">Select an example request</h3><p style="margin-top:8px">The installed application accepts requests of your own: a system, a temperature and the property to measure.</p></div></div>
       </div>
     </div>
   </div>
@@ -217,7 +218,7 @@
         <div class="layer glass"><h3>Web chatbot UI <small>/api/chat · /api/run · /api/run/stream · /api/preset</small></h3><p>Chat, confirmation modal with the script and validation result, trajectory player.</p><div class="files"><code>index.html</code><code>app.js</code><code>trajectory-viewer.js</code><code>param-runs.js</code></div></div>
         <div class="layer glass"><h3>Chatbot router <small>templates first, model optional</small></h3><p>Parses intent (temperatures in K or °C, "32k atoms", timesteps in fs or ps) and picks a path.</p><div class="files"><code>router.py</code><code>intent.py</code><code>gemini_adapter.py</code><code>llm_adapter.py</code></div></div>
         <div class="layer glass"><h3>Knowledge, generation, validation</h3><p>Retriever over built-in LAMMPS knowledge; script generator and planner; static validator and error diagnostics.</p><div class="files"><code>retriever.py</code><code>generator.py</code><code>planner.py</code><code>validator.py</code><code>error_analyzer.py</code></div></div>
-        <div class="layer glass"><h3>Liquid transport core</h3><p>Einstein MSD diffusion, Green-Kubo viscosity, thermo and dump parsers.</p><div class="files"><code>diffusion.py</code><code>viscosity.py</code><code>parser.py</code><code>trajectory_parser.py</code></div></div>
+        <div class="layer glass"><h3>Transport core</h3><p>Einstein MSD diffusion, Green-Kubo viscosity, thermo and dump parsers.</p><div class="files"><code>diffusion.py</code><code>viscosity.py</code><code>parser.py</code><code>trajectory_parser.py</code></div></div>
         <div class="layer glass"><h3>Local LAMMPS engine</h3><p>Binary and package detection, sandboxed runner, timeout watchdog that kills the whole process tree, clearly labelled synthetic fallback.</p><div class="files"><code>detector.py</code><code>runner.py</code><code>ovito_renderer.py</code></div></div>
       </div>
     </div>
@@ -229,7 +230,7 @@
   <div class="wrap">
     <p class="kick">Security</p>
     <h2>Built to run on a lab machine.</h2>
-    <p class="lede">The server binds to 127.0.0.1 by default and is meant for one person at a time. Nothing leaves the machine unless you add a Gemini key, and even then script generation for supported liquids stays local.</p>
+    <p class="lede">The server binds to 127.0.0.1 by default and is meant for one person at a time. Nothing leaves the machine unless you add a Gemini key, and even then script generation for supported systems stays local.</p>
     <div class="sec-grid" id="secGrid"></div>
   </div>
 </section>
@@ -243,8 +244,8 @@
       <div class="wont glass">
         <h3>What it won't do, on purpose</h3>
         <ul>
-          <li><b>No solid mechanics.</b> Deformation tests and stress-strain curves are refused, with the supported liquid workflows listed instead.</li>
-          <li><b>No quench protocols yet.</b> A cooling-rate request gets a liquid equilibration at the final temperature, and the answer says so.</li>
+          <li><b>No solid mechanics.</b> Deformation tests and stress-strain curves are refused, with the supported workflows listed instead.</li>
+          <li><b>No quench protocols yet.</b> A cooling-rate request gets an equilibration at the final temperature, and the answer says so.</li>
           <li><b>Viewer limits.</b> No bonds, clipping planes, or colouring by properties other than kinetic energy.</li>
           <li><b>Single Green-Kubo runs are rough.</b> Converge viscosity with longer runs and several seeds.</li>
         </ul>
@@ -256,7 +257,7 @@
 <footer class="band foot">
   <div class="wrap">
     <div class="foot-big">
-      <h2>Your first validated liquid simulation is three commands away.</h2>
+      <h2>Your first validated simulation is three commands away.</h2>
       <div class="foot-links">
         <button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install γLAMMPS</button>
         <a class="btn ghost big" href="#docs">Documentation</a>
@@ -311,20 +312,20 @@
                 <span class="text-xl">⚛</span>
                 <div class="text-left">
                   <div class="text-xs font-bold text-white">Molten Aluminum</div>
-                  <div class="text-[11px] text-gray-400">Post-melt NVT liquid equilibration</div>
+                  <div class="text-[11px] text-gray-400">Post-melt NVT equilibration</div>
                 </div>
               </button>
               <button class="quick-prompt-card" onclick="askPredefined('Simulate rigid SPC/E water at 300 K in NVT ensemble')">
                 <span class="text-xl">💧</span>
                 <div class="text-left">
-                  <div class="text-xs font-bold text-white">SPC/E Water Liquid</div>
+                  <div class="text-xs font-bold text-white">SPC/E Water</div>
                   <div class="text-[11px] text-gray-400">Rigid SHAKE + Coulombic solver</div>
                 </div>
               </button>
               <button class="quick-prompt-card" onclick="askPredefined('Create a simple Lennard-Jones liquid simulation')">
                 <span class="text-xl">🧪</span>
                 <div class="text-left">
-                  <div class="text-xs font-bold text-white">LJ Liquid Fluid</div>
+                  <div class="text-xs font-bold text-white">Lennard-Jones Fluid</div>
                   <div class="text-[11px] text-gray-400">Equilibration in reduced units</div>
                 </div>
               </button>
@@ -371,7 +372,7 @@
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-studio">
-  <header class="band app-head"><div class="wrap"><p class="kick">Script studio</p><h2>Build a script by hand, or repair one.</h2><p class="lede">Set the parameters of a liquid run and see the script change, or paste a script or a crash log and let the doctor explain and patch it.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick">Script studio</p><h2>Build a script by hand, or repair one.</h2><p class="lede">Set the parameters of a run and see the script change, or paste a script or a crash log and let the doctor explain and patch it.</p></div></header>
   <div class="wrap app-body">
       <!-- Sub-dock Navigation Capsule -->
       <div class="sub-dock-wrapper">
@@ -545,7 +546,7 @@
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-runner">
-  <header class="band app-head"><div class="wrap"><p class="kick">Runner</p><h2>Run it in LAMMPS. Watch it as it runs.</h2><p class="lede">Generated scripts and the active-liquid model run on your LAMMPS, with the console, thermo charts, the live trajectory and exports of every file.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick">Runner</p><h2>Run it in LAMMPS. Watch it as it runs.</h2><p class="lede">Generated scripts and the active-matter model run on your LAMMPS, with the console, thermo charts, the live trajectory and exports of every file.</p></div></header>
   <div class="wrap app-body">
       <div class="space-y-6">
         <!-- Persistent Synthetic Data Banner -->
@@ -567,7 +568,7 @@
               <!-- Run mode: generated/loaded script (existing) or the active-liquid reference script -->
               <div class="flex items-center gap-1.5 text-xs font-mono" id="runner-mode-switch" role="tablist" aria-label="Run mode">
                 <button type="button" id="runner-mode-generated" class="pill-tab-btn active" onclick="setRunnerMode('generated')">Generated script</button>
-                <button type="button" id="runner-mode-active" class="pill-tab-btn" onclick="setRunnerMode('active')">Active liquid</button>
+                <button type="button" id="runner-mode-active" class="pill-tab-btn" onclick="setRunnerMode('active')">Active matter</button>
               </div>
               <!-- Engine for generated scripts: CPU build or the KOKKOS/CUDA GPU build -->
               <label id="runner-engine-wrap" class="flex items-center gap-1.5 text-xs font-mono" title="Auto uses the GPU only when every per-step style of the script has a GPU version and the system is large enough">
@@ -589,7 +590,7 @@
           <!-- Generated-script mode: build a validated liquid script from fields or words (script-builder.js) -->
           <details id="gen-panel" class="mb-4 rounded-xl border border-white/10 bg-black/30">
             <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
-              Build a liquid script <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">system, temperature, number of atoms, box size; validated templates, as in the chatbot</span>
+              Build a script <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">system, temperature, number of atoms, box size; validated templates, as in the chatbot</span>
             </summary>
             <div class="p-3 space-y-3">
               <label class="block space-y-1 text-xs" for="gen-text"><span class="font-bold text-gray-200">Describe it in words</span>
@@ -617,7 +618,7 @@
           <div id="liq-panel" class="hidden space-y-4 mb-4">
             <div id="liq-preflight" class="hidden p-3 rounded-lg border border-red-500/40 bg-red-950/30 text-xs font-mono text-red-200"></div>
             <div id="liq-engine-note" class="hidden text-[11px] font-mono text-gray-400"></div>
-            <p class="text-xs text-gray-400">Active liquid (reference model): the reference <code>in.activeliquid</code> runs unmodified except for
+            <p class="text-xs text-gray-400">Active matter (reference model): the reference <code>in.activeliquid</code> runs unmodified except for
               the marked output-control lines in <code>in.activeliquid.app</code>. Requires a real LAMMPS binary with DIPOLE and BROWNIAN; there is no synthetic fallback in this mode.</p>
             <!-- Starting state: generate a data file with N discs, a box, positions and headings, or describe it in words -->
             <details id="liq-state-section" class="rounded-xl border border-white/10 bg-black/30">
@@ -949,21 +950,21 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-visualizer">
-  <header class="band app-head"><div class="wrap"><p class="kick">3D viewer</p><h2>Look inside the liquid.</h2><p class="lede">An interactive structure view of each supported liquid: orbit, zoom and colour by kinetic energy.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick">3D viewer</p><h2>Look inside the system.</h2><p class="lede">An interactive structure view of each supported system: orbit, zoom and colour by kinetic energy.</p></div></header>
   <div class="wrap app-body">
       <div class="grid-2">
         <div class="glass-card space-y-5">
           <div class="step-header">
             <span class="step-badge">3D FLUID</span>
-            <span class="step-title">Liquid Structure Controls</span>
+            <span class="step-title">Structure Controls</span>
           </div>
 
           <div class="form-group">
-            <label class="block text-xs font-semibold text-gray-300 mb-2">System / Liquid</label>
+            <label class="block text-xs font-semibold text-gray-300 mb-2">System</label>
             <select id="vis-mat-select" class="input-glass w-full" onchange="updateStandalone3D()">
-              <option value="Water">Water (H2O) — Molecular Liquid</option>
-              <option value="Argon">Argon (Ar) — Liquid Noble Gas</option>
-              <option value="LJ">Lennard-Jones Liquid Fluid</option>
+              <option value="Water">Water (H2O), molecular</option>
+              <option value="Argon">Argon (Ar), noble gas</option>
+              <option value="LJ">Lennard-Jones fluid</option>
               <option value="Aluminum">Molten Aluminum (Al)</option>
               <option value="Copper">Molten Copper (Cu)</option>
               <option value="Iron">Molten Iron (Fe)</option>
@@ -1127,7 +1128,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-docs">
-  <header class="band app-head"><div class="wrap"><p class="kick">Setup</p><h2>LAMMPS and this app on your machine.</h2><p class="lede">Where LAMMPS comes from, the packages the templates and the active-liquid model need, and the official manuals.</p><p class="app-head-act"><button class="btn ghost sm" type="button" data-open-docs>Read the γLAMMPS docs</button></p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick">Setup</p><h2>LAMMPS and this app on your machine.</h2><p class="lede">Where LAMMPS comes from, the packages the templates and the active-matter model need, and the official manuals.</p><p class="app-head-act"><button class="btn ghost sm" type="button" data-open-docs>Read the γLAMMPS docs</button></p></div></header>
   <div class="wrap app-body">
       <div class="space-y-8">
         
@@ -1185,9 +1186,9 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
     <h1 id="ivH">Set up γLAMMPS in three commands.</h1>
     <p class="lede">γLAMMPS runs entirely on your own machine. Clone the repository, let it detect your LAMMPS binary, and start the local server: the assistant opens in your browser, ready for your first request.</p>
     <div class="unlocks">
-      <div class="ul" style="--k:0"><b>Full, validated scripts</b><span>Complete LAMMPS inputs for every supported liquid, checked before they run.</span></div>
+      <div class="ul" style="--k:0"><b>Full, validated scripts</b><span>Complete LAMMPS inputs for every supported system, checked before they run.</span></div>
       <div class="ul" style="--k:1"><b>Real runs, streamed live</b><span>Watch output and trajectory frames arrive while the simulation is still going.</span></div>
-      <div class="ul" style="--k:2"><b>Your liquid in 3D</b><span>Orbit, zoom and scrub through every frame, coloured by kinetic energy.</span></div>
+      <div class="ul" style="--k:2"><b>Your system in 3D</b><span>Orbit, zoom and scrub through every frame, coloured by kinetic energy.</span></div>
       <div class="ul" style="--k:3"><b>Numbers you can cite</b><span>D and η computed inside LAMMPS, with every parameter on the record.</span></div>
     </div>
     <div class="tabs glass" role="tablist" aria-label="Operating system" id="osTabs"></div>
@@ -1225,7 +1226,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
       <a href="#d-config">Configuration</a>
       <p class="side-h">Using the assistant</p>
       <a href="#d-requests">Writing requests</a>
-      <a href="#d-liquids">Supported liquids</a>
+      <a href="#d-liquids">Supported systems</a>
       <a href="#d-transport">Transport properties</a>
       <a href="#d-validate">Validation</a>
       <a href="#d-run">Running and streaming</a>
@@ -1240,15 +1241,15 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
     <article class="doc" id="docBody">
       <p class="eyebrow">Documentation</p>
       <h1 id="docH">γLAMMPS documentation</h1>
-      <p class="doc-lead">Everything you need to install the assistant, describe a liquid in plain English, and read the numbers LAMMPS computes for you.</p>
+      <p class="doc-lead">Everything you need to install the assistant, describe a simulation in plain English, and read the numbers LAMMPS computes for you.</p>
 
       <section id="d-intro">
         <h2>Introduction</h2>
-        <p>γLAMMPS is a local-first assistant for liquid-state molecular dynamics. You describe a simulation in a sentence; it builds a LAMMPS input script from a validated template, checks it, runs it on your machine with LAMMPS, streams the output and trajectory back while it runs, and reports transport properties that LAMMPS computes itself.</p>
+        <p>γLAMMPS is a local-first assistant for molecular dynamics. You describe a simulation in a sentence; it builds a LAMMPS input script from a validated template, checks it, runs it on your machine with LAMMPS, streams the output and trajectory back while it runs, and reports transport properties that LAMMPS computes itself.</p>
         <p>New to LAMMPS? <button class="linkbtn" type="button" data-open-lammps>Read a short introduction to LAMMPS</button>.</p>
         <div class="doc-cards">
           <div><b>Local first</b><span>Generation, validation, execution and analysis run offline on the Python standard library.</span></div>
-          <div><b>Validated templates</b><span>Scripts for supported liquids come from templates checked against published values, never from a language model.</span></div>
+          <div><b>Validated templates</b><span>Scripts for supported systems come from templates checked against published values, never from a language model.</span></div>
           <div><b>Honest output</b><span>Unverified scripts and synthetic demo data are labelled as such, everywhere they appear.</span></div>
         </div>
       </section>
@@ -1306,7 +1307,7 @@ python run.py</div>
 
       <section id="d-requests">
         <h2>Writing requests</h2>
-        <p>Name a liquid, a temperature and what you want to measure. The parser understands:</p>
+        <p>Name a system, a temperature and what you want to measure. The parser understands:</p>
         <ul>
           <li>Temperatures in K or °C, for example <em>300 K</em> or <em>27 °C</em>.</li>
           <li>Ensembles: <em>NVT</em>, <em>NVE</em>, <em>NPT</em>, <em>Langevin</em>.</li>
@@ -1322,7 +1323,7 @@ Simulate molten copper at 1450 K</div>
       </section>
 
       <section id="d-liquids">
-        <h2>Supported liquids</h2>
+        <h2>Supported systems</h2>
         <p>All templates were verified to run in LAMMPS 22 Jul 2025.</p>
         <div class="doc-cards">
           <div><b>Lennard-Jones fluid and liquid argon</b><span><code>units lj</code>. Argon temperatures in K are mapped to T* = T / 119.8 K.</span></div>
@@ -1404,7 +1405,7 @@ Simulate molten copper at 1450 K</div>
         <h2>Limits</h2>
         <ul>
           <li>No solid mechanics: deformation tests and stress-strain curves are refused, with the supported workflows listed.</li>
-          <li>No quench or cooling-rate protocols yet: such requests get a liquid equilibration at the final temperature, and the answer says so.</li>
+          <li>No quench or cooling-rate protocols yet: such requests get an equilibration at the final temperature, and the answer says so.</li>
           <li>The viewer does not draw bonds or clipping planes, and colours only by element or kinetic energy.</li>
           <li>Single Green-Kubo runs are rough estimates.</li>
         </ul>
@@ -1413,8 +1414,8 @@ Simulate molten copper at 1450 K</div>
       <section id="d-faq">
         <h2>FAQ</h2>
         <details><summary>Do I need LAMMPS installed?</summary><p>Not to explore the interface: a labelled synthetic engine drives the viewer. To get real results you need a LAMMPS binary; <code>./run.sh check</code> tells you what was found.</p></details>
-        <details><summary>Does it send my data to the cloud?</summary><p>No. Everything runs locally. Only if you add a Gemini key are documentation questions sent to Google; script generation for supported liquids never is.</p></details>
-        <details><summary>Can it write scripts for other systems?</summary><p>With a language model switched on it can try, but those scripts are marked "Unverified script". Only the supported liquids use validated templates.</p></details>
+        <details><summary>Does it send my data to the cloud?</summary><p>No. Everything runs locally. Only if you add a Gemini key are documentation questions sent to Google; script generation for supported systems never is.</p></details>
+        <details><summary>Can it write scripts for other systems?</summary><p>With a language model switched on it can try, but those scripts are marked "Unverified script". Only the supported systems use validated templates.</p></details>
         <details><summary>Why NVE for diffusion and viscosity?</summary><p>A thermostat changes the very dynamics you are measuring. Equilibrating under NVT and measuring under NVE gives unbiased transport properties.</p></details>
         <details><summary>How do I run the tests?</summary><p><code>./run.sh test</code>, or <code>python3 -m unittest discover -s tests -p "test_*.py" -v</code>. With LAMMPS installed, the regression tests also run every template and check the physics.</p></details>
       </section>
@@ -1524,5 +1525,6 @@ Simulate molten copper at 1450 K</div>
 <script src="gif-encoder.js"></script>
 <script src="viewer-export.js"></script>
 <script src="live.js"></script>
+<script type="module" src="glass-controls.js"></script>
 </body>
 </html>

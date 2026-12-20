@@ -23,7 +23,7 @@
     }
 
     function modeLabel(mode) {
-        return mode === "active_liquid" ? "Active liquid" : mode === "generated" ? "Generated script" : (mode || "Run");
+        return mode === "active_liquid" ? "Active matter" : mode === "generated" ? "Generated script" : (mode || "Run");
     }
 
     function panelOpen() { return !$("lmp-status-panel").classList.contains("hidden"); }
@@ -49,7 +49,7 @@
             } else if (!l.active_liquid_ready) {
                 const missing = Object.entries(l.required_packages).filter(([, ok]) => !ok).map(([p]) => p);
                 cls = "lmp-dot-warn"; label = `LAMMPS: no ${missing.join(", ")}`;
-                title = `LAMMPS found, but the active-liquid script needs ${missing.join(" and ")}`;
+                title = `LAMMPS found, but the active-matter script needs ${missing.join(" and ")}`;
             } else {
                 cls = "lmp-dot-ok"; label = "LAMMPS ready";
                 title = `LAMMPS ${l.version_short || ""} connected, DIPOLE and BROWNIAN installed`;
@@ -79,7 +79,7 @@
             rows.push(["Packages", `${l.package_count} installed`]);
             for (const [p, ok] of Object.entries(l.required_packages)) rows.push([p, yes(ok)]);
         }
-        rows.push(["Active-liquid runs", l.active_liquid_ready ? '<span style="color:#34d399">Ready</span>'
+        rows.push(["Active-matter runs", l.active_liquid_ready ? '<span style="color:#34d399">Ready</span>'
             : '<span style="color:#fbbf24">Not available</span>']);
         if (l.builtin_engine_selected) rows.push(["Engine", '<span style="color:#fbbf24">Built-in (synthetic) selected</span>']);
 

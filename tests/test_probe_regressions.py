@@ -168,6 +168,42 @@ class TestServerRejectsWrongTypes(unittest.TestCase):
         for f in ("vendor/liquid-glass-ui/kit.js", "vendor/liquid-glass-ui/LICENSE", "lib/liquid-glass.js", "lib/LICENSE"):
             self.assertTrue((static / f).is_file(), f)
 
+    def test_app_controls_are_the_glass_kit_components_unmodified(self):
+        """The app's sliders, selects, switches, tabs, buttons and cards are Liquid Glass UI's own components."""
+        import hashlib
+        static = Path(__file__).resolve().parents[1] / "app" / "ui" / "static"
+        index = (static / "index.html").read_text(encoding="utf-8")
+        self.assertIn("vendor/liquid-glass-ui-full/liquid-glass-ui.css", index)
+        self.assertIn('<script type="module" src="glass-controls.js"></script>', index)
+        expected = {
+            "liquid-glass-ui.js": "0da69808f79db1e301461b3b29574ab0e0cc51044377e3fd6dd50d46c4e02a2e",
+            "liquid-glass-ui.css": "481b913174ae4678a5cca79d2e910542111e653ab2b63445625d140c293a8010",
+            "LICENSE": "d2efc5797d974d50e4a7e6270bd6564be163ce3406d58398c5ddbc886e08d669",
+        }
+        for name, digest in expected.items():
+            data = (static / "vendor" / "liquid-glass-ui-full" / name).read_bytes()
+            self.assertEqual(hashlib.sha256(data).hexdigest(), digest, name)
+        js = (static / "glass-controls.js").read_text(encoding="utf-8")
+        for comp in ("RangeSlider", "GlassSelect", "Switch", "GlassTabs", "GlassButton", "GlassActionButton",
+                     "GlassButtonGroup", "GlassCard"):
+            self.assertIn(comp, js)
+        # no shader or glass code of our own
+        for word in ("getContext(", "WebGL", "backdrop-filter"):
+            self.assertNotIn(word, js)
+
+    def test_wsl_runs_get_the_potentials_folder(self):
+        from unittest import mock
+        from app.lammps.runner import SimulationRunner
+        SimulationRunner._wsl_pot_cache.clear()
+        with mock.patch("app.lammps.runner.subprocess.run", side_effect=OSError("no wsl")):
+            self.assertIsNone(SimulationRunner._wsl_potentials_dir("/x/lmp"))
+        SimulationRunner._wsl_pot_cache.clear()
+        done = mock.Mock(stdout="/usr/share/lammps/potentials\n")
+        with mock.patch("app.lammps.runner.subprocess.run", return_value=done) as run:
+            self.assertEqual(SimulationRunner._wsl_potentials_dir("/y/lmp"), "/usr/share/lammps/potentials")
+            self.assertEqual(run.call_args.args[0][-1], "/y/lmp")
+        SimulationRunner._wsl_pot_cache.clear()
+
 
 if __name__ == "__main__":
     unittest.main()

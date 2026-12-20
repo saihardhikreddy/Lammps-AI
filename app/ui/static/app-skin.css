@@ -176,7 +176,32 @@
 .app-body .ensemble-btn, .app-body .pill-tab-btn { background: #ffffff08 !important; border: 1px solid var(--line) !important; color: var(--mute) !important; box-shadow: none !important; }
 .app-body .ensemble-btn.active, .app-body .pill-tab-btn.active { background: #ffffff17 !important; border-color: #ffffff33 !important; color: var(--ink) !important; }
 .app-body .tree-file.active { background: #7cb0ff1a !important; color: var(--ink) !important; }
-.app-body canvas { background-color: var(--bg) !important; }
+.app-body canvas:not(.lgui canvas) { background-color: var(--bg) !important; }
 .app-body [class*="bg-[#0"]:not(.rounded-full), .app-body [class*="bg-obsidian"], .app-body [class*="bg-surface"] { background-color: var(--bg) !important; }
 .app-body [class*="via-purple"], .app-body [class*="to-purple"], .app-body [class*="to-fuchsia"] { background-image: none !important; }
 .nav .lmp-pill { max-width: 220px !important; }
+
+/* Liquid Glass UI components (glass-controls.js): the native control stays, hidden, as the source of truth */
+[data-lg-native] { display: none !important; }
+.lg-host { display: inline-flex; vertical-align: middle; }
+.lg-host.w-full, .lg-host.lg-range, .lg-host.lg-select { display: block; width: 100%; }
+.lg-host.lg-tabs { display: flex; flex-wrap: wrap; }
+.lg-select-field { width: 100% !important; }
+.lg-card-host { display: block; }
+.lg-card-host > .lgui, .lg-card { height: 100%; }
+.lg-card-body { position: relative; height: 100%; text-align: left; }
+button.lg-card-host, a.lg-card-host { background: none; border: 0; padding: 0; text-decoration: none; color: inherit; font: inherit; width: 100%; }
+/* The kit paints its backdrop in --glass-surface: give it the colour of the panel the control sits on */
+.app-body .glass-card, .app-body .glass-card .lgui { --glass-surface: #0d0e10; }
+.app-body { --glass-surface: #08090a; }
+/* Labels and readouts beside a control stay above the room its lens swells into */
+.app-body .form-group > :not(.lg-host), .app-body label, .app-body .step-header { position: relative; z-index: 2; }
+/* inline selects (engine, metric, preset, 2D mode): a compact glass select beside their label */
+.lg-host.lg-select-inline { display: inline-block; flex: 0 0 auto; }
+.lg-select-compact { width: 12.5rem !important; }
+.lg-select-compact > div:first-child:empty, .lg-select-field > div:first-child:empty { display: none; }
+.lg-host.lg-tabs-captioned { align-items: center; gap: .5rem; }
+.lg-host.lg-toolbar { display: inline-flex; }
+/* the chat header: the actions wrap under the title rather than run past the card */
+#tab-chatbot .glass-card.justify-between { flex-wrap: wrap; row-gap: .75rem; column-gap: 1rem; }
+#tab-chatbot .glass-card.justify-between > .flex:last-child { margin-left: auto; }

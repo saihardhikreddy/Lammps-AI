@@ -195,6 +195,32 @@ class SimulationRunner:
         detection = detect_lammps(self.custom_executable)
         return detection.get("executable")
 
+    _wsl_pot_cache: Dict[str, Optional[str]] = {}
+
+    @classmethod
+    def _wsl_potentials_dir(cls, wsl_bin: str) -> Optional[str]:
+        """The potentials folder inside WSL for this lmp (LAMMPS_POTENTIALS is not passed through wsl.exe)."""
+        if wsl_bin in cls._wsl_pot_cache:
+            return cls._wsl_pot_cache[wsl_bin]
+        probe = (
+            'b=$(command -v "$1" || echo "$1"); '
+            'r=$(readlink -f "$b" 2>/dev/null || echo "$b"); '
+            'w=$(sed -n "s/^exec \\([^ ]*\\) .*/\\1/p" "$r" 2>/dev/null | head -n1); '
+            'for d in "$LAMMPS_POTENTIALS" "${w%/bin/*}/share/lammps/potentials" "${r%/bin/*}/share/lammps/potentials" '
+            '"$CONDA_PREFIX/share/lammps/potentials" /usr/share/lammps/potentials /usr/local/share/lammps/potentials; do '
+            '[ -n "$d" ] && [ -d "$d" ] && { echo "$d"; exit 0; }; done'
+        )
+        found = None
+        try:
+            out = subprocess.run(["wsl", "-d", "Ubuntu", "--exec", "sh", "-c", probe, "sh", wsl_bin],
+                                 capture_output=True, text=True, timeout=15, creationflags=NO_WINDOW)
+            line = (out.stdout or "").strip().splitlines()
+            found = line[0].strip() if line and line[0].startswith("/") else None
+        except Exception:
+            found = None
+        cls._wsl_pot_cache[wsl_bin] = found
+        return found
+
     def _find_potentials_dir(self, lmp_exe: str) -> Optional[Path]:
         """Finds the installed Potentials directory relative to LAMMPS executable."""
         exe_path = Path(lmp_exe)
@@ -604,6 +630,13 @@ class SimulationRunner:
                 wsl_work_dir = f"/mnt/{drive_letter}{posix_sub}"
 
                 cmd = ["wsl", "-d", "Ubuntu", "--cd", wsl_work_dir, wsl_bin, *lmp_args]
+                # EAM / Tersoff files: LAMMPS inside WSL looks in LAMMPS_POTENTIALS, which wsl.exe does not pass on
+                if re.search(r"^\s*pair_coeff\b.*\.(eam|alloy|fs|tersoff|sw|meam|adp|bop|table)\b",
+                             script_text, re.MULTILINE):
+                    wsl_pot = self._wsl_potentials_dir(wsl_bin)
+                    if wsl_pot:
+                        cmd = ["wsl", "-d", "Ubuntu", "--cd", wsl_work_dir, "env",
+                               f"LAMMPS_POTENTIALS={wsl_pot}", wsl_bin, *lmp_args]
                 proc_cwd = None
                 env = None
             else:

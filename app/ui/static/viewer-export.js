@@ -50,7 +50,7 @@
         ctx.drawImage(src, r.x, r.y, r.w, r.h, 0, 0, W, Himg);
 
         const info = v.frameInfo();
-        const left = `Active liquid · ${info.label}${info.units ? ` [${info.units}]` : ""}${info.isSynthetic ? " · SYNTHETIC DATA" : ""}`;
+        const left = `Active matter · ${info.label}${info.units ? ` [${info.units}]` : ""}${info.isSynthetic ? " · SYNTHETIC DATA" : ""}`;
         const right = `step ${info.timestep.toLocaleString()} · t = ${info.time.toFixed(2)} τ · frame ${info.index + 1}/${info.total}`;
         ctx.font = `${fs}px sans-serif`;
         ctx.textBaseline = "middle";

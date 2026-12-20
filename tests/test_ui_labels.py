@@ -111,11 +111,14 @@ class TestDemoButton(unittest.TestCase):
         self.assertIn("info.demo", js)
 
 
-class TestLiquidsOnlyWording(unittest.TestCase):
-    """The UI advertises liquid workflows only (solids are refused elsewhere as out of scope)."""
+class TestGeneralWording(unittest.TestCase):
+    """The UI speaks of simulations in general, and does not advertise solid mechanics (refused as out of scope)."""
 
     def test_no_solid_state_features_advertised(self):
         index = (STATIC / "index.html").read_text(encoding="utf-8")
         for phrase in ("Tersoff", "Standard Metals", "12 (FCC)", "tensile"):
             self.assertNotIn(phrase, index)
-        self.assertIn("Liquid simulations that", index)
+        self.assertIn("Simulations that simply work.", index)
+        self.assertIn('<span class="liq">system</span>', index)
+        for phrase in ("Describe a liquid", "Liquid simulations that", ">Active liquid<", "Supported liquids"):
+            self.assertNotIn(phrase, index)

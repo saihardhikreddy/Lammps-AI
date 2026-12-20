@@ -450,7 +450,7 @@ function answer(o){
   let ens=o.ens||(transport?'NVE':'NVT');
   if(o.kind==='refuse'){
     r.refuse=true;r.steps.push('Scope check');
-    r.notes.push(['stop','Solid mechanics (tensile deformation, stress-strain curves) is outside this assistant\'s scope. Supported liquid workflows: Lennard-Jones fluid or liquid argon, rigid SPC/E water, and molten Al, Cu, Ni or Fe, with self-diffusion (MSD), shear viscosity (Green-Kubo) and g(r).']);
+    r.notes.push(['stop','Solid mechanics (tensile deformation, stress-strain curves) is outside this assistant\'s scope. Supported workflows: Lennard-Jones fluid or liquid argon, rigid SPC/E water, and molten Al, Cu, Ni or Fe, with self-diffusion (MSD), shear viscosity (Green-Kubo) and g(r).']);
     return r;
   }
   if(o.kind==='unknown'){
@@ -678,7 +678,7 @@ $('#secGrid').innerHTML=SEC.map(([h,p])=>`<div class="sec"><h3>${esc(h)}</h3><p>
 /* ---------- Roadmap ---------- */
 const TL=[
   ['done','Done','Research scaffolding and documentation','Repository layout and the MLIP research plan.'],
-  ['done','Done','Local liquid research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 184 tests in CI.'],
+  ['done','Done','Local simulation research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 184 tests in CI.'],
   ['next','Planned','Parameter templates for in.* scripts','Automated input generation from parameter templates.'],
   ['next','Planned','Dump files to ASE and NetworkX graphs','A pipeline from LAMMPS .dump output to graph datasets.'],
   ['next','Planned','EAM vs MLIP benchmark','FCC copper tensile deformation, comparing a classical potential with a learned one.'],

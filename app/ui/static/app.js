@@ -552,11 +552,11 @@ function startNewConversation() {
           <div class="grid-2">
             <button class="quick-prompt-card" onclick="askPredefined('Simulate molten aluminum at 1000 K using an NVT ensemble')">
               <span class="text-xl">⚛</span>
-              <div class="text-left"><div class="text-xs font-bold text-white">Molten Aluminum</div><div class="text-[11px] text-gray-400">Post-melt NVT liquid equilibration</div></div>
+              <div class="text-left"><div class="text-xs font-bold text-white">Molten Aluminum</div><div class="text-[11px] text-gray-400">Post-melt NVT equilibration</div></div>
             </button>
             <button class="quick-prompt-card" onclick="askPredefined('Simulate rigid SPC/E water at 300 K in NVT ensemble')">
               <span class="text-xl">💧</span>
-              <div class="text-left"><div class="text-xs font-bold text-white">SPC/E Water Liquid</div><div class="text-[11px] text-gray-400">Rigid SHAKE + Coulombic solver</div></div>
+              <div class="text-left"><div class="text-xs font-bold text-white">SPC/E Water</div><div class="text-[11px] text-gray-400">Rigid SHAKE + Coulombic solver</div></div>
             </button>
           </div>
         </div>
@@ -612,7 +612,7 @@ function showThinkingIndicator() {
             </div>
             <div class="space-y-0.5 min-w-0 flex-1">
               <div class="text-xs font-semibold text-gray-200 flex items-center gap-1.5">
-                <span>Reasoning over liquid-state physics</span>
+                <span>Reasoning over the physics</span>
                 <span class="inline-block animate-pulse text-accent">...</span>
               </div>
               <div class="thinking-step-text truncate" id="thinking-step-label">
@@ -639,7 +639,7 @@ function showThinkingIndicator() {
     const steps = [
         "Analyzing simulation intent & material parameters...",
         "Querying Google Cloud Gemini (gemini-2.5-flash)...",
-        "Retrieving liquid potential styles & ensemble constraints...",
+        "Retrieving potential styles & ensemble constraints...",
         "Formulating molecular dynamics input syntax...",
         "Validating numerical stability & physical parameters..."
     ];
