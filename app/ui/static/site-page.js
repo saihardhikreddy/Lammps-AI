@@ -180,7 +180,7 @@ if(FINE){
     for(let i=0;i<9;i++){const an=-Math.PI*(.12+.76*Math.random()),s=2+Math.random()*3.2;emit({x:e.clientX,y:e.clientY,vx:Math.cos(an)*s,vy:Math.sin(an)*s,g:.2,r:1.3+Math.random()*2.4,t:0,life:.75})}});
   document.addEventListener('pointerover',e=>{
     const t=e.target.closest?e.target:null;if(!t)return;
-    M.hide=!!t.closest('input,textarea,select,a,button,.chip,[role=tab],[role=slider],.btn');pt.classList.toggle('off',M.hide);
+    M.hide=!!t.closest('input,textarea,select,a,button,.chip,[role=tab],[role=slider],.btn,.app-tab,.lgui,#api-key-modal');pt.classList.toggle('off',M.hide);
     const c=t.closest('a,button,.chip,[role=tab],[role=slider]');
     M.dock=null;wakeFx()});
   document.addEventListener('pointerleave',()=>{M.seen=false;pt.classList.add('off')});
@@ -671,14 +671,14 @@ const SEC=[
   ['Process-tree timeout','Runs are killed with all child processes after LAMMPS_EXECUTION_TIMEOUT seconds (900 by default).'],
   ['Validated run IDs','IDs must match ^[A-Za-z0-9_-]{1,64}$ and resolve inside simulations/, checked in both server and runner.'],
   ['Cloud is opt-in','Nothing leaves the machine unless a Gemini key is set, and template script generation never goes to it.'],
-  ['Secrets stay out','.env is git- and Vercel-ignored; the public deployment disables workspace file reads.']
+  ['Secrets stay out','.env is ignored by git, and API keys are never sent to the browser.']
 ];
 $('#secGrid').innerHTML=SEC.map(([h,p])=>`<div class="sec"><h3>${esc(h)}</h3><p>${esc(p)}</p></div>`).join('');
 
 /* ---------- Roadmap ---------- */
 const TL=[
   ['done','Done','Research scaffolding and documentation','Repository layout and the MLIP research plan.'],
-  ['done','Done','Local simulation research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 184 tests in CI.'],
+  ['done','Done','Local simulation research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 315 tests in CI.'],
   ['next','Planned','Parameter templates for in.* scripts','Automated input generation from parameter templates.'],
   ['next','Planned','Dump files to ASE and NetworkX graphs','A pipeline from LAMMPS .dump output to graph datasets.'],
   ['next','Planned','EAM vs MLIP benchmark','FCC copper tensile deformation, comparing a classical potential with a learned one.'],

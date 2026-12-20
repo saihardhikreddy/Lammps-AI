@@ -100,7 +100,7 @@
             const warn = /WARNING|Warning|not used|cannot/.test(a);
             rows.push(`<span class="${warn ? "text-amber-300" : "text-gray-400"}">${escapeHtml(a)}</span>`);
         }
-        for (const e of (data.validation || {}).errors || []) rows.push(`<span class="text-red-300">✗ ${escapeHtml(e)}</span>`);
+        for (const e of (data.validation || {}).errors || []) rows.push(`<span class="text-red-300">${escapeHtml(e)}</span>`);
         $("gen-summary").innerHTML = rows.map((x) => `<div>${x}</div>`).join("");
         $("gen-script").textContent = data.script;
         $("gen-run-btn").disabled = !(data.validation ? data.validation.valid !== false : true);

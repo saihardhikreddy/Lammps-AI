@@ -150,7 +150,7 @@ const LAYOUT = /^(w-full|flex-1|grow|shrink-0|ml-auto|mr-auto|mx-auto|self-\w+|j
 const shown = (id) => { const e = document.getElementById(id); return !!e && !e.classList.contains("hidden") && e.style.display !== "none"; };
 const ACTIONS = {
   "btn-doctor-run": {
-    label: "🔍 Analyse & fix", pending: "Analysing", success: "Repaired", error: "Nothing to analyse",
+    label: "Analyse and fix", pending: "Analysing", success: "Repaired", error: "Nothing to analyse",
     run: async () => {
       if (!document.getElementById("doctor-input")?.value.trim()) { window.submitDoctorScript?.(); throw new Error("empty"); }
       await window.submitDoctorScript?.();
@@ -167,6 +167,7 @@ function label(btn) {
 }
 
 const PRIMARY = { background: "#fff", color: "#171717" };
+const SECONDARY = { fontSize: 13 };
 
 function glassButton(btn) {
   const primary = btn.classList.contains("btn-primary");
@@ -174,20 +175,33 @@ function glassButton(btn) {
   const layout = [...btn.classList].filter((c) => LAYOUT.test(c)).join(" ");
   const el = host(btn, `lg-button ${layout}`);
   const wide = layout.includes("w-full") ? "w-full" : "";
-  const look = primary ? { material: "tinted", style: PRIMARY, className: wide } : { material: "clear", className: wide };
+  const look = primary ? { material: "tinted", style: PRIMARY, className: wide } : { material: "clear", style: SECONDARY, className: wide };
+  const size = primary && !small ? "md" : "sm";
   const action = ACTIONS[btn.id];
   const text = action?.label ? () => action.label : () => label(btn);
   if (action) {
-    const onAction = () => action.run();
-    const sync = live(el, GlassActionButton, () => ({
-      ...look, size: small ? "sm" : "md", disabled: btn.disabled, type: "button", resetAfter: 1600,
-      pendingLabel: action.pending, successLabel: action.success, errorLabel: action.error, onAction,
-    }), text);
-    new MutationObserver(() => sync()).observe(btn, { attributes: true, attributeFilter: ["disabled"] });
+    // The action button sizes its label when it mounts: in a hidden panel that reads as zero and
+    // the label stays clipped, so it mounts the first time its row is on screen.
+    const start = () => {
+      const onAction = () => action.run();
+      const sync = live(el, GlassActionButton, () => ({
+        ...look, size, disabled: btn.disabled, type: "button", resetAfter: 1600,
+        pendingLabel: action.pending, successLabel: action.success, errorLabel: action.error, onAction,
+      }), text);
+      new MutationObserver(() => sync()).observe(btn, { attributes: true, attributeFilter: ["disabled"] });
+    };
+    const row = el.parentElement;
+    if (row.offsetParent && row.getBoundingClientRect().width > 0) start();
+    else {
+      const io = new IntersectionObserver((seen) => {
+        if (seen.some((e) => e.boundingClientRect.width > 0)) { io.disconnect(); start(); }
+      });
+      io.observe(row);
+    }
   } else {
     const onClick = () => btn.click();
     const sync = live(el, GlassButton, () => ({
-      ...look, size: small ? "sm" : "md", disabled: btn.disabled, type: "button",
+      ...look, size, disabled: btn.disabled, type: "button",
       title: btn.title || undefined, onClick,
     }), text);
     new MutationObserver(() => sync())
@@ -212,7 +226,7 @@ function glassToolbar(items, name) {
     if (next === key) return;
     key = next;
     el.style.display = shown.length ? "" : "none";
-    const props = { "aria-label": name, size: "sm" };
+    const props = { "aria-label": name, size: "sm", className: "bg-neutral-900 text-white", style: SECONDARY };
     const kids = shown.map(([b, i]) => h(GlassButtonGroupItem,
       { key: i, onClick: clicks[i], disabled: b.disabled, title: b.title || undefined }, label(b)));
     if (m) m.update(props, ...kids); else m = mount(el, GlassButtonGroup, props, ...kids);
@@ -225,14 +239,22 @@ function glassToolbar(items, name) {
 /* ── GlassCard: the small cards (stats, quick starts, links) ──────────────────────────── */
 
 function glassCard(card) {
-  const kids = document.createDocumentFragment();
-  while (card.firstChild) kids.append(card.firstChild);
+  // The card's contents stay in the page (the app looks them up by id) until the kit's card has
+  // rendered; then the same nodes move into it.
   const inner = [...card.classList].filter((c) => !/^(glass-card|tilt-card|quick-prompt-card)$/.test(c) && !LAYOUT.test(c));
   const outer = [...card.classList].filter((c) => LAYOUT.test(c));
+  if (card.classList.contains("quick-prompt-card")) card.dataset.lgCard = "starter";
   if (!inner.some((c) => /^p[xytrbl]?-/.test(c))) inner.push("p-5");
   card.className = `lg-card-host ${outer.join(" ")}`;
-  const fill = (node) => { if (node && !node.dataset.filled) { node.dataset.filled = "1"; node.append(kids); } };
-  mount(card, GlassCard, { className: "lg-card w-full h-full rounded-[20px]" },
+  const holder = document.createElement("div");
+  holder.className = "lg-card-mount";
+  card.prepend(holder);
+  const fill = (node) => {
+    if (!node || node.dataset.filled) return;
+    node.dataset.filled = "1";
+    for (const kid of [...card.childNodes]) if (kid !== holder) node.append(kid);
+  };
+  mount(holder, GlassCard, { className: "lg-card w-full h-full rounded-2xl" },
     h("div", { ref: fill, className: `lg-card-body ${inner.join(" ")}` }));
 }
 

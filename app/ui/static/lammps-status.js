@@ -40,7 +40,7 @@
                 const r = runs[0];
                 cls = "lmp-dot-run";
                 label = runs.length > 1 ? `${runs.length} runs running`
-                    : (r.percent != null ? `Running · ${Math.floor(r.percent)}%` : `Running · ${r.stage}`);
+                    : (r.percent != null ? `Running · ${Math.floor(r.percent)}%` : (r.stage && r.stage !== "Running" ? `Running · ${r.stage}` : "Running"));
                 title = `${modeLabel(r.mode)}: ${r.stage}` + (r.step != null ? `, step ${r.step.toLocaleString()}` : "");
             } else if (!l.detected) {
                 cls = "lmp-dot-bad"; label = "LAMMPS not found"; title = "No LAMMPS binary found on this computer";
@@ -69,7 +69,7 @@
             return;
         }
         const l = last.lammps;
-        const yes = (ok) => ok ? '<span style="color:#34d399">✓ installed</span>' : '<span style="color:#f87171">✗ missing</span>';
+        const yes = (ok) => ok ? '<span style="color:#34d399">installed</span>' : '<span style="color:#f87171">missing</span>';
         const rows = [
             ["Status", l.detected ? '<span style="color:#34d399">Connected</span>' : '<span style="color:#f87171">Not found</span>'],
         ];
@@ -104,7 +104,7 @@
           ${rows.map(([k, v]) => `<div class="lmp-row"><span>${k}</span><span>${v}</span></div>`).join("")}
           ${runs || '<div class="lmp-run" style="color:#9ca3af">No simulation running.</div>'}
           <div class="lmp-actions">
-            <button type="button" class="btn btn-secondary btn-sm" onclick="lmpStatusRefresh()">↻ Check again</button>
+            <button type="button" class="btn btn-secondary btn-sm" onclick="lmpStatusRefresh()">Check again</button>
             <button type="button" class="btn btn-secondary btn-sm" onclick="lmpStatusToggle(false); activateTab('tab-runner');">Open Runner</button>
           </div>
           <div style="margin-top:8px;color:#6b7280;font-size:11px">Checked ${new Date(last.checked_at * 1000).toLocaleTimeString()}</div>`;

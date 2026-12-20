@@ -139,7 +139,7 @@ function switchStudioSubtab(subtabId) {
         p.classList.remove("active");
         p.style.display = "none";
     });
-    document.querySelectorAll(".sub-dock-item").forEach(b => b.classList.remove("active"));
+    document.querySelectorAll("#tab-studio .sub-dock-item").forEach(b => b.classList.remove("active"));
 
     const targetSubtab = document.getElementById(subtabId);
     if (targetSubtab) {
@@ -448,12 +448,12 @@ async function fetchSystemStatus() {
                 statusText.style.color = "#34d399";
                 if (statusDot) statusDot.style.background = "#34d399";
             } else if (data.gemini_key_set && data.gemini_sdk_installed === false) {
-                statusText.innerText = "⚠️ Gemini package missing · offline answers";
+                statusText.innerText = "Gemini package missing · offline answers";
                 statusText.title = "A key is set, but google-genai is not installed: pip install -r requirements-gemini.txt";
                 statusText.style.color = "#fbbf24";
                 if (statusDot) statusDot.style.background = "#fbbf24";
             } else {
-                statusText.innerText = "⚠️ Gemini Key Needed";
+                statusText.innerText = "Gemini Key Needed";
                 statusText.style.color = "#fbbf24";
                 if (statusDot) statusDot.style.background = "#fbbf24";
             }
@@ -507,7 +507,7 @@ async function saveApiKey() {
         });
         const data = await res.json();
         if (res.ok && data.success) {
-            showToast("Gemini API Key connected successfully!", "success");
+            showToast("Gemini API key saved.", "success");
             closeApiKeyModal();
             fetchSystemStatus();
         } else {
@@ -537,30 +537,16 @@ async function loadConversations() {
     }
 }
 
+// The start view as the page first draws it, before any glass is mounted over its cards
+const INITIAL_CHAT_HTML = document.getElementById("chat-messages")?.innerHTML || "";
+
 function startNewConversation() {
     activeConversationId = null;
     currentPendingScript = null;
     removeChatAttachedFile();
     activateTab("tab-chatbot");
     const viewport = document.getElementById("chat-messages");
-    viewport.innerHTML = `
-        <div class="glass-card">
-          <h3 class="text-base font-bold text-white mb-2">New Research Session Started</h3>
-          <p class="text-sm text-gray-300 leading-relaxed mb-4">
-            What material, ensemble, or physical process would you like to simulate today?
-          </p>
-          <div class="grid-2">
-            <button class="quick-prompt-card" onclick="askPredefined('Simulate molten aluminum at 1000 K using an NVT ensemble')">
-              <span class="text-xl">⚛</span>
-              <div class="text-left"><div class="text-xs font-bold text-white">Molten Aluminum</div><div class="text-[11px] text-gray-400">Post-melt NVT equilibration</div></div>
-            </button>
-            <button class="quick-prompt-card" onclick="askPredefined('Simulate rigid SPC/E water at 300 K in NVT ensemble')">
-              <span class="text-xl">💧</span>
-              <div class="text-left"><div class="text-xs font-bold text-white">SPC/E Water</div><div class="text-[11px] text-gray-400">Rigid SHAKE + Coulombic solver</div></div>
-            </button>
-          </div>
-        </div>
-    `;
+    if (viewport && INITIAL_CHAT_HTML) viewport.innerHTML = INITIAL_CHAT_HTML;
 }
 
 function askPredefined(text) {
@@ -592,8 +578,8 @@ function showThinkingIndicator() {
             <div class="flex items-center gap-2.5">
               <div class="pulse-orb"></div>
               <span class="text-xs font-bold text-white tracking-wide">LAMMPS Assistant</span>
-              <span class="text-[10px] font-mono text-purple-300 bg-purple-500/20 border border-purple-500/30 px-2 py-0.5 rounded-full flex items-center gap-1">
-                <span>✨</span> Cloud Gemini
+              <span class="text-[10px] font-mono text-gray-300 bg-white/5 border border-white/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                Cloud Gemini
               </span>
             </div>
             <div class="thinking-dots-wave">
@@ -616,7 +602,7 @@ function showThinkingIndicator() {
                 <span class="inline-block animate-pulse text-accent">...</span>
               </div>
               <div class="thinking-step-text truncate" id="thinking-step-label">
-                Analyzing simulation intent & material parameters...
+                Reading the request…
               </div>
             </div>
           </div>
@@ -631,13 +617,12 @@ function showThinkingIndicator() {
         sendBtn.disabled = true;
         sendBtn.classList.add("opacity-70", "cursor-not-allowed");
         sendBtn.innerHTML = `
-          <span class="inline-block animate-spin text-sm">⚛</span>
-          <span>Thinking...</span>
+          <span>Thinking…</span>
         `;
     }
 
     const steps = [
-        "Analyzing simulation intent & material parameters...",
+        "Reading the request…",
         "Querying Google Cloud Gemini (gemini-2.5-flash)...",
         "Retrieving potential styles & ensemble constraints...",
         "Formulating molecular dynamics input syntax...",
@@ -670,7 +655,7 @@ function removeThinkingIndicator() {
     if (sendBtn) {
         sendBtn.disabled = false;
         sendBtn.classList.remove("opacity-70", "cursor-not-allowed");
-        sendBtn.innerHTML = `<span>Send ⚡</span>`;
+        sendBtn.innerHTML = `<span>Send </span>`;
     }
 }
 
@@ -755,7 +740,7 @@ function appendAssistantMessage(data) {
             <div class="mt-3">
                 <div class="flex items-center justify-between mb-1.5">
                     <span class="text-xs font-bold text-accent font-mono">LAMMPS INPUT SCRIPT</span>
-                    <button class="text-xs text-gray-400 hover:text-white" onclick="navigator.clipboard.writeText(\`${escapeHtml(data.script)}\`); showToast('Copied to clipboard!');">📋 Copy</button>
+                    <button class="text-xs text-gray-400 hover:text-white" onclick="navigator.clipboard.writeText(\`${escapeHtml(data.script)}\`); showToast('Copied to clipboard.');">Copy</button>
                 </div>
                 <pre class="code-block text-xs">${escapeHtml(data.script)}</pre>
             </div>
@@ -767,9 +752,9 @@ function appendAssistantMessage(data) {
         currentPendingScript = data.script;
         html += `
             <div class="mt-4 pt-3 border-t border-white/[0.06] flex items-center justify-between">
-                <span class="text-xs text-emerald font-mono">✓ Static Validation Passed</span>
+                <span class="text-xs text-emerald font-mono">Static Validation Passed</span>
                 <button class="btn btn-primary btn-sm" onclick="executeFromChat(\`${escapeHtml(data.script)}\`)">
-                    <span>⚡ Authorize & Run Simulation</span>
+                    <span>Authorize & Run Simulation</span>
                 </button>
             </div>
         `;
@@ -945,7 +930,7 @@ async function submitDoctorScript() {
     const fixedCode = document.getElementById("doctor-fixed-code");
     const statusTitle = document.getElementById("doctor-status-title");
 
-    if (btn) btn.innerHTML = `<span>⏳ Analyzing & Repairing...</span>`;
+    if (btn) btn.innerHTML = `<span>Analysing…</span>`;
 
     try {
         const res = await fetch("/api/chat", {
@@ -960,7 +945,7 @@ async function submitDoctorScript() {
         const data = await res.json();
         activeConversationId = data.conversation_id;
 
-        if (btn) btn.innerHTML = `<span>🔍 Analyze & Automatically Fix Script</span>`;
+        if (btn) btn.innerHTML = `<span>Analyse and fix</span>`;
 
         if (resultCard) {
             resultCard.style.display = "block";
@@ -979,9 +964,9 @@ async function submitDoctorScript() {
             fixedCode.innerText = data.script || script;
         }
 
-        showToast("Doctor analysis complete!");
+        showToast("Analysis complete.");
     } catch (e) {
-        if (btn) btn.innerHTML = `<span>🔍 Analyze & Automatically Fix Script</span>`;
+        if (btn) btn.innerHTML = `<span>Analyse and fix</span>`;
         showToast("Error running Script Doctor: " + e.message, "error");
     }
 }
@@ -1005,11 +990,11 @@ async function executeFromChat(script, startRun) {
     const ovitoCard = document.getElementById("runner-ovito-card");
 
     statusPill.className = "badge badge-info";
-    statusPill.innerText = "RUNNING";
+    statusPill.innerText = "Running";
     // Reset the synthetic-data banner; it is re-shown only if this run's handshake says so
     if (syntheticBanner) syntheticBanner.classList.add("hidden");
 
-    if (terminalPre) terminalPre.innerText = "┌──(lammps㉿wsl2)-[~/simulations]\n└─$ lmp -in in.run -log log.lammps\n[Live stdout mirror connected via Server-Sent Events]\n══════════════════════════════════════════════════════════════════════════════════════════════\n";
+    if (terminalPre) terminalPre.innerText = "";
     if (terminalStatus) terminalStatus.innerText = "Running...";
     if (syntheticBanner) syntheticBanner.classList.add("hidden");
     if (ovitoCard) ovitoCard.classList.add("hidden");
@@ -1018,7 +1003,7 @@ async function executeFromChat(script, startRun) {
     const btnSim = document.getElementById("btn-traj-run-sim");
     if (btnSim) {
         btnSim.disabled = true;
-        btnSim.innerHTML = `<span class="inline-block animate-spin">⚡</span><span>Running Live...</span>`;
+        btnSim.innerHTML = `<span>Running…</span>`;
     }
 
     // Initialize WebGL2 Trajectory Viewer if needed
@@ -1026,7 +1011,7 @@ async function executeFromChat(script, startRun) {
     if (window.activeTrajViewer) {
         window.activeTrajViewer.reset();
         const playIcon = document.getElementById("traj-play-icon");
-        if (playIcon) playIcon.innerText = "▶ Play";
+        if (playIcon) playIcon.innerText = "Play";
     }
 
     outContainer.innerHTML = `
@@ -1035,14 +1020,11 @@ async function executeFromChat(script, startRun) {
                 <div class="mol-ring ring-1"></div>
                 <div class="mol-ring ring-2"></div>
                 <div class="mol-ring ring-3"></div>
-                <div class="atom-center">⚛</div>
-            </div>
+                </div>
             <div class="text-center space-y-1">
                 <div class="text-xs font-bold text-white font-mono flex items-center justify-center gap-2">
-                    <span class="animate-pulse text-accent">⚡</span>
-                    <span id="runner-stage-text">Initializing Molecular Dynamics Engine...</span>
+                    <span id="runner-stage-text">Starting LAMMPS…</span>
                 </div>
-                <div class="text-[11px] text-gray-400 font-mono">Live stream connected via Server-Sent Events</div>
             </div>
         </div>
     `;
@@ -1063,7 +1045,7 @@ async function executeFromChat(script, startRun) {
 
         if (!res.ok || !data.run_id) {
             statusPill.className = "badge badge-danger";
-            statusPill.innerText = "FAILED";
+            statusPill.innerText = "Failed";
             outContainer.innerHTML = `
                 <div class="p-3 bg-red-950/30 border border-red-500/30 rounded-lg text-xs font-mono text-red-300">
                     Execution error: ${escapeHtml(data.error || data.detail || "Unable to start simulation")}
@@ -1154,7 +1136,7 @@ async function executeFromChat(script, startRun) {
 
     } catch (e) {
         statusPill.className = "badge badge-danger";
-        statusPill.innerText = "ERROR";
+        statusPill.innerText = "Error";
         outContainer.innerHTML = `<div class="text-xs text-red-400 font-mono p-3">Communication Error: ${escapeHtml(e.message)}</div>`;
         showToast("Communication error: " + e.message, "error");
     }
@@ -1173,14 +1155,14 @@ function handleRunDone(data) {
 
     if (data.status === "completed") {
         statusPill.className = "badge badge-success";
-        statusPill.innerText = "COMPLETED";
+        statusPill.innerText = "Completed";
         if (terminalStatus) terminalStatus.innerText = `Completed in ${data.runtime_seconds}s`;
 
         if (data.thermo && data.thermo.parsed) {
             currentPlotData = data.thermo.time_series;
             let headerInfo = `
                 <div class="mb-3 flex items-center justify-between text-xs font-mono border-b border-white/10 pb-2">
-                    <span class="text-emerald-400 font-bold">✓ Simulation Completed (${data.runtime_seconds}s)</span>
+                    <span class="text-emerald-400 font-bold">Simulation Completed (${data.runtime_seconds}s)</span>
                     <span class="text-gray-400 font-bold">${data.engine || "Local LAMMPS Engine"}</span>
                 </div>
             `;
@@ -1188,7 +1170,7 @@ function handleRunDone(data) {
             drawRunnerChart(runnerChartMode);
         } else {
             outContainer.innerHTML = `
-                <div class="mb-2 text-xs font-mono text-emerald-400 font-bold">✓ Execution Succeeded (${data.runtime_seconds}s)</div>
+                <div class="mb-2 text-xs font-mono text-emerald-400 font-bold">Execution Succeeded (${data.runtime_seconds}s)</div>
                 <div class="text-xs text-gray-400 font-mono">Output logged to live mirror above.</div>
             `;
         }
@@ -1217,29 +1199,29 @@ function handleRunDone(data) {
         const btnSim = document.getElementById("btn-traj-run-sim");
         if (btnSim) {
             btnSim.disabled = false;
-            btnSim.innerHTML = `<span>🚀 Run WebGL Simulation</span>`;
+            btnSim.innerHTML = `<span>Run WebGL Simulation</span>`;
         }
 
         if (window.activeTrajViewer && window.activeTrajViewer.frames.length > 1) {
             window.activeTrajViewer.play();
             const playIcon = document.getElementById("traj-play-icon");
-            if (playIcon) playIcon.innerText = "⏸ Pause";
+            if (playIcon) playIcon.innerText = "Pause";
         }
 
-        showToast("Simulation completed successfully!", "success");
+        showToast("Run completed.", "success");
     } else {
         const btnSim = document.getElementById("btn-traj-run-sim");
         if (btnSim) {
             btnSim.disabled = false;
-            btnSim.innerHTML = `<span>🚀 Run WebGL Simulation</span>`;
+            btnSim.innerHTML = `<span>Run WebGL Simulation</span>`;
         }
         statusPill.className = "badge badge-danger";
-        statusPill.innerText = (data.status || "FAILED").toUpperCase();
+        { const st = String(data.status || "failed"); statusPill.innerText = st.charAt(0).toUpperCase() + st.slice(1).toLowerCase(); }
         if (terminalStatus) terminalStatus.innerText = `Failed: ${data.error || "Error"}`;
         outContainer.innerHTML = `
             <div class="space-y-3">
                 <div class="text-xs font-bold text-red-400 font-mono flex items-center gap-2">
-                    <span>⚠️ Execution Terminated</span>
+                    <span>Execution Terminated</span>
                     <span class="text-gray-400 font-normal">(${data.runtime_seconds || 0}s)</span>
                 </div>
                 <div class="text-xs text-red-300 font-mono bg-red-950/30 border border-red-500/30 rounded-lg p-3">
@@ -1256,7 +1238,7 @@ function toggleTrajectoryPlay() {
     window.activeTrajViewer.togglePlay();
     const icon = document.getElementById("traj-play-icon");
     if (icon) {
-        icon.innerText = window.activeTrajViewer.isPlaying ? "⏸ Pause" : "▶ Play";
+        icon.innerText = window.activeTrajViewer.isPlaying ? "Pause" : "Play";
     }
 }
 
@@ -1265,7 +1247,7 @@ function scrubTrajectory(val) {
     window.activeTrajViewer.pause();
     window.activeTrajViewer.seek(parseInt(val, 10));
     const icon = document.getElementById("traj-play-icon");
-    if (icon) icon.innerText = "▶ Play";
+    if (icon) icon.innerText = "Play";
 }
 
 function switchRunnerChartMode(mode) {
@@ -1285,9 +1267,9 @@ function drawRunnerChart(mode) {
 
     let xData = currentPlotData["Step"] || [];
     let yData = currentPlotData[mode] || [];
-    let lineColor = "#e040fb";
+    let lineColor = "#3291FF";
 
-    if (mode === "Temp") { yData = currentPlotData["Temp"] || []; lineColor = "#ff4081"; }
+    if (mode === "Temp") { yData = currentPlotData["Temp"] || []; lineColor = "#3291FF"; }
     else if (mode === "Energy") { yData = currentPlotData["TotEng"] || currentPlotData["PotEng"] || []; lineColor = "#38bdf8"; }
     else if (mode === "Press") { yData = currentPlotData["Press"] || []; lineColor = "#34d399"; }
     else if (mode === "Density") {
@@ -1573,7 +1555,7 @@ function render3DScene(canvas) {
         [0,4],[1,5],[2,6],[3,7]
     ];
 
-    ctx.strokeStyle = "rgba(224, 64, 251, 0.22)";
+    ctx.strokeStyle = "rgba(124, 176, 255, 0.22)";
     ctx.lineWidth = 1;
     edges.forEach(([i, j]) => {
         ctx.beginPath();
@@ -1619,7 +1601,7 @@ function render3DScene(canvas) {
             atom.screenX, atom.screenY, radius
         );
         grad.addColorStop(0, "#ffffff");
-        grad.addColorStop(0.3, atom.color || "#e040fb");
+        grad.addColorStop(0.3, atom.color || "#7cb0ff");
         grad.addColorStop(1, "#0a0512");
 
         ctx.fillStyle = grad;
@@ -2274,22 +2256,26 @@ function switchOsTab(os) {
 
     if (os === "win") {
         content.innerHTML = `
-            <h3 class="text-base font-bold text-white mb-3">Windows Installation</h3>
+            <h3 class="text-base font-bold text-white mb-3">Windows</h3>
             <pre class="code-block text-xs">
-# Option 1: Official Windows Installer (Pre-built)
-# Download installer from https://rpm.lammps.org/windows/
-# Run LAMMPS-64bit-latest.exe and select PATH environment variable
+# Option 1 (recommended): WSL with conda-forge LAMMPS
+# γLAMMPS runs LAMMPS through WSL; this build has every package the app uses
+wsl --install -d Ubuntu
+# then, inside Ubuntu:
+curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj bin/micromamba
+./bin/micromamba create -y -p ~/.local/lammps-env -c conda-forge lammps
+sudo ln -s ~/.local/lammps-env/bin/lmp /usr/local/bin/lmp
 
-# Option 2: Conda-Forge
-conda create -n lammps-env -c conda-forge lammps
-conda activate lammps-env
+# Option 2: official Windows installer
+# Download LAMMPS-64bit-latest.exe from https://rpm.lammps.org/windows/
+# and tick "Add to PATH" during setup
 
-# Test execution:
-lmp -in in.script</pre>
+# Check the install
+lmp -h</pre>
         `;
     } else if (os === "linux") {
         content.innerHTML = `
-            <h3 class="text-base font-bold text-white mb-3">Linux (Ubuntu / Debian / Fedora)</h3>
+            <h3 class="text-base font-bold text-white mb-3">Linux</h3>
             <pre class="code-block text-xs">
 # Ubuntu / Debian
 sudo apt update && sudo apt install -y lammps
@@ -2300,12 +2286,12 @@ sudo dnf install -y lammps
 # Build from source with CMake
 git clone -b stable https://github.com/lammps/lammps.git
 cd lammps && mkdir build && cd build
-cmake ../cmake -DPKG_MANYBODY=yes -DPKG_MOLECULE=yes -DPKG_KSPACE=yes
+cmake ../cmake -DPKG_MANYBODY=yes -DPKG_MOLECULE=yes -DPKG_KSPACE=yes -DPKG_RIGID=yes -DPKG_DIPOLE=yes -DPKG_BROWNIAN=yes
 cmake --build . -j $(nproc)</pre>
         `;
     } else if (os === "mac") {
         content.innerHTML = `
-            <h3 class="text-base font-bold text-white mb-3">macOS (Apple Silicon & Intel)</h3>
+            <h3 class="text-base font-bold text-white mb-3">macOS</h3>
             <pre class="code-block text-xs">
 # Homebrew installation
 brew install lammps
@@ -2347,13 +2333,14 @@ function renderThermoTable(summary) {
         <tbody>`;
 
     for (const [col, stats] of Object.entries(summary)) {
+        if (col === "Step") continue;
         html += `<tr class="border-b border-white/[0.04] hover:bg-white/[0.02]">
-            <td class="py-2 px-3 text-accent font-bold">${escapeHtml(col)}</td>
+            <td class="py-2 px-3 text-gray-200 font-medium">${escapeHtml(col)}</td>
             <td class="py-2 px-3">${stats.initial}</td>
             <td class="py-2 px-3">${stats.final}</td>
             <td class="py-2 px-3">${stats.min}</td>
             <td class="py-2 px-3">${stats.max}</td>
-            <td class="py-2 px-3 font-semibold text-white">${stats.mean}</td>
+            <td class="py-2 px-3">${stats.mean}</td>
             <td class="py-2 px-3 text-gray-400">${stats.std_dev}</td>
         </tr>`;
     }
@@ -2396,7 +2383,7 @@ function showToast(message, type = "info") {
     if (!container) return;
     const toast = document.createElement("div");
     toast.className = "toast-msg flex items-center gap-2";
-    toast.innerHTML = `<span>${type === "error" ? "⚠️" : "✓"}</span><span>${escapeHtml(message)}</span>`;
+    toast.innerHTML = `<span>${escapeHtml(message)}</span>`;
     container.appendChild(toast);
     setTimeout(() => { toast.remove(); }, 3500);
 }
@@ -2427,22 +2414,22 @@ async function refreshWorkspaceStatus() {
 
         if (data.active && data.summary) {
             if (badge) {
-                badge.textContent = `Active: ${data.name}`;
-                badge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40";
+                badge.textContent = `Indexed: ${data.name}`;
+                badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/10 text-gray-200 border border-white/10";
             }
             if (statFiles) statFiles.textContent = data.summary.total_files || 0;
             if (statChunks) statChunks.textContent = data.summary.total_chunks || 0;
             if (statScripts) statScripts.textContent = (data.summary.lammps_scripts || []).length;
             if (statPotentials) statPotentials.textContent = (data.summary.potential_files || []).length + (data.summary.data_files || []).length;
             if (statRoot) statRoot.textContent = data.name || "Active";
-            if (chatStatus) chatStatus.textContent = `Workspace: ${data.name} (${data.summary.total_files} files)`;
+            if (chatStatus) chatStatus.textContent = `Workspace: ${data.name}`;
             loadWorkspaceTree();
         } else {
             if (badge) {
-                badge.textContent = "Ready to Index";
-                badge.className = "px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-purple-500/20 text-purple-300 border border-purple-500/40";
+                badge.textContent = "Not indexed";
+                badge.className = "px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/5 text-gray-400 border border-white/10";
             }
-            if (chatStatus) chatStatus.textContent = "Workspace: Click to Open";
+            if (chatStatus) chatStatus.textContent = "Workspace";
         }
     } catch (e) {
         console.error("Failed to fetch workspace status", e);
@@ -2453,8 +2440,13 @@ async function handleOpenWorkspaceFromInput() {
     const input = document.getElementById("ws-folder-path-input");
     if (!input) return;
     const folderPath = input.value.trim();
+    if (!folderPath) {
+        showToast("Enter the path of a folder to index.", "error");
+        input.focus();
+        return;
+    }
 
-    showToast("Scanning and indexing project files into RAG...", "info");
+    showToast("Indexing files…", "info");
 
     try {
         const res = await fetch("/api/project/open", {
@@ -2464,7 +2456,7 @@ async function handleOpenWorkspaceFromInput() {
         });
         const data = await res.json();
         if (data.success) {
-            showToast(`Indexed ${data.files_count} files (${data.chunks_count} code chunks) in '${data.workspace_name}'!`, "success");
+            showToast(`Indexed ${Number(data.files_count).toLocaleString()} files (${Number(data.chunks_count).toLocaleString()} chunks) in ${data.workspace_name}.`, "success");
             refreshWorkspaceStatus();
         } else {
             showToast(data.error || "Failed to open folder", "error");
@@ -2499,7 +2491,6 @@ function renderTreeHtml(node) {
         return `
             <div class="tree-folder">
                 <div class="tree-folder-title">
-                    <span>📁</span>
                     <span>${escapeHtml(node.name)}</span>
                 </div>
                 <div class="tree-children">
@@ -2524,29 +2515,7 @@ function renderTreeHtml(node) {
 }
 
 function getFileIcon(ext) {
-    switch ((ext || "").toLowerCase()) {
-        case ".in":
-        case ".lmp":
-        case ".lammps":
-            return "⚛";
-        case ".py":
-            return "🐍";
-        case ".data":
-        case ".dat":
-            return "🌐";
-        case ".eam":
-        case ".tersoff":
-        case ".sw":
-            return "⚡";
-        case ".md":
-        case ".txt":
-            return "📄";
-        case ".log":
-        case ".out":
-            return "📋";
-        default:
-            return "📄";
-    }
+    return "";
 }
 
 async function loadWorkspaceFilePreview(relPath, filename) {
@@ -2624,7 +2593,7 @@ async function handleWorkspaceSearch() {
                 <div class="ws-search-hit-item" onclick="loadWorkspaceFilePreview('${escapeHtml(hit.file_path)}', '${escapeHtml(hit.filename)}')">
                     <div class="flex items-center justify-between mb-1">
                         <div class="flex items-center gap-1.5 font-mono text-xs text-accent font-bold">
-                            <span>📄 ${escapeHtml(hit.file_path)}</span>
+                            <span>${escapeHtml(hit.file_path)}</span>
                             <span class="text-gray-400 font-normal text-[10px]">(Lines ${hit.start_line}-${hit.end_line})</span>
                         </div>
                         <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-white/10 text-gray-300">${escapeHtml(hit.block_type)}</span>
@@ -2678,10 +2647,10 @@ function trajViewerCallbacks() {
                     if (badge) {
                         if (isInterpolated) {
                             badge.className = "px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5 shadow-[0_0_8px_rgba(245,158,11,0.2)]";
-                            badge.innerText = `◌ Timestep ${ts}${timeTxt} (interpolated)`;
+                            badge.innerText = `Step ${ts}${timeTxt} · interpolated`;
                         } else {
                             badge.className = "px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-[0_0_8px_rgba(52,211,153,0.2)]";
-                            badge.innerText = `● Timestep ${ts}${timeTxt} (simulated)`;
+                            badge.innerText = `Step ${ts}${timeTxt}`;
                         }
                     }
                 },
@@ -2732,10 +2701,10 @@ function setTrajViewerDimension(dim) {
     show("btn-traj-run-sim", !is2d);
     const title = document.getElementById("traj-player-title");
     const subtitle = document.getElementById("traj-player-subtitle");
-    if (title) title.textContent = is2d ? "2D Trajectory Viewer (top-down, WebGL2)" : "3D Atomic Trajectory Player (Instanced WebGL2)";
+    if (title) title.textContent = is2d ? "Trajectory (2D, top view)" : "Trajectory";
     if (subtitle) subtitle.textContent = is2d
         ? "Wrapped x, y in the periodic box · drag to pan, scroll to zoom · colour from dump columns"
-        : "Real-time GPU instancing · Viridis physical fields · 60fps PBC motion";
+        : "No trajectory loaded";
     if (is2d) {
         show("traj-norm-controls", false);
         show("traj-colorbar-container", false);
@@ -2815,7 +2784,7 @@ function toggleTrajectoryPlay() {
     window.activeTrajViewer.togglePlay();
     const playIcon = document.getElementById("traj-play-icon");
     if (playIcon) {
-        playIcon.innerText = window.activeTrajViewer.isPlaying ? "⏸ Pause" : "▶ Play";
+        playIcon.innerText = window.activeTrajViewer.isPlaying ? "Pause" : "Play";
     }
 }
 
@@ -2826,7 +2795,7 @@ function scrubTrajectory(val) {
     window.activeTrajViewer.isLiveFollowing = false;
     window.activeTrajViewer.seek(fIdx);
     const playIcon = document.getElementById("traj-play-icon");
-    if (playIcon) playIcon.innerText = "▶ Play";
+    if (playIcon) playIcon.innerText = "Play";
 }
 
 function setTrajColorMode(mode) {
@@ -2939,11 +2908,11 @@ function toggleTerminalExpand() {
     if (!pre) return;
     if (pre.classList.contains("expanded")) {
         pre.classList.remove("expanded");
-        if (icon) icon.innerText = "⛶ Expand";
+        if (icon) icon.innerText = "Expand";
     } else {
         pre.classList.remove("compact");
         pre.classList.add("expanded");
-        if (icon) icon.innerText = "↙ Collapse";
+        if (icon) icon.innerText = "Collapse";
     }
 }
 
@@ -2954,7 +2923,7 @@ function setTerminalHeight(mode) {
     if (mode === "compact") {
         pre.classList.remove("expanded");
         pre.classList.toggle("compact");
-        if (icon) icon.innerText = "⛶ Expand";
+        if (icon) icon.innerText = "Expand";
     }
 }
 
@@ -3001,7 +2970,7 @@ function clearTerminalOutput() {
     terminalQueue.lines = 0;
     terminalQueue.shown = 0;
     if (pre) {
-        pre.innerText = "┌──(lammps㉿wsl2)-[~/simulations]\n└─$ lmp -in in.run -log log.lammps\n[Console mirror cleared]\n";
+        pre.innerText = "";
     }
     showToast("Terminal console cleared");
 }
@@ -3010,7 +2979,7 @@ function copyTerminalOutput() {
     const pre = document.getElementById("runner-terminal-pre");
     if (!pre) return;
     navigator.clipboard.writeText(pre.innerText)
-        .then(() => showToast("Terminal log copied to clipboard!", "success"))
+        .then(() => showToast("Terminal log copied to clipboard.", "success"))
         .catch(() => showToast("Could not copy to clipboard", "error"));
 }
 
@@ -3026,7 +2995,7 @@ function toggleTrajViewerExpand() {
     const canvas2d = document.getElementById("trajectory-canvas-2d");
     if (canvas2d) canvas2d.classList.toggle("expanded", canvas.classList.contains("expanded"));
     if (icon) {
-        icon.innerText = canvas.classList.contains("expanded") ? "↙ Collapse" : "⛶ Expand";
+        icon.innerText = canvas.classList.contains("expanded") ? "Collapse" : "Expand";
     }
     if (window.activeTrajViewer) {
         window.activeTrajViewer._resize();
@@ -3085,7 +3054,7 @@ async function runWebGL3DRunnerSimulation(forcedPreset) {
 
     if (btn) {
         btn.disabled = true;
-        btn.innerHTML = `<span class="inline-block animate-spin">⚡</span><span>Running Live...</span>`;
+        btn.innerHTML = `<span>Running…</span>`;
     }
 
     const card = document.getElementById("runner-trajectory-card");
@@ -3097,7 +3066,7 @@ async function runWebGL3DRunnerSimulation(forcedPreset) {
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = `<span>🚀 Run WebGL Simulation</span>`;
+            btn.innerHTML = `<span>Run WebGL Simulation</span>`;
         }
     }
 }

@@ -61,7 +61,7 @@
                 ? `<div class="text-[11px] text-amber-300 mt-1">Optional, off by default. Turning it on changes the reference dynamics.</div>` : "";
             return `
           <label class="flex items-center gap-2 text-xs font-bold text-gray-200" for="${id}" title="${escapeHtml(e.help)}">
-            <input id="${id}" type="checkbox"${e.default ? " checked" : ""} class="accent-fuchsia-500">
+            <input id="${id}" type="checkbox"${e.default ? " checked" : ""} class="accent-blue-500">
             <span>${escapeHtml(e.label)} <span class="font-mono text-gray-500 font-normal">${escapeHtml(e.name)}</span></span>
           </label>
           <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}</div>
@@ -79,7 +79,7 @@
         }
         const hasDefault = e.default !== null && e.default !== undefined;
         const unconfirmed = e.default_confirmed || e.requires ? "" : hasDefault
-            ? `<div class="text-[11px] text-amber-300 mt-1">Project default ${escapeHtml(defaultText(e))}. Change it here for any run.</div>`
+            ? `<div class="text-[11px] text-gray-500 mt-1">Default ${escapeHtml(defaultText(e))}</div>`
             : `<div class="text-[11px] text-amber-300 mt-1">default unconfirmed. Enter a value.</div>`;
         return `
           <label class="flex justify-between gap-2 text-xs font-bold text-gray-200 mb-1" for="${id}" title="${escapeHtml(e.help)}">
@@ -225,7 +225,7 @@
             }
         }
         if ((data.errors || {}).v0) rows.push(`<span class="text-red-300">${escapeHtml(data.errors.v0)}</span>`);
-        for (const w of data.warnings || []) rows.push(`<span class="text-amber-300">⚠ ${escapeHtml(w)}</span>`);
+        for (const w of data.warnings || []) rows.push(`<span class="text-amber-300">${escapeHtml(w)}</span>`);
         $("liq-estimates").innerHTML = rows.map((r) => `<div>${r}</div>`).join("");
     }
 
@@ -526,7 +526,7 @@
         syncOptional();
         scheduleValidate();
         if (data.values && data.values.seed) $("st-f-seed").value = data.values.seed;
-        $("liq-state-preview").innerHTML += `<div class="text-emerald-300">✓ Wrote <code>${escapeHtml(data.name)}</code> and chose it as the Data file.</div>`;
+        $("liq-state-preview").innerHTML += `<div class="text-emerald-300">Wrote <code>${escapeHtml(data.name)}</code> and chose it as the Data file.</div>`;
         showToast("Starting state generated", "success");
         $("liq-state-gen-btn").disabled = false;
     };

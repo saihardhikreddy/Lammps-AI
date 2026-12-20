@@ -272,30 +272,27 @@
 </footer>
 </div>
 <section class="tab-view app-tab" id="tab-chatbot">
-  <header class="band app-head"><div class="wrap"><p class="kick">Assistant</p><h2>Ask in plain English. Run what it writes.</h2><p class="lede">Requests become validated LAMMPS scripts from the templates; errors and logs are diagnosed; questions are answered from the LAMMPS manual, or by Gemini when a key is set.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick"></p><h2>Assistant</h2><p class="lede">Ask for a simulation, paste an error log, or ask a LAMMPS question. Scripts come from validated templates.</p></div></header>
   <div class="wrap app-body">
       <div class="max-w-4xl mx-auto space-y-6">
         
         <!-- Header Controls -->
         <div class="glass-card flex items-center justify-between p-4">
           <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-accent/20 border border-accent/40 flex items-center justify-center text-accent text-lg">⚛</div>
             <div>
-              <div class="text-sm font-bold text-white">LAMMPS Research Partner</div>
+              <div class="text-sm font-bold text-white">Assistant</div>
               <div id="chat-engine-label" class="text-[11px] font-mono text-gray-400">Offline · validated templates and LAMMPS docs</div>
             </div>
           </div>
           <div class="flex items-center gap-2">
             <button onclick="switchTab('tab-workspace')" class="px-3 py-1.5 rounded-xl border border-accent/30 bg-accent/10 hover:bg-accent/20 text-xs font-mono text-accent flex items-center gap-1.5 transition-all" title="View active project workspace files">
-              <span>📂</span>
-              <span id="chat-workspace-status">Workspace: Open Folder</span>
+              <span id="chat-workspace-status">Workspace</span>
             </button>
-            <button onclick="openApiKeyModal()" class="px-3 py-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 text-xs font-mono text-purple-300 flex items-center gap-1.5 transition-all" title="Configure Gemini API Key">
-              <span>🔑</span>
-              <span>API Key</span>
+            <button onclick="openApiKeyModal()" class="px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-purple-500/20 text-xs font-mono text-purple-300 flex items-center gap-1.5 transition-all" title="Configure Gemini API Key">
+              <span>API key</span>
             </button>
             <button onclick="startNewConversation()" class="btn btn-secondary btn-sm">
-              <span>+ New Session</span>
+              <span>New chat</span>
             </button>
           </div>
         </div>
@@ -303,36 +300,32 @@
         <!-- Chat Viewport -->
         <div class="chat-viewport space-y-4" id="chat-messages">
           <div class="glass-card">
-            <h3 class="text-base font-bold text-white mb-2">Welcome to your local LAMMPS Research Studio</h3>
+            <h3 class="text-base font-bold text-white mb-2">Start a conversation</h3>
             <p class="text-sm text-gray-300 leading-relaxed mb-4">
-              Ask any materials science question, request customized simulation scripts, or drop/paste error tracebacks to repair.
+              Ask for a simulation (system, temperature, property), paste an error log, or ask a LAMMPS question.
             </p>
             <div class="grid-2">
               <button class="quick-prompt-card" onclick="askPredefined('Simulate molten aluminum at 1000 K using an NVT ensemble')">
-                <span class="text-xl">⚛</span>
                 <div class="text-left">
-                  <div class="text-xs font-bold text-white">Molten Aluminum</div>
+                  <div class="text-xs font-bold text-white">Molten aluminium</div>
                   <div class="text-[11px] text-gray-400">Post-melt NVT equilibration</div>
                 </div>
               </button>
               <button class="quick-prompt-card" onclick="askPredefined('Simulate rigid SPC/E water at 300 K in NVT ensemble')">
-                <span class="text-xl">💧</span>
                 <div class="text-left">
                   <div class="text-xs font-bold text-white">SPC/E Water</div>
                   <div class="text-[11px] text-gray-400">Rigid SHAKE + Coulombic solver</div>
                 </div>
               </button>
               <button class="quick-prompt-card" onclick="askPredefined('Create a simple Lennard-Jones liquid simulation')">
-                <span class="text-xl">🧪</span>
                 <div class="text-left">
-                  <div class="text-xs font-bold text-white">Lennard-Jones Fluid</div>
+                  <div class="text-xs font-bold text-white">Lennard-Jones fluid</div>
                   <div class="text-[11px] text-gray-400">Equilibration in reduced units</div>
                 </div>
               </button>
               <button class="quick-prompt-card" onclick="askPredefined('Calculate shear viscosity using Green-Kubo for Lennard-Jones liquid')">
-                <span class="text-xl">📊</span>
                 <div class="text-left">
-                  <div class="text-xs font-bold text-white">Green-Kubo Viscosity</div>
+                  <div class="text-xs font-bold text-white">Green-Kubo viscosity</div>
                   <div class="text-[11px] text-gray-400">Stress tensor autocorrelation</div>
                 </div>
               </button>
@@ -345,7 +338,6 @@
           <!-- Active File Attached Badge (if file dropped) -->
           <div id="chat-file-badge" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-accent/10 border border-accent/30 text-xs font-mono text-accent">
             <div class="flex items-center gap-2">
-              <span>📎</span>
               <span id="chat-file-name">script.in</span>
               <span class="text-gray-400 text-[10px]" id="chat-file-size">(1.2 KB)</span>
             </div>
@@ -356,14 +348,12 @@
             <!-- Hidden File Input -->
             <input type="file" id="chat-file-input" class="hidden" accept=".in,.lmp,.lammps,.txt,.log,.dat" onchange="handleChatFileInput(event)">
             
-            <button type="button" class="text-gray-400 hover:text-accent transition-colors p-2 text-lg" title="Attach LAMMPS Script File (.in, .lmp, .txt, .log)" onclick="document.getElementById('chat-file-input').click()">
-              📎
-            </button>
+            <button type="button" class="text-gray-400 hover:text-white transition-colors px-2 py-2 text-xs font-medium" title="Attach a script or log (.in, .lmp, .txt, .log)" onclick="document.getElementById('chat-file-input').click()">Attach</button>
 
-            <textarea id="user-prompt" class="flex-1 bg-transparent text-sm text-gray-100 placeholder-gray-500 resize-none outline-none max-h-32" rows="1" placeholder="Ask anything about LAMMPS, request a script, or drop file here..."></textarea>
+            <textarea id="user-prompt" class="flex-1 bg-transparent text-sm text-gray-100 placeholder-gray-500 resize-none outline-none max-h-32" rows="1" placeholder="Describe a simulation or paste an error log"></textarea>
             
             <button id="btn-send" onclick="submitUserMessage()" class="btn btn-primary" style="padding: 10px 18px;">
-              <span>Send ⚡</span>
+              <span>Send </span>
             </button>
           </div>
         </div>
@@ -372,13 +362,13 @@
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-studio">
-  <header class="band app-head"><div class="wrap"><p class="kick">Script studio</p><h2>Build a script by hand, or repair one.</h2><p class="lede">Set the parameters of a run and see the script change, or paste a script or a crash log and let the doctor explain and patch it.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick"></p><h2>Studio</h2><p class="lede">Set the parameters of a run and see the script change, or paste a script or log for the doctor to check.</p></div></header>
   <div class="wrap app-body">
       <!-- Sub-dock Navigation Capsule -->
       <div class="sub-dock-wrapper">
         <div class="sub-dock-nav">
-          <div class="sub-dock-item active" data-subtab="studio-gen" onclick="switchStudioSubtab('studio-gen')">🛠️ Interactive Builder</div>
-          <div class="sub-dock-item" data-subtab="studio-doctor" onclick="switchStudioSubtab('studio-doctor')">🔍 Error Analyzer & Doctor</div>
+          <div class="sub-dock-item active" data-subtab="studio-gen" onclick="switchStudioSubtab('studio-gen')">Builder</div>
+          <div class="sub-dock-item" data-subtab="studio-doctor" onclick="switchStudioSubtab('studio-doctor')">Doctor</div>
         </div>
       </div>
 
@@ -389,13 +379,13 @@
           <!-- Parameters Control -->
           <div class="glass-card space-y-5">
             <div class="step-header">
-              <span class="step-badge">BUILD</span>
-              <span class="step-title">Simulation Parameters</span>
+              
+              <span class="step-title">Parameters</span>
             </div>
 
             <div class="form-group">
               <div class="flex justify-between text-xs font-semibold text-gray-300 mb-2">
-                <span>Target Temperature</span>
+                <span>Target temperature</span>
                 <span class="font-mono text-accent" id="val-temp-display">900 K</span>
               </div>
               <input type="range" id="param-temp-slider" min="50" max="2500" step="50" value="900" oninput="updateParamPreview()" class="range-slider w-full">
@@ -403,32 +393,32 @@
 
             <div class="form-group">
               <div class="flex justify-between text-xs font-semibold text-gray-300 mb-2">
-                <span>Initial Temperature</span>
+                <span>Initial temperature</span>
                 <span class="font-mono text-accent" id="val-tstart-display">300 K</span>
               </div>
               <input type="range" id="param-tstart-slider" min="50" max="1500" step="50" value="300" oninput="updateParamPreview()" class="range-slider w-full">
             </div>
 
             <div class="form-group">
-              <label class="block text-xs font-semibold text-gray-300 mb-2">Integration Timestep</label>
+              <label class="block text-xs font-semibold text-gray-300 mb-2">Timestep</label>
               <select id="param-dt-select" class="input-glass w-full" onchange="updateParamPreview()">
-                <option value="0.0005">0.0005 ps (0.5 fs) - Ultra-Stable</option>
-                <option value="0.001" selected>0.001 ps (1.0 fs) - Molten Metals</option>
-                <option value="0.002">0.002 ps (2.0 fs) - Fast Dynamics</option>
-                <option value="0.005">0.005 tau - Lennard-Jones</option>
+                <option value="0.0005">0.5 fs (stiff systems)</option>
+                <option value="0.001" selected>1 fs (metals, default)</option>
+                <option value="0.002">2 fs</option>
+                <option value="0.005">0.005 τ (LJ units)</option>
               </select>
             </div>
 
             <div class="form-group">
               <div class="flex justify-between text-xs font-semibold text-gray-300 mb-2">
-                <span>Total Run Steps</span>
+                <span>Run steps</span>
                 <span class="font-mono text-accent" id="val-steps-display">2000 steps</span>
               </div>
               <input type="range" id="param-steps-slider" min="500" max="10000" step="500" value="2000" oninput="updateParamPreview()" class="range-slider w-full">
             </div>
 
             <div class="form-group">
-              <label class="block text-xs font-semibold text-gray-300 mb-2">Thermodynamic Ensemble</label>
+              <label class="block text-xs font-semibold text-gray-300 mb-2">Ensemble</label>
               <div class="grid grid-cols-3 gap-2">
                 <button type="button" class="ensemble-btn active" data-ensemble="NVT" onclick="selectEnsemble('NVT')">NVT</button>
                 <button type="button" class="ensemble-btn" data-ensemble="NPT" onclick="selectEnsemble('NPT')">NPT</button>
@@ -438,25 +428,22 @@
 
             <div class="form-group">
               <div class="flex justify-between text-xs font-semibold text-gray-300 mb-2">
-                <span>Lattice Grid (Box Size)</span>
+                <span>Box size (unit cells)</span>
                 <span class="font-mono text-accent" id="val-lat-display">4 × 4 × 4 (256 atoms)</span>
               </div>
               <input type="range" id="param-lattice-slider" min="2" max="8" step="1" value="4" oninput="updateParamPreview()" class="range-slider w-full">
             </div>
 
             <button class="btn btn-primary w-full mt-4" onclick="executeCustomizedSimulation()">
-              <span>⚡ Authorize & Run Locally</span>
+              <span>Run in LAMMPS</span>
             </button>
           </div>
 
           <!-- Live Synchronized Script Preview -->
           <div class="glass-card flex flex-col">
             <div class="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-3">
-              <span class="text-sm font-bold text-white">Synchronized LAMMPS Script</span>
-              <span class="text-[10px] font-mono text-emerald flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald shadow-[0_0_6px_#34d399]"></span>
-                LIVE SYNCHRONIZED
-              </span>
+              <span class="text-sm font-bold text-white">Script preview</span>
+              
             </div>
             <pre class="code-block flex-1 max-h-[520px]" id="param-script-code"></pre>
           </div>
@@ -468,14 +455,14 @@
         <div class="glass-card max-w-4xl mx-auto space-y-5">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-3">
             <div class="step-header mb-0">
-              <span class="step-badge" style="background: rgba(6,182,212,0.2); color: #22d3ee; border-color: rgba(6,182,212,0.4);">DIAGNOSE</span>
-              <span class="step-title">Diagnostic Error Analyzer & Script Doctor</span>
+              
+              <span class="step-title">Script doctor</span>
             </div>
             <div class="flex items-center gap-2">
-              <span class="text-[11px] font-mono text-gray-400">Load Preset:</span>
+              <span class="text-xs text-gray-400">Examples</span>
               <button class="btn btn-secondary btn-sm py-1 px-2.5 text-xs" onclick="loadDoctorPreset('timestep')">Dangerous dt</button>
-              <button class="btn btn-secondary btn-sm py-1 px-2.5 text-xs" onclick="loadDoctorPreset('missing_pot')">Missing Pair</button>
-              <button class="btn btn-secondary btn-sm py-1 px-2.5 text-xs" onclick="loadDoctorPreset('lost_atoms')">Lost Atoms</button>
+              <button class="btn btn-secondary btn-sm py-1 px-2.5 text-xs" onclick="loadDoctorPreset('missing_pot')">Missing pair_coeff</button>
+              <button class="btn btn-secondary btn-sm py-1 px-2.5 text-xs" onclick="loadDoctorPreset('lost_atoms')">Lost atoms</button>
             </div>
           </div>
 
@@ -483,26 +470,25 @@
           <div class="drop-zone" id="doctor-dropzone" onclick="document.getElementById('doctor-file-input').click()">
             <input type="file" id="doctor-file-input" class="hidden" accept=".in,.lmp,.lammps,.txt,.log,.dat" onchange="handleDoctorFileInput(event)">
             <div class="drop-zone-content flex flex-col items-center justify-center py-4">
-              <div class="text-3xl mb-1">📂</div>
-              <div class="text-sm font-semibold text-white">Drag & drop your LAMMPS script or log file here</div>
+              <div class="text-sm font-semibold text-white">Drop a script or log file here</div>
               <div class="text-xs text-gray-400 mt-1">Supports <span class="font-mono text-accent">.in, .lmp, .lammps, .log, .txt</span> — or click to browse</div>
             </div>
             <div id="doctor-drop-file-info" class="hidden text-xs font-mono text-emerald mt-2 text-center">
-              ✓ Loaded: <span id="doctor-drop-filename">in.script</span> (<span id="doctor-drop-filesize">0 KB</span>)
+              Loaded: <span id="doctor-drop-filename">in.script</span> (<span id="doctor-drop-filesize">0 KB</span>)
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between text-xs font-semibold text-gray-300 mb-2">
-              <span>LAMMPS Input Script or Runtime Traceback:</span>
+              <span>Script or log</span>
               <span class="text-gray-500 font-mono" id="doctor-line-counter">0 lines</span>
             </div>
-            <textarea id="doctor-input" class="input-glass w-full h-44 font-mono text-xs mb-3" oninput="updateDoctorLineCount()" placeholder="units metal&#10;atom_style atomic&#10;lattice fcc 4.05&#10;create_box 1 box&#10;pair_style eam/alloy&#10;timestep 0.08&#10;run 100"></textarea>
+            <textarea id="doctor-input" class="input-glass w-full h-44 font-mono text-xs mb-3" oninput="updateDoctorLineCount()" placeholder="Paste a LAMMPS input script or the end of log.lammps"></textarea>
           </div>
 
           <div class="flex items-center gap-3">
             <button id="btn-doctor-run" class="btn btn-primary" onclick="submitDoctorScript()">
-              <span>🔍 Analyze & Automatically Fix Script</span>
+              <span>Analyse and fix</span>
             </button>
             <button class="btn btn-secondary" onclick="clearDoctorInput()">
               <span>Clear</span>
@@ -513,8 +499,8 @@
           <div id="doctor-result-card" class="mt-6 pt-5 border-t border-white/[0.06] space-y-4" style="display: none;">
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-2">
-                <span class="w-2 h-2 rounded-full bg-emerald shadow-[0_0_8px_#34d399]"></span>
-                <span class="text-sm font-bold text-white" id="doctor-status-title">Diagnosis & Automated Repairs</span>
+                <span class="w-2 h-2 rounded-full bg-emerald"></span>
+                <span class="text-sm font-bold text-white" id="doctor-status-title">Diagnosis</span>
               </div>
               <span class="badge badge-success" id="doctor-badge-status">Fixed</span>
             </div>
@@ -525,18 +511,18 @@
 
             <div>
               <div class="flex items-center justify-between mb-1.5">
-                <span class="text-xs font-bold text-accent font-mono">REPAIRED SCRIPT</span>
-                <button class="text-xs text-gray-400 hover:text-white" onclick="navigator.clipboard.writeText(document.getElementById('doctor-fixed-code').innerText); showToast('Copied repaired script!');">📋 Copy</button>
+                <span class="text-xs font-bold text-accent font-mono">Repaired script</span>
+                <button class="text-xs text-gray-400 hover:text-white" onclick="navigator.clipboard.writeText(document.getElementById('doctor-fixed-code').innerText); showToast('Copied repaired script.');">Copy</button>
               </div>
               <pre class="code-block text-xs max-h-60" id="doctor-fixed-code"></pre>
             </div>
 
             <div class="flex items-center gap-3 pt-2">
               <button class="btn btn-primary btn-sm" id="doctor-btn-run" onclick="executeFromChat(document.getElementById('doctor-fixed-code').innerText)">
-                <span>⚡ Authorize & Run Repaired Simulation</span>
+                <span>Run repaired script</span>
               </button>
               <button class="btn btn-secondary btn-sm" onclick="activateTab('tab-chatbot')">
-                <span>💬 Discuss with AI Chatbot</span>
+                <span>Discuss with the Assistant</span>
               </button>
             </div>
           </div>
@@ -546,24 +532,23 @@
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-runner">
-  <header class="band app-head"><div class="wrap"><p class="kick">Runner</p><h2>Run it in LAMMPS. Watch it as it runs.</h2><p class="lede">Generated scripts and the active-matter model run on your LAMMPS, with the console, thermo charts, the live trajectory and exports of every file.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick"></p><h2>Runner</h2><p class="lede">Runs scripts on your LAMMPS with the console, thermo charts, the trajectory and every output file.</p></div></header>
   <div class="wrap app-body">
       <div class="space-y-6">
         <!-- Persistent Synthetic Data Banner -->
-        <div id="runner-synthetic-banner" class="hidden p-4 rounded-xl border border-amber-500/40 bg-amber-950/40 text-amber-300 flex items-center justify-between shadow-[0_0_24px_rgba(245,158,11,0.18)]">
+        <div id="runner-synthetic-banner" class="hidden p-4 rounded-xl border border-amber-500/40 bg-amber-950/40 text-amber-300 flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <span class="text-2xl">⚠️</span>
             <div>
               <div class="font-bold text-xs uppercase tracking-widest text-amber-400">SYNTHETIC DATA — BUILT-IN OFFLINE MD ENGINE</div>
               <div class="text-xs text-amber-200/80 mt-0.5">Local LAMMPS binary not found. Trajectory and thermodynamic states simulated by the built-in offline numerical engine.</div>
             </div>
           </div>
-          <span class="text-xs font-mono px-3 py-1 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 tracking-wider">OFFLINE ENGINE</span>
+          <span class="text-xs font-mono px-3 py-1 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 tracking-wider">Offline</span>
         </div>
 
         <div class="glass-card">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-4">
-            <h3 class="text-base font-bold text-white">Execution Monitor & Results</h3>
+            <h3 class="text-base font-bold text-white">Run</h3>
             <div class="flex items-center gap-3 flex-wrap">
               <!-- Run mode: generated/loaded script (existing) or the active-liquid reference script -->
               <div class="flex items-center gap-1.5 text-xs font-mono" id="runner-mode-switch" role="tablist" aria-label="Run mode">
@@ -579,18 +564,18 @@
                   <option value="gpu" id="runner-engine-gpu" disabled>GPU (not found)</option>
                 </select>
               </label>
-              <span id="runner-status-pill" class="badge badge-info">IDLE</span>
+              <span id="runner-status-pill" class="badge badge-info">Idle</span>
               <!-- Direct Script File Upload to Run -->
               <input type="file" id="runner-file-input" class="hidden" accept=".in,.lmp,.lammps,.txt" onchange="handleRunnerFileInput(event)">
               <button id="runner-load-script-btn" class="btn btn-secondary btn-sm" onclick="document.getElementById('runner-file-input').click()">
-                <span>📂 Drop / Load Script to Run</span>
+                <span>Open script…</span>
               </button>
             </div>
           </div>
           <!-- Generated-script mode: build a validated liquid script from fields or words (script-builder.js) -->
           <details id="gen-panel" class="mb-4 rounded-xl border border-white/10 bg-black/30">
             <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
-              Build a script <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">system, temperature, number of atoms, box size; validated templates, as in the chatbot</span>
+              Build a script <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">validated templates</span>
             </summary>
             <div class="p-3 space-y-3">
               <label class="block space-y-1 text-xs" for="gen-text"><span class="font-bold text-gray-200">Describe it in words</span>
@@ -605,8 +590,8 @@
               <div id="gen-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
               <div id="gen-summary" class="text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 space-y-1"></div>
               <div class="flex gap-2 flex-wrap">
-                <button type="button" id="gen-run-btn" class="btn btn-primary btn-sm" onclick="genRun()" disabled>🚀 Run in LAMMPS</button>
-                <button type="button" id="gen-copy-btn" class="btn btn-secondary btn-sm" onclick="genCopy()" disabled>📋 Copy script</button>
+                <button type="button" id="gen-run-btn" class="btn btn-primary btn-sm" onclick="genRun()" disabled>Run in LAMMPS</button>
+                <button type="button" id="gen-copy-btn" class="btn btn-secondary btn-sm" onclick="genCopy()" disabled>Copy script</button>
               </div>
               <details class="rounded-lg border border-white/10">
                 <summary class="cursor-pointer px-3 py-1.5 text-[11px] font-mono text-gray-400">Script preview</summary>
@@ -623,7 +608,7 @@
             <!-- Starting state: generate a data file with N discs, a box, positions and headings, or describe it in words -->
             <details id="liq-state-section" class="rounded-xl border border-white/10 bg-black/30">
               <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
-                Starting state <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">number of discs, box size, positions and headings; makes a new Data file</span>
+                Starting state <span class="ml-2 normal-case font-normal text-[11px] text-gray-400">discs, box, positions and headings; writes a new data file</span>
               </summary>
               <div class="p-3 space-y-3">
                 <label class="block space-y-1 text-xs" for="liq-state-text"><span class="font-bold text-gray-200">Describe it in words</span>
@@ -637,7 +622,7 @@
                 <div id="liq-state-fields" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
                 <div id="liq-state-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
                 <div id="liq-state-preview" class="text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 space-y-1"></div>
-                <button type="button" id="liq-state-gen-btn" class="btn btn-primary btn-sm" onclick="liqStateGenerate()" disabled>⚙ Generate data file</button>
+                <button type="button" id="liq-state-gen-btn" class="btn btn-primary btn-sm" onclick="liqStateGenerate()" disabled>Generate data file</button>
               </div>
             </details>
             <div class="grid grid-cols-1 lg:grid-cols-[minmax(300px,420px)_1fr] gap-6">
@@ -645,10 +630,10 @@
                 <div id="liq-fields" class="space-y-3"></div>
                 <div id="liq-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
                 <div class="flex flex-wrap gap-2 pt-1">
-                  <button type="submit" id="liq-run-btn" class="btn btn-primary" disabled>🚀 Run in LAMMPS</button>
-                  <button type="button" id="liq-demo-btn" class="btn btn-secondary" onclick="liqDemoValues()" title="Fill the form with demo values: a full-length run (500 000 + 100 000 steps, about a minute)">▶ Demo values</button>
-                  <button type="button" id="liq-reset-btn" class="btn btn-secondary" onclick="liqResetDefaults()" title="Put every field back to its default value">↺ Reset to defaults</button>
-                  <button type="button" id="liq-cancel-btn" class="btn btn-secondary hidden" onclick="liqCancel()">■ Cancel run</button>
+                  <button type="submit" id="liq-run-btn" class="btn btn-primary" disabled>Run in LAMMPS</button>
+                  <button type="button" id="liq-demo-btn" class="btn btn-secondary" onclick="liqDemoValues()" title="Fill the form with demo values: a full-length run (500 000 + 100 000 steps, about a minute)">Demo values</button>
+                  <button type="button" id="liq-reset-btn" class="btn btn-secondary" onclick="liqResetDefaults()" title="Put every field back to its default value">Reset to defaults</button>
+                  <button type="button" id="liq-cancel-btn" class="btn btn-secondary hidden" onclick="liqCancel()">Cancel run</button>
                 </div>
               </form>
               <div class="space-y-4">
@@ -691,9 +676,9 @@
                 <div id="sweep-plan" class="text-[11px] font-mono text-gray-400"></div>
                 <div id="sweep-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
                 <div class="flex gap-2 flex-wrap">
-                  <button type="button" id="sweep-start-btn" class="btn btn-primary btn-sm" onclick="sweepStart()" disabled>▶ Start sweep</button>
-                  <button type="button" id="sweep-cancel-btn" class="btn btn-secondary btn-sm hidden" onclick="sweepCancel()">■ Cancel sweep</button>
-                  <button type="button" id="sweep-csv-btn" class="btn btn-secondary btn-sm hidden" onclick="sweepCsv()">⬇ Download CSV</button>
+                  <button type="button" id="sweep-start-btn" class="btn btn-primary btn-sm" onclick="sweepStart()" disabled>Start sweep</button>
+                  <button type="button" id="sweep-cancel-btn" class="btn btn-secondary btn-sm hidden" onclick="sweepCancel()">Cancel sweep</button>
+                  <button type="button" id="sweep-csv-btn" class="btn btn-secondary btn-sm hidden" onclick="sweepCsv()">Download CSV</button>
                 </div>
                 <div id="sweep-progress" class="text-[11px] font-mono text-gray-300"></div>
                 <div id="sweep-results" class="hidden grid grid-cols-1 xl:grid-cols-[minmax(320px,1fr)_minmax(320px,1fr)] gap-4">
@@ -734,51 +719,39 @@
           <!-- Files of the last finished run: downloads and exports (run-files.js) -->
           <div id="runner-files" class="hidden mb-4 rounded-xl border border-white/10 bg-black/30 p-3"></div>
           <div id="runner-output-container" class="text-sm text-gray-400 font-mono">
-            No simulation has been executed in this session yet. Build a script in the <a href="#" data-tab="tab-studio" class="text-accent underline">Script Studio</a> or request one in the AI Chat.
+            No run yet. Build a script in <a href="#" data-tab="tab-studio" class="text-accent underline">Studio</a> or ask the <a href="#" data-tab="tab-chatbot" class="text-accent underline">Assistant</a>.
           </div>
         </div>
 
         <!-- Live Linux Terminal Console Mirror (Authentic Big Window) -->
         <div class="glass-card terminal-window-wrapper relative overflow-hidden" id="runner-terminal-card">
           <!-- Terminal Titlebar (Ubuntu / macOS Chrome) -->
-          <div class="terminal-titlebar flex items-center justify-between px-4 py-2.5 bg-[#0e1322] border-b border-white/10 rounded-t-xl select-none">
+          <div class="terminal-titlebar flex items-center justify-between px-4 py-2.5 bg-[#0d0d0f] border-b border-white/10 rounded-t-xl select-none">
             <div class="flex items-center gap-2.5">
-              <!-- Window control dots -->
-              <div class="flex items-center gap-1.5">
-                <span class="w-3 h-3 rounded-full bg-[#ff5f56] border border-[#e0443e] cursor-pointer hover:opacity-80 transition-opacity" title="Close / Clear Console" onclick="clearTerminalOutput()"></span>
-                <span class="w-3 h-3 rounded-full bg-[#ffbd2e] border border-[#dea123] cursor-pointer hover:opacity-80 transition-opacity" title="Minimize / Compact View" onclick="setTerminalHeight('compact')"></span>
-                <span class="w-3 h-3 rounded-full bg-[#27c93f] border border-[#1aab29] cursor-pointer hover:opacity-80 transition-opacity" title="Maximize / Big Terminal" onclick="toggleTerminalExpand()"></span>
-              </div>
               <div class="flex items-center gap-2 text-xs font-mono font-bold text-gray-300 ml-2">
-                <span class="text-emerald-400 font-bold">❯_</span>
-                <span>lammps@wsl2:~/simulations — bash (140×45)</span>
+                <span>Console</span>
               </div>
             </div>
 
             <div class="flex items-center gap-2 font-mono text-xs">
               <span id="runner-terminal-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
-                <span class="w-1.5 h-1.5 rounded-full bg-emerald shadow-[0_0_6px_#34d399] animate-pulse"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald"></span>
                 Ready
               </span>
               <button class="btn btn-secondary btn-sm text-[11px] px-2.5 py-0.5" onclick="copyTerminalOutput()" title="Copy entire terminal log">
-                <span>📋 Copy</span>
+                <span>Copy</span>
               </button>
               <button class="btn btn-secondary btn-sm text-[11px] px-2.5 py-0.5" onclick="clearTerminalOutput()" title="Clear terminal text">
-                <span>🗑️ Clear</span>
+                <span>Clear</span>
               </button>
               <button id="btn-terminal-expand" class="btn btn-secondary btn-sm text-[11px] px-2.5 py-0.5" onclick="toggleTerminalExpand()" title="Toggle Big Terminal Size">
-                <span id="terminal-expand-icon">⛶ Expand</span>
+                <span id="terminal-expand-icon">Expand</span>
               </button>
             </div>
           </div>
 
           <!-- Big Terminal Screen Body -->
-          <pre id="runner-terminal-pre" class="terminal-screen font-mono text-xs leading-relaxed text-emerald-300 bg-[#070b14] p-5 h-[480px] overflow-y-auto border-x border-b border-white/10 rounded-b-xl selection:bg-emerald-500/30 whitespace-pre-wrap transition-all duration-300 shadow-inner">┌──(lammps㉿wsl2)-[~/simulations]
-└─$ lmp -in in.run -log log.lammps
-[WSL2 Ubuntu 24.04 LTS — LAMMPS Parallel Execution Engine]
-[Live stdout mirror connected via Server-Sent Events]
-══════════════════════════════════════════════════════════════════════════════════════════════
-Waiting for simulation command... Run from 3D Player below or drop a script.
+          <pre id="runner-terminal-pre" class="terminal-screen font-mono text-xs leading-relaxed text-gray-300 bg-[#0a0a0b] p-5 h-[480px] overflow-y-auto border-x border-b border-white/10 rounded-b-xl selection:bg-emerald-500/30 whitespace-pre-wrap transition-all duration-300 shadow-inner">No run yet. Output from LAMMPS appears here.
 </pre>
         </div>
 
@@ -786,43 +759,42 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
         <div class="glass-card" id="runner-trajectory-card">
           <div class="flex flex-col md:flex-row md:items-center justify-between border-b border-white/[0.06] pb-3 mb-3 gap-3">
             <div class="flex items-center gap-2.5">
-              <span class="text-base text-accent">⚛</span>
               <div>
-                <h3 id="traj-player-title" class="text-xs font-bold text-white uppercase tracking-wider">3D Atomic Trajectory Player (Instanced WebGL2)</h3>
-                <div id="traj-player-subtitle" class="text-[10px] text-gray-400 font-mono">Real-time GPU instancing · Viridis physical fields · 60fps PBC motion</div>
+                <h3 id="traj-player-title" class="text-xs font-bold text-white ">Trajectory</h3>
+                <div id="traj-player-subtitle" class="text-[10px] text-gray-400 font-mono">No trajectory loaded</div>
               </div>
             </div>
 
             <!-- Direct Simulation Runner Controls Inside 3D Player -->
             <div class="flex flex-wrap items-center gap-2">
               <!-- Persistent Simulation vs Interpolation Indicator (D3) -->
-              <div id="traj-timestep-badge" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 shadow-[0_0_8px_rgba(52,211,153,0.2)]">
-                ● Timestep 0 (SIMULATED)
+              <div id="traj-timestep-badge" class="px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5">
+                Step 0
               </div>
               <span class="text-xs font-mono text-gray-400" id="traj-frame-counter">Frame 0 / 0</span>
 
               <!-- Preset selector -->
               <select id="traj-sim-preset-select" class="input-glass text-xs py-1 px-2.5 font-mono max-w-[200px]" title="Select a simulation preset to run directly in WebGL">
-                <option value="lj_benchmark">LJ Fluid (256 atoms, Reduced)</option>
+                <option value="lj_benchmark">LJ fluid, 256 atoms</option>
                 <option value="molten_al">Molten Aluminum (1000 K, EAM)</option>
                 <option value="water_liquid">SPC/E Water (300 K, SHAKE)</option>
                 <option value="studio_script">Active Script Studio Code</option>
               </select>
 
               <!-- Direct Run Button -->
-              <button id="btn-traj-run-sim" class="btn btn-primary btn-sm bg-gradient-to-r from-accent to-pink-500 hover:brightness-110 text-white font-bold flex items-center gap-1.5 shadow-[0_0_15px_rgba(224,64,251,0.35)]" onclick="runWebGL3DRunnerSimulation()">
-                <span>🚀 Run WebGL Simulation</span>
+              <button id="btn-traj-run-sim" class="btn btn-primary btn-sm hover:brightness-110 text-white font-bold flex items-center gap-1.5" onclick="runWebGL3DRunnerSimulation()">
+                <span>Run preview</span>
               </button>
 
               <!-- Open a dump file from disk in the viewer (run-files.js) -->
               <input type="file" id="traj-dump-input" class="hidden" accept=".lammpstrj,.dump,.txt,.atom,application/octet-stream,text/plain" onchange="trajOpenDump(event)">
               <button id="btn-traj-open-dump" class="btn btn-secondary btn-sm" onclick="document.getElementById('traj-dump-input').click()" title="Show a LAMMPS dump file from your computer in the viewer, without running LAMMPS">
-                <span>📂 Open dump</span>
+                <span>Open dump</span>
               </button>
 
               <!-- Expand Canvas Button -->
               <button id="btn-traj-expand" class="btn btn-secondary btn-sm" onclick="toggleTrajViewerExpand()" title="Expand / Shrink 3D Canvas">
-                <span id="traj-expand-icon">⛶ Expand</span>
+                <span id="traj-expand-icon">Expand</span>
               </button>
             </div>
           </div>
@@ -830,10 +802,10 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
           <!-- Color Mode, Normalization, Camera & Speed Controls Bar -->
           <div class="flex flex-wrap items-center justify-between gap-2.5 mb-2.5 px-1">
             <div class="flex items-center gap-1.5 text-xs font-mono" id="traj-color-modes">
-              <span class="text-gray-400 text-[11px] uppercase mr-1">Color:</span>
-              <button id="btn-color-element" class="pill-tab-btn active" onclick="setTrajColorMode('element')">Element (CPK)</button>
-              <button id="btn-color-ke" class="pill-tab-btn" onclick="setTrajColorMode('kinetic_energy')">Kinetic Energy</button>
-              <button id="btn-color-stress" class="pill-tab-btn" onclick="setTrajColorMode('von_mises_stress')">Von Mises Stress</button>
+              <span class="text-gray-400 text-[11px] mr-1">Colour</span>
+              <button id="btn-color-element" class="pill-tab-btn active" onclick="setTrajColorMode('element')">Element</button>
+              <button id="btn-color-ke" class="pill-tab-btn" onclick="setTrajColorMode('kinetic_energy')">Kinetic energy</button>
+              
             </div>
 
             <!-- 2D viewer controls (flat dumps such as the active liquid) -->
@@ -844,26 +816,26 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
               <label class="flex items-center gap-1.5 cursor-pointer" title="Freeze the current colour range so colours do not change between frames"><input type="checkbox" id="traj-2d-lock" onchange="window.traj2DViewer && window.traj2DViewer.setLockRange(this.checked)"> Lock range</label>
               <span class="flex items-center gap-1.5 ml-auto">
                 <button type="button" id="traj-save-png" class="btn btn-secondary btn-sm" onclick="trajSavePNG()" title="Save the current frame as a PNG, with caption and colourbar">⤓ Save PNG</button>
-                <button type="button" id="traj-save-gif" class="btn btn-secondary btn-sm" onclick="trajSaveGIF()" title="Save every simulated frame as an animated GIF">⏺ Save GIF</button>
+                <button type="button" id="traj-save-gif" class="btn btn-secondary btn-sm" onclick="trajSaveGIF()" title="Save every simulated frame as an animated GIF">Save GIF</button>
               </span>
             </div>
 
             <div class="flex items-center gap-1.5 text-xs font-mono hidden" id="traj-norm-controls">
-              <span class="text-gray-400 text-[11px] uppercase mr-1">Scale:</span>
+              <span class="text-gray-400 text-[11px] mr-1">Scale</span>
               <button id="btn-norm-frame" class="pill-tab-btn active" onclick="setTrajNormMode('frame')">Frame Min/Max</button>
               <button id="btn-norm-run" class="pill-tab-btn" onclick="setTrajNormMode('run')">Run Min/Max</button>
             </div>
 
             <div class="flex items-center gap-2 text-xs font-mono">
               <div class="flex items-center gap-1 bg-black/50 px-2 py-0.5 rounded-lg border border-white/10">
-                <span class="text-[10px] text-gray-400 uppercase mr-1">Speed:</span>
+                <span class="text-[10px] text-gray-400 mr-1">Speed</span>
                 <button class="text-[11px] px-1 text-gray-300 hover:text-white" onclick="setTrajSpeed(0.5, this)">0.5x</button>
                 <button class="text-[11px] px-1 text-accent font-bold" onclick="setTrajSpeed(1.0, this)">1x</button>
                 <button class="text-[11px] px-1 text-gray-300 hover:text-white" onclick="setTrajSpeed(2.0, this)">2x</button>
                 <button class="text-[11px] px-1 text-gray-300 hover:text-white" onclick="setTrajSpeed(4.0, this)">4x</button>
               </div>
               <button class="btn btn-secondary btn-sm text-[11px] py-0.5 px-2" onclick="resetTrajCamera()" title="Reset Camera Orbit & Zoom">
-                <span>⌂ Reset View</span>
+                <span>Reset view</span>
               </button>
             </div>
           </div>
@@ -874,7 +846,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
             <canvas id="trajectory-canvas-2d" class="hidden w-full h-[520px] block cursor-move touch-none" aria-label="2D trajectory view: drag to pan, scroll to zoom"></canvas>
             <div class="absolute bottom-3 left-4 right-4 bg-black/80 backdrop-blur-md px-4 py-2.5 rounded-xl flex items-center gap-3 border border-white/15 shadow-2xl">
               <button id="traj-btn-play" class="btn btn-secondary btn-sm px-3" onclick="toggleTrajectoryPlay()">
-                <span id="traj-play-icon">▶ Play</span>
+                <span id="traj-play-icon">Play</span>
               </button>
               <input type="range" id="traj-scrubber" min="0" max="0" value="0" step="0.1" class="w-full accent-accent cursor-pointer" oninput="scrubTrajectory(this.value)">
               <span class="text-xs font-mono text-gray-300 whitespace-nowrap min-w-[70px] text-right" id="traj-scrub-indicator">0 / 0</span>
@@ -894,11 +866,11 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
           <div id="traj-colorbar-container" class="hidden mt-2.5 p-3 rounded-xl bg-black/40 border border-white/5 space-y-2 font-mono text-xs">
             <div class="flex items-center justify-between text-[11px] text-gray-300">
               <div class="flex items-center gap-2">
-                <span id="traj-colorbar-title" class="font-bold text-accent">Kinetic Energy</span>
+                <span id="traj-colorbar-title" class="font-bold text-gray-200">Kinetic energy</span>
                 <span id="traj-colorbar-norm-desc" class="text-gray-400 text-[10px]">(Frame Normalization)</span>
               </div>
               <div id="traj-colorbar-synthetic-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                ⚠️ SYNTHETIC FIELD DATA
+                Synthetic field data
               </div>
             </div>
             <div class="relative w-full h-3 rounded-full overflow-hidden shadow-inner border border-white/10" style="background: linear-gradient(to right, #440154, #482878, #3e4a89, #31688e, #26828e, #1f9e89, #35b779, #6ece58, #b5de2b, #fde725);">
@@ -916,17 +888,16 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
         <div class="glass-card hidden" id="runner-ovito-card">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-2.5 mb-3">
             <div class="flex items-center gap-2">
-              <span class="text-sm text-accent">🔬</span>
               <h3 class="text-xs font-bold text-white uppercase tracking-wider">OVITO Structure & Coordination Analysis</h3>
             </div>
-            <span class="badge badge-success text-[11px]">Render Complete</span>
+            <span class="badge badge-success text-[11px]">Rendered</span>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
             <div>
               <img id="runner-ovito-image" class="w-full rounded-xl border border-white/10 shadow-lg object-cover" alt="OVITO Final Frame Render">
             </div>
             <div class="space-y-3">
-              <h4 class="text-xs font-bold text-accent font-mono">COORDINATION NUMBER HISTOGRAM</h4>
+              <h4 class="text-xs font-bold text-accent font-mono">Coordination numbers</h4>
               <div id="runner-ovito-hist" class="space-y-1.5 text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 max-h-48 overflow-y-auto">
               </div>
             </div>
@@ -935,7 +906,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
 
         <div class="glass-card">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-4">
-            <h3 class="text-sm font-bold text-white">Thermodynamic Time Series</h3>
+            <h3 class="text-sm font-bold text-white">Thermo output</h3>
             <div class="flex items-center gap-2" id="runner-chart-modes">
               <button class="pill-tab-btn active" onclick="switchRunnerChartMode('Temp')">Temperature T(t)</button>
               <button class="pill-tab-btn" onclick="switchRunnerChartMode('Energy')">Energy E(t)</button>
@@ -950,13 +921,13 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-visualizer">
-  <header class="band app-head"><div class="wrap"><p class="kick">3D viewer</p><h2>Look inside the system.</h2><p class="lede">An interactive structure view of each supported system: orbit, zoom and colour by kinetic energy.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick"></p><h2>3D viewer</h2><p class="lede">A structure preview of each supported system. Drag to rotate, scroll to zoom.</p></div></header>
   <div class="wrap app-body">
       <div class="grid-2">
         <div class="glass-card space-y-5">
           <div class="step-header">
-            <span class="step-badge">3D FLUID</span>
-            <span class="step-title">Structure Controls</span>
+            
+            <span class="step-title">Structure</span>
           </div>
 
           <div class="form-group">
@@ -974,7 +945,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
 
           <div class="form-group">
             <div class="flex justify-between text-xs font-semibold text-gray-300 mb-2">
-              <span>System Temperature</span>
+              <span>Temperature</span>
               <span class="font-mono text-accent" id="vis-temp-display">300 K</span>
             </div>
             <input type="range" id="vis-temp-slider" min="50" max="2500" step="50" value="300" class="range-slider w-full" oninput="updateStandalone3D()">
@@ -982,34 +953,34 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
 
           <div class="form-group">
             <div class="flex justify-between text-xs font-semibold text-gray-300 mb-2">
-              <span>Lattice Grid Dimensions</span>
+              <span>Box size (unit cells)</span>
               <span class="font-mono text-accent" id="vis-grid-display">4 × 4 × 4</span>
             </div>
             <input type="range" id="vis-grid-slider" min="2" max="6" step="1" value="4" class="range-slider w-full" oninput="updateStandalone3D()">
           </div>
 
           <div class="space-y-2 pt-2 border-t border-white/[0.06]">
-            <label class="block text-xs font-semibold text-gray-400">Camera Controls</label>
+            <label class="block text-xs font-semibold text-gray-400">Camera</label>
             <div class="grid grid-cols-2 gap-2">
-              <button class="btn btn-secondary btn-sm" onclick="toggleStandaloneAutoRotate()">⟲ Auto-Rotate</button>
-              <button class="btn btn-secondary btn-sm" onclick="resetStandaloneView()">⌂ Reset View</button>
-              <button class="btn btn-secondary btn-sm" onclick="adjustStandaloneZoom(1.25)">⊕ Zoom In</button>
-              <button class="btn btn-secondary btn-sm" onclick="adjustStandaloneZoom(0.8)">⊖ Zoom Out</button>
+              <button class="btn btn-secondary btn-sm" onclick="toggleStandaloneAutoRotate()">Auto-rotate</button>
+              <button class="btn btn-secondary btn-sm" onclick="resetStandaloneView()">Reset view</button>
+              <button class="btn btn-secondary btn-sm" onclick="adjustStandaloneZoom(1.25)">Zoom in</button>
+              <button class="btn btn-secondary btn-sm" onclick="adjustStandaloneZoom(0.8)">Zoom out</button>
             </div>
           </div>
 
           <div class="pt-3 border-t border-white/[0.06] space-y-2">
-            <button class="btn btn-primary w-full py-2.5 font-bold flex items-center justify-center gap-2 bg-gradient-to-r from-accent to-pink-500 hover:brightness-110 shadow-[0_0_20px_rgba(224,64,251,0.3)] text-white text-xs" onclick="launchVisualizerInWebGLRunner()">
-              <span>🚀 Simulate This in WebGL2 Runner</span>
+            <button class="btn btn-primary w-full py-2.5 font-bold flex items-center justify-center gap-2 hover:brightness-110 text-white text-xs" onclick="launchVisualizerInWebGLRunner()">
+              <span>Open in Runner</span>
             </button>
-            <p class="text-[10px] text-gray-400 text-center font-mono">Synthesizes script and streams live WebGL2 trajectory & terminal mirror</p>
+            <p class="text-[11px] text-gray-500 text-center">Builds the script and runs a preview in the Runner.</p>
           </div>
         </div>
 
         <div class="glass-card p-3 relative flex flex-col justify-center items-center">
           <div class="w-full flex items-center justify-between px-3 py-2 text-xs text-gray-400 border-b border-white/[0.06] mb-2">
-            <span>Interactive 3D Orbital Canvas</span>
-            <span class="font-mono text-accent">Drag to Orbit · Scroll to Zoom</span>
+            <span></span>
+            <span class="text-gray-400">Drag to rotate · scroll to zoom</span>
           </div>
           <canvas id="standalone-vis-canvas" width="850" height="520" class="w-full rounded-xl cursor-grab bg-[#080410]/80"></canvas>
         </div>
@@ -1018,28 +989,25 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-workspace">
-  <header class="band app-head"><div class="wrap"><p class="kick">Workspace</p><h2>Search your own simulation folder.</h2><p class="lede">Open a research folder to index its scripts, data files and potentials; the assistant then cites them in its answers.</p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick"></p><h2>Workspace</h2><p class="lede">Index a folder of your scripts, data files and potentials so the Assistant can cite them.</p></div></header>
   <div class="wrap app-body">
       <div class="space-y-6">
         <!-- Header & Folder Opener -->
         <div class="glass-card flex flex-col md:flex-row md:items-center justify-between gap-4 p-5">
           <div>
             <div class="flex items-center gap-3 mb-1">
-              <span class="text-2xl">📂</span>
-              <h2 class="text-xl font-bold text-white tracking-tight">Project Workspace & Codebase RAG</h2>
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" id="ws-badge">
-                Ready to Index
-              </span>
+              <h2 class="text-xl font-bold text-white tracking-tight">Workspace</h2>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" id="ws-badge">Not indexed</span>
             </div>
             <p class="text-xs text-gray-400">
-              Open any research directory to index all simulation scripts, topologies, potentials, and Python pipelines into the local search index (RAG).
+              Indexing stays on this machine. Scripts, data files, potentials and code are searchable once indexed.
             </p>
           </div>
           
           <div class="flex items-center gap-3">
             <input type="text" id="ws-folder-path-input" placeholder="e.g. D:/projects/MySimulations" class="bg-black/40 border border-white/10 rounded-xl px-3.5 py-2 text-xs font-mono text-gray-200 placeholder-gray-500 outline-none focus:border-accent/60 w-64 md:w-80">
             <button onclick="handleOpenWorkspaceFromInput()" class="btn btn-primary btn-sm flex items-center gap-2">
-              <span>Scan & Index 🚀</span>
+              <span>Index folder</span>
             </button>
           </div>
         </div>
@@ -1047,23 +1015,23 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
         <!-- Summary Stats Cards -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="ws-stats-grid">
           <div class="glass-card p-4">
-            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Indexed Files</div>
+            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Indexed files</div>
             <div class="text-2xl font-black text-white font-mono" id="ws-stat-files">0</div>
             <div class="text-[10px] text-gray-500 mt-1" id="ws-stat-root">No folder open</div>
           </div>
           <div class="glass-card p-4">
-            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Code Chunks</div>
+            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Code chunks</div>
             <div class="text-2xl font-black text-accent font-mono" id="ws-stat-chunks">0</div>
-            <div class="text-[10px] text-gray-500 mt-1">Multi-signal AST blocks</div>
+            
           </div>
           <div class="glass-card p-4">
-            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">LAMMPS Scripts</div>
+            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">LAMMPS scripts</div>
             <div class="text-2xl font-black text-emerald-400 font-mono" id="ws-stat-scripts">0</div>
             <div class="text-[10px] text-gray-500 mt-1">.in / .lmp files</div>
           </div>
           <div class="glass-card p-4">
-            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Potentials & Data</div>
-            <div class="text-2xl font-black text-purple-400 font-mono" id="ws-stat-potentials">0</div>
+            <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Potentials and data</div>
+            <div class="text-2xl font-black text-white font-mono" id="ws-stat-potentials">0</div>
             <div class="text-[10px] text-gray-500 mt-1">.eam, .tersoff, .data</div>
           </div>
         </div>
@@ -1074,8 +1042,8 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
           <div class="lg:col-span-4 space-y-4">
             <div class="glass-card p-4">
               <div class="flex items-center justify-between mb-3">
-                <h3 class="text-xs font-bold font-mono text-gray-300 uppercase tracking-wider">📁 Project Explorer</h3>
-                <button onclick="refreshWorkspaceStatus()" class="text-xs text-gray-400 hover:text-white" title="Refresh Tree">🔄</button>
+                <h3 class="text-xs font-bold font-mono text-gray-300 uppercase tracking-wider">Files</h3>
+                <button onclick="refreshWorkspaceStatus()" class="text-xs text-gray-400 hover:text-white" title="Refresh the file tree">Refresh</button>
               </div>
               <div class="workspace-tree-container" id="ws-tree-container">
                 <div class="text-xs text-gray-500 py-6 text-center">Open a project folder above to explore files.</div>
@@ -1087,10 +1055,9 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
           <div class="lg:col-span-8 space-y-4">
             <!-- Workspace Search Bar -->
             <div class="glass-card p-3 flex items-center gap-3">
-              <span class="text-gray-400 text-sm">🔍</span>
-              <input type="text" id="ws-search-input" onkeydown="if(event.key==='Enter') handleWorkspaceSearch()" placeholder="Semantic Search across all files (e.g. 'pair_style eam', 'timestep', 'calculate_diffusion')..." class="flex-1 bg-transparent text-xs text-white placeholder-gray-500 outline-none font-mono">
+              <input type="text" id="ws-search-input" onkeydown="if(event.key==='Enter') handleWorkspaceSearch()" placeholder="Search indexed files" class="flex-1 bg-transparent text-xs text-white placeholder-gray-500 outline-none font-mono">
               <button onclick="handleWorkspaceSearch()" class="btn btn-secondary btn-sm">
-                <span>Search Codebase</span>
+                <span>Search</span>
               </button>
             </div>
 
@@ -1098,26 +1065,25 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
             <div class="glass-card p-4 space-y-3" id="ws-viewer-card">
               <div class="flex items-center justify-between border-b border-white/10 pb-3">
                 <div class="flex items-center gap-2">
-                  <span class="text-base" id="ws-viewer-icon">📄</span>
-                  <span class="text-xs font-bold font-mono text-white" id="ws-viewer-filename">Select a file to inspect</span>
+                  <span class="text-xs font-bold font-mono text-white" id="ws-viewer-filename">No file selected</span>
                   <span class="text-[10px] font-mono text-gray-400" id="ws-viewer-lines"></span>
                 </div>
                 <div class="flex items-center gap-2">
                   <button id="btn-ws-ask-ai" onclick="askAiAboutCurrentFile()" class="btn btn-primary btn-sm text-[11px] hidden">
-                    <span>⚡ Ask AI About this File</span>
+                    <span>Ask the Assistant about this file</span>
                   </button>
                 </div>
               </div>
 
               <!-- Code Preview Area -->
-              <pre class="workspace-code-preview" id="ws-code-content"><code>// Click any file in the Project Explorer or search the codebase above to preview contents and line numbers...</code></pre>
+              <pre class="workspace-code-preview" id="ws-code-content"><code>Select a file to preview it.</code></pre>
             </div>
 
             <!-- Workspace Search Results Container -->
             <div class="glass-card p-4 space-y-3 hidden" id="ws-search-results-card">
               <div class="flex items-center justify-between border-b border-white/10 pb-2">
-                <span class="text-xs font-bold font-mono text-accent" id="ws-search-hits-count">Search Results</span>
-                <button onclick="closeWorkspaceSearchResults()" class="text-xs text-gray-400 hover:text-white">✕ Close</button>
+                <span class="text-xs font-bold font-mono text-gray-300" id="ws-search-hits-count">Results</span>
+                <button onclick="closeWorkspaceSearchResults()" class="text-xs text-gray-400 hover:text-white">Close</button>
               </div>
               <div class="space-y-2 max-h-96 overflow-y-auto" id="ws-search-hits-list"></div>
             </div>
@@ -1128,7 +1094,7 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
   </div>
 </section>
 <section class="tab-view app-tab" id="tab-docs">
-  <header class="band app-head"><div class="wrap"><p class="kick">Setup</p><h2>LAMMPS and this app on your machine.</h2><p class="lede">Where LAMMPS comes from, the packages the templates and the active-matter model need, and the official manuals.</p><p class="app-head-act"><button class="btn ghost sm" type="button" data-open-docs>Read the γLAMMPS docs</button></p></div></header>
+  <header class="band app-head"><div class="wrap"><p class="kick"></p><h2>Setup</h2><p class="lede">Installing LAMMPS with the packages this app uses, and the official manuals.</p><p class="app-head-act"><button class="btn ghost sm" type="button" data-open-docs>Read the γLAMMPS docs</button></p></div></header>
   <div class="wrap app-body">
       <div class="space-y-8">
         
@@ -1136,23 +1102,19 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
         <!-- Official Links Cards -->
         <div class="grid-4">
           <a href="https://www.lammps.org" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
-            <div class="text-3xl mb-2 group-hover:scale-110 transition-transform">🌐</div>
-            <div class="text-xs font-bold text-white">Official Website</div>
+            <div class="text-xs font-bold text-white">LAMMPS website</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">lammps.org</div>
           </a>
           <a href="https://docs.lammps.org" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
-            <div class="text-3xl mb-2 group-hover:scale-110 transition-transform">📖</div>
-            <div class="text-xs font-bold text-white">Official Documentation</div>
+            <div class="text-xs font-bold text-white">LAMMPS manual</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">docs.lammps.org</div>
           </a>
           <a href="https://rpm.lammps.org/windows/" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
-            <div class="text-3xl mb-2 group-hover:scale-110 transition-transform">💾</div>
-            <div class="text-xs font-bold text-white">Windows Binaries</div>
+            <div class="text-xs font-bold text-white">Windows installers</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">rpm.lammps.org/windows</div>
           </a>
           <a href="https://github.com/lammps/lammps" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
-            <div class="text-3xl mb-2 group-hover:scale-110 transition-transform">🐙</div>
-            <div class="text-xs font-bold text-white">GitHub Repository</div>
+            <div class="text-xs font-bold text-white">Source on GitHub</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">github.com/lammps</div>
           </a>
         </div>
@@ -1160,10 +1122,10 @@ Waiting for simulation command... Run from 3D Player below or drop a script.
         <!-- OS Install Guide Tabs -->
         <div class="sub-dock-wrapper">
           <div class="sub-dock-nav">
-            <div class="sub-dock-item active" onclick="switchOsTab('win')">🪟 Windows</div>
-            <div class="sub-dock-item" onclick="switchOsTab('linux')">🐧 Linux (Ubuntu / Fedora)</div>
-            <div class="sub-dock-item" onclick="switchOsTab('mac')">🍎 macOS (Apple Silicon)</div>
-            <div class="sub-dock-item" onclick="switchOsTab('conda')">🐍 Conda Python</div>
+            <div class="sub-dock-item active" onclick="switchOsTab('win')">Windows</div>
+            <div class="sub-dock-item" onclick="switchOsTab('linux')">Linux</div>
+            <div class="sub-dock-item" onclick="switchOsTab('mac')">macOS</div>
+            <div class="sub-dock-item" onclick="switchOsTab('conda')">Conda</div>
           </div>
         </div>
 
@@ -1482,21 +1444,21 @@ Simulate molten copper at 1450 K</div>
 
   <!-- Gemini API Key Modal -->
   <div id="api-key-modal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-[9999] hidden flex items-center justify-center p-4">
-    <div class="glass-card max-w-md w-full p-6 space-y-4 rounded-2xl border border-accent/40 shadow-2xl relative bg-[#130826]/95">
+    <div class="glass-card max-w-md w-full p-6 space-y-4 rounded-2xl border border-white/10 shadow-2xl relative bg-[#111214]">
       <div class="flex items-center justify-between border-b border-white/[0.08] pb-3">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
-          <span class="text-accent text-lg">✨</span> Google Cloud Gemini Setup
+          Gemini API key
         </h3>
         <button onclick="closeApiKeyModal()" class="text-gray-400 hover:text-white text-xl leading-none">&times;</button>
       </div>
       <p class="text-xs text-gray-300 leading-relaxed">
-        The research assistant uses Google Cloud Gemini (<code class="text-accent font-mono">gemini-2.5-flash</code>) for dynamic molecular dynamics script synthesis, natural language reasoning, and parameter extraction.
+        Optional. Used only for questions outside the validated templates (<code class="font-mono">gemini-2.5-flash</code>). Script generation stays on this machine.
       </p>
       <div class="space-y-2">
-        <label class="text-xs font-semibold text-gray-200">Gemini API Key</label>
+        <label class="text-xs font-semibold text-gray-200">API key</label>
         <input type="password" id="input-gemini-key" placeholder="AIzaSy..." class="w-full bg-black/60 border border-white/15 rounded-xl px-3 py-2.5 text-xs text-white font-mono focus:border-accent focus:outline-none transition-colors">
         <p class="text-[11px] text-gray-400">
-          Get a free API key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-accent underline hover:text-white">Google AI Studio</a>. Saved securely to your local environment.
+          Get a free API key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="underline hover:text-white" style="color:#3291FF">Google AI Studio</a>. Stored in the local .env file.
         </p>
       </div>
       <div class="flex items-center justify-between pt-2">
@@ -1504,7 +1466,7 @@ Simulate molten copper at 1450 K</div>
         <div class="flex items-center gap-2">
           <button onclick="closeApiKeyModal()" class="btn btn-secondary btn-sm">Cancel</button>
           <button onclick="saveApiKey()" id="btn-save-key" class="btn btn-primary btn-sm bg-accent hover:bg-accent/80 text-white font-bold px-4">
-            <span>Connect & Save</span>
+            <span>Save key</span>
           </button>
         </div>
       </div>

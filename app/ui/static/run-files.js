@@ -40,9 +40,9 @@
           <div class="flex items-center justify-between gap-2 flex-wrap mb-2">
             <span class="text-xs font-bold text-gray-300 uppercase tracking-widest">Run files <span class="normal-case font-mono font-normal text-gray-500">${escapeHtml(runId)}</span></span>
             <span class="flex gap-2 flex-wrap">
-              ${exportBtn("zip", "⬇ All files (.zip)", "Every file of this run in one zip")}
-              ${dump ? exportBtn("xyz", "⬇ Trajectory .xyz", "Plain XYZ: species and positions per frame (VMD, Jmol, most tools)") : ""}
-              ${dump ? exportBtn("extxyz", "⬇ Trajectory .extxyz", "Extended XYZ: box, periodicity, ids, velocities, dipoles and every dump column (OVITO, ASE)") : ""}
+              ${exportBtn("zip", "All files (.zip)", "Every file of this run in one zip")}
+              ${dump ? exportBtn("xyz", "Trajectory .xyz", "Plain XYZ: species and positions per frame (VMD, Jmol, most tools)") : ""}
+              ${dump ? exportBtn("extxyz", "Trajectory .extxyz", "Extended XYZ: box, periodicity, ids, velocities, dipoles and every dump column (OVITO, ASE)") : ""}
             </span>
           </div>
           <table class="w-full text-[11px] font-mono text-gray-300">

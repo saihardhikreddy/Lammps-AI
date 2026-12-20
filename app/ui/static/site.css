@@ -1,4 +1,4 @@
-/* LiquidLAMMPS website stylesheet, unchanged (see app-skin.css for the app panels). */
+/* LiquidLAMMPS website stylesheet, unchanged apart from its reset skipping the glass kit (see app-skin.css for the app panels). */
 :root{
   color-scheme:dark;
   --bg:#08090a;--bg2:#0d0e10;--bg3:#131416;
@@ -11,7 +11,7 @@
   --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
 }
 :root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
+:where(:not(.lgui, .lgui *)){box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:88px;background:var(--bg)}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}

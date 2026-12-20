@@ -88,7 +88,7 @@ class Test2DViewerLayout(unittest.TestCase):
         body = self.app.split("function setTrajViewerDimension(dim)", 1)[1].split("\n}\n", 1)[0]
         self.assertIn('show("btn-traj-run-sim", !is2d)', body)
         self.assertIn('show("traj-sim-preset-select", !is2d)', body)
-        self.assertIn("2D Trajectory Viewer", body)
+        self.assertIn("Trajectory (2D, top view)", body)
 
 
 class TestNoLecturerWording(unittest.TestCase):

@@ -80,7 +80,7 @@
 .app-body .text-gray-300, .app-body .text-gray-400 { color: var(--mute) !important; }
 .app-body .text-gray-500, .app-body .text-gray-600 { color: var(--dim) !important; }
 .app-body h2, .app-body h3, .app-body .step-title { font-family: var(--disp); letter-spacing: -.01em; }
-.app-body .font-mono, .app-body code, .app-body pre, .app-body textarea.font-mono { font-family: var(--mono) !important; }
+.app-body code, .app-body pre, .app-body textarea.font-mono, .app-body input.font-mono, .app-body .terminal-screen, .app-body [id$="-value"], .app-body [id^="ws-stat-"] { font-family: var(--mono) !important; }
 .app-body .text-accent, .app-body .text-fuchsia-300, .app-body .text-fuchsia-400, .app-body .text-purple-300,
 .app-body .text-purple-400, .app-body .text-pink-300, .app-body .text-pink-400, .app-body .text-violet-300 { color: var(--coral) !important; }
 
@@ -205,3 +205,56 @@ button.lg-card-host, a.lg-card-host { background: none; border: 0; padding: 0; t
 /* the chat header: the actions wrap under the title rather than run past the card */
 #tab-chatbot .glass-card.justify-between { flex-wrap: wrap; row-gap: .75rem; column-gap: 1rem; }
 #tab-chatbot .glass-card.justify-between > .flex:last-child { margin-left: auto; }
+/* Studio sub-panels: only the chosen one shows (nothing hid the other before the first click) */
+.subtab-panel:not(.active) { display: none; }
+
+
+/* ── Professional pass (UI audit) ─────────────────────────────────────────────────────── */
+/* nav: no fade over the last tab when nothing overflows; neutral focus ring; steady pill width */
+@media (max-width:1100px) { .nav .links { -webkit-mask: none; mask: none; padding-right: 2px; } }
+.lmp-pill:focus-visible { outline: 2px solid #3291FF; }
+.nav .lmp-pill { min-width: 150px; justify-content: center; }
+
+/* app tabs: a page title, not a marketing hero */
+.app-head { padding-top: 112px; padding-bottom: 8px; }
+.app-head h2 { font-size: 34px; line-height: 1.15; max-width: none; letter-spacing: -.01em; }
+.app-head .lede { font-size: 15px; max-width: 70ch; margin-top: 8px; }
+
+/* type: Geist for words, Geist Mono only for code, files and numbers; no shouting */
+html body .app-body .font-mono:not(pre, code, textarea, input, pre *, code *, .terminal-screen, .terminal-screen *, [id$="-value"], [id^="ws-stat-"]),
+html body #api-key-modal .font-mono:not(input, code) {
+  font-family: Geist, ui-sans-serif, system-ui, sans-serif;
+}
+html body .app-body .uppercase, html body .app-body .badge, html body .app-body .stat-label { text-transform: none; letter-spacing: 0; }
+html body .app-body .badge { font-family: Geist, ui-sans-serif, system-ui, sans-serif; font-size: 11px; font-weight: 500; }
+:where(.app-body, #api-key-modal) ::placeholder { font-family: Geist, ui-sans-serif, system-ui, sans-serif; }
+.app-body .step-title, .app-body .glass-card h2, .app-body .glass-card h3, #api-key-modal h3 {
+  font-family: Geist, ui-sans-serif, system-ui, sans-serif; font-size: 15px; font-weight: 600; letter-spacing: 0;
+}
+.app-body .step-badge { display: none; }
+
+/* code: never break inside a token */
+.app-body pre:not(.terminal-screen) { white-space: pre; word-break: normal; overflow-wrap: normal; overflow-x: auto; }
+.app-body .terminal-screen { word-break: normal; overflow-wrap: anywhere; height: auto; min-height: 160px; max-height: 480px; }
+.app-body pre, .app-body textarea { scrollbar-color: #333 transparent; }
+
+/* kit controls at the app's scale */
+.lg-range .max-w-md { max-width: none; }
+.lg-select-field button, .lg-select-compact button { height: 36px; font-size: 13px; padding-left: 14px; }
+.lg-select-compact { width: 13.5rem !important; }
+
+/* starter cards and the composer: neutral, compact */
+.lg-card-host[data-lg-card="starter"] .lg-card-body { padding: 14px 16px; }
+.prompt-glass { background: #111214; border: 1px solid rgba(255,255,255,.10); box-shadow: none; backdrop-filter: none; }
+.prompt-glass:focus-within { border-color: rgba(50,145,255,.6); box-shadow: none; }
+
+/* Doctor: same width as the Builder */
+#studio-doctor .max-w-4xl { max-width: none; }
+.lg-card-host { position: relative; }
+.lg-card-mount { width: 100%; height: 100%; }
+/* workspace stats: one colour */
+#ws-stats-grid [id^="ws-stat-"] { color: #fff; }
+/* workspace path row stays inside its card */
+#ws-folder-path-input { min-width: 0; flex: 1 1 16rem; }
+.app-head .kick:empty { display: none; }
+html body .app-body .tracking-wider, html body .app-body .tracking-widest { letter-spacing: 0; }
