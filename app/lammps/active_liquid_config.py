@@ -35,7 +35,9 @@ PHI_MAX_LATTICE = 0.85             # triangular lattice: close packing is 0.9069
 RANDOM_ATTEMPTS_PER_DISC = 400
 PHI_TOLERANCE = 0.01               # relative mismatch allowed when N, box and phi are all given
 
-NAME_RE = re.compile(r"^gen_[A-Za-z0-9_.-]{1,120}\.data$")
+# gen_: made by the generator below · user_: a data file the user supplied (see save_upload)
+NAME_RE = re.compile(r"^(gen|user)_[A-Za-z0-9_.-]{1,120}\.data$")
+UPLOAD_MAX_BYTES = 20_000_000
 
 
 class ConfigError(ValueError):
@@ -281,6 +283,201 @@ def generated_files(configs_dir: Optional[Path] = None) -> List[str]:
     if not d.is_dir():
         return []
     return sorted(p.name for p in d.iterdir() if p.is_file() and NAME_RE.match(p.name))
+
+
+# ── a data file the user supplies ────────────────────────────────────────────
+
+_SECTIONS = {"Atoms": (11, 14), "Velocities": (7,), "Masses": (2,)}
+
+
+def check_upload(text: Any) -> Dict[str, Any]:
+    """Check a user's data file against what the active-liquid script reads.
+
+    The script does `read_data ${input}` with atom_style hybrid dipole sphere in 2D and one atom
+    type, so the file needs: an `N atoms` line, `1 atom types`, x/y/z bounds, and an Atoms section
+    with N lines of `id type x y z q mux muy muz diameter density [ix iy iz]`, every atom inside the
+    box and with an in-plane dipole (its propulsion direction). Velocities and Masses sections may
+    follow. Returns {"ok", "errors": [...], "warnings": [...], "info": {n_atoms, lx, ly, phi}}.
+    """
+    errors: List[str] = []
+    warnings: List[str] = []
+    if not isinstance(text, str) or not text.strip():
+        return {"ok": False, "errors": ["The file is empty."], "warnings": [], "info": {}}
+    if len(text.encode("utf-8", errors="replace")) > UPLOAD_MAX_BYTES:
+        return {"ok": False, "errors": [f"The file is larger than {UPLOAD_MAX_BYTES // 1_000_000} MB."],
+                "warnings": [], "info": {}}
+    lines = text.splitlines()
+    n = types = None
+    box: Dict[str, Tuple[float, float]] = {}
+    i = 1                                    # line 1 is the title, as LAMMPS reads it
+    while i < len(lines):
+        s = lines[i].split("#", 1)[0].strip()
+        if s and s.split()[0][0].isalpha():
+            break                            # first section keyword
+        parts = s.split()
+        try:
+            if len(parts) == 2 and parts[1] == "atoms":
+                n = int(parts[0])
+            elif len(parts) == 3 and parts[1:] == ["atom", "types"]:
+                types = int(parts[0])
+            elif len(parts) == 4 and parts[2] in ("xlo", "ylo", "zlo") and parts[3] == parts[2][0] + "hi":
+                box[parts[2][0]] = (float(parts[0]), float(parts[1]))
+            elif parts and (parts[-1] in ("bonds", "angles", "dihedrals", "impropers")
+                  or (len(parts) == 3 and parts[-1] == "types") or parts[-3:] == ["xy", "xz", "yz"]):
+                errors.append(f"Line {i + 1}: '{s}' is not used by this model (one atom type, no bonds, an orthogonal box).")
+        except ValueError:
+            errors.append(f"Line {i + 1}: '{s}' should start with a number.")
+        i += 1
+    if n is None:
+        errors.append("The header has no 'N atoms' line.")
+    elif not N_MIN <= n <= N_MAX:
+        errors.append(f"N = {n} atoms: the model runs {N_MIN} to {N_MAX:,} discs.")
+    if types is not None and types != 1:
+        errors.append(f"{types} atom types: the script defines one type (mass 1, diameter 1), so use type 1 only.")
+    for d in "xyz":
+        if d not in box:
+            errors.append(f"The header has no '{d}lo {d}hi' line.")
+        elif box[d][1] <= box[d][0]:
+            errors.append(f"{d}hi must be larger than {d}lo.")
+    if errors:
+        return {"ok": False, "errors": errors, "warnings": warnings, "info": {}}
+    lx, ly = box["x"][1] - box["x"][0], box["y"][1] - box["y"][0]
+    for name, side in (("Lx", lx), ("Ly", ly)):
+        if not L_MIN <= side <= L_MAX:
+            errors.append(f"{name} = {side:g}: the box sides must be {L_MIN:g} to {L_MAX:g} disc diameters.")
+
+    # sections
+    seen: Dict[str, List[List[str]]] = {}
+    while i < len(lines):
+        head = lines[i].split("#", 1)[0].strip()
+        i += 1
+        if not head:
+            continue
+        if head not in _SECTIONS:
+            errors.append(f"Section '{head}' is not used by this model (allowed: Atoms, Velocities, Masses).")
+            break
+        if head in seen:
+            errors.append(f"Section '{head}' appears twice.")
+            break
+        rows: List[List[str]] = []
+        while i < len(lines) and not lines[i].strip():
+            i += 1
+        while i < len(lines):
+            s = lines[i].split("#", 1)[0].strip()
+            if not s:
+                break
+            if s[0].isalpha():
+                break
+            rows.append(s.split())
+            i += 1
+        seen[head] = rows
+        bad = [k for k, r in enumerate(rows) if len(r) not in _SECTIONS[head]]
+        if bad:
+            want = " or ".join(str(c) for c in _SECTIONS[head])
+            errors.append(f"{head}: row {bad[0] + 1} has {len(rows[bad[0]])} values, expected {want}"
+                          + (" (id type x y z q mux muy muz diameter density [ix iy iz])." if head == "Atoms" else "."))
+    atoms = seen.get("Atoms")
+    if atoms is None:
+        errors.append("There is no Atoms section.")
+    elif not errors:
+        if len(atoms) != n:
+            errors.append(f"The header says {n} atoms but the Atoms section has {len(atoms)} lines.")
+        ids = set()
+        pos: List[Tuple[float, float]] = []
+        unit_off = 0
+        for k, r in enumerate(atoms, start=1):
+            try:
+                aid, typ = int(r[0]), int(r[1])
+                x, y, z, mux, muy, muz = (float(r[j]) for j in (2, 3, 4, 6, 7, 8))
+                diam = float(r[9])
+            except ValueError:
+                errors.append(f"Atoms row {k}: id and type must be integers and the rest numbers.")
+                break
+            if aid in ids:
+                errors.append(f"Atoms row {k}: atom id {aid} is used twice.")
+                break
+            ids.add(aid)
+            if typ != 1:
+                errors.append(f"Atoms row {k}: type {typ}; this model has one atom type, 1.")
+                break
+            if not (box["x"][0] <= x <= box["x"][1] and box["y"][0] <= y <= box["y"][1] and box["z"][0] <= z <= box["z"][1]):
+                errors.append(f"Atoms row {k} (id {aid}): ({x:g}, {y:g}, {z:g}) is outside the box.")
+                break
+            mu = math.hypot(mux, muy)
+            if mu == 0 or abs(muz) > 1e-9:
+                errors.append(f"Atoms row {k} (id {aid}): the dipole (mux, muy, muz) must lie in the plane and be non-zero; it is the direction the disc swims.")
+                break
+            if abs(mu - 1) > 1e-3:
+                unit_off += 1
+            if diam <= 0:
+                errors.append(f"Atoms row {k} (id {aid}): the diameter must be positive.")
+                break
+            pos.append((x, y))
+        if unit_off:
+            warnings.append(f"{unit_off} dipole(s) are not unit length; only their direction is used by the propulsion fix.")
+        if not errors:
+            close = _closest_pairs(pos, lx, ly)
+            if close:
+                warnings.append(f"{close} pair(s) of discs are closer than 0.8 diameters: the first steps will push them apart hard, and LAMMPS may lose atoms.")
+        vel = seen.get("Velocities")
+        if vel is not None and not errors and len(vel) != n:
+            errors.append(f"The Velocities section has {len(vel)} lines for {n} atoms.")
+    info = {"n_atoms": n, "lx": lx, "ly": ly, "phi": n * math.pi * DIAMETER ** 2 / 4 / (lx * ly)}
+    return {"ok": not errors, "errors": errors, "warnings": warnings, "info": info}
+
+
+def _closest_pairs(pos: List[Tuple[float, float]], lx: float, ly: float, cut: float = 0.8 * DIAMETER) -> int:
+    """Pairs closer than `cut` under periodic x/y, by a cell list (linear in N)."""
+    nx, ny = max(1, int(lx // cut)), max(1, int(ly // cut))
+    cells: Dict[Tuple[int, int], List[int]] = {}
+    for k, (x, y) in enumerate(pos):
+        cells.setdefault((int(x / lx * nx) % nx, int(y / ly * ny) % ny), []).append(k)
+    count = 0
+    for (cx, cy), members in cells.items():
+        near = {((cx + dx) % nx, (cy + dy) % ny) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}  # a set: tiny boxes wrap onto themselves
+        for cell in near:
+            for a in members:
+                for b in cells.get(cell, ()):
+                    if b <= a:
+                        continue
+                    ddx = abs(pos[a][0] - pos[b][0]); ddy = abs(pos[a][1] - pos[b][1])
+                    ddx = min(ddx, lx - ddx); ddy = min(ddy, ly - ddy)
+                    if ddx * ddx + ddy * ddy < cut * cut:
+                        count += 1
+    return count
+
+
+def upload_name(filename: Any) -> str:
+    stem = Path(str(filename or "starting_state")).name
+    stem = re.sub(r"\.data$", "", stem, flags=re.IGNORECASE)
+    stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", stem).strip("._-")[:60] or "starting_state"
+    return f"user_{stem}.data"
+
+
+def save_upload(filename: Any, text: Any, configs_dir: Optional[Path] = None) -> Dict[str, Any]:
+    """Check a user's data file and store it beside the generated ones. Raises ConfigError if invalid.
+
+    The name is user_<their file name>.data; a different file under a taken name gets _2, _3, ...;
+    the same file again reuses its name.
+    """
+    res = check_upload(text)
+    if not res["ok"]:
+        raise ConfigError({f"file{k + 1}" if k else "file": e for k, e in enumerate(res["errors"])})
+    out_dir = Path(configs_dir or CONFIGS_DIR)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    body = text.replace("\r\n", "\n")
+    if not body.endswith("\n"):
+        body += "\n"
+    base = upload_name(filename)
+    name, k = base, 1
+    while (out_dir / name).exists() and (out_dir / name).read_text(encoding="utf-8", errors="replace") != body:
+        k += 1
+        name = base[:-5] + f"_{k}.data"
+    (out_dir / name).write_text(body, encoding="utf-8", newline="\n")
+    meta = {"name": name, "source": "uploaded by the user", "original_name": str(filename or ""),
+            "notes": res["warnings"]}
+    (out_dir / (name + ".json")).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
+    return {**meta, "info": res["info"], "warnings": res["warnings"]}
 
 
 def header_info(path: Path) -> Dict[str, Any]:

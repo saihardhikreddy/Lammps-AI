@@ -89,6 +89,9 @@ Script requests for supported liquids **always** use the deterministic, validate
 
 ### 2. Layered Architecture
 
+For the whole path from a typed request to exported files, stage by stage, see
+[docs/PIPELINE.md](docs/PIPELINE.md).
+
 ```text
 ┌────────────────────────────────────────────────────────┐
 │                   Web Chatbot UI                       │

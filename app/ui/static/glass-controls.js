@@ -320,7 +320,7 @@ function glassNav() {
   const current = () => (links.find((a) => a.classList.contains("active")) || links[0]).dataset.tab;
   const onValueChange = (v) => { const a = links.find((x) => x.dataset.tab === v); if (a && !a.classList.contains("active")) a.click(); };
   const sync = live(el, GlassTabs, () => ({
-    "aria-label": "Sections", size: "md", value: current(),
+    "aria-label": "Sections", size: "sm", className: "lg-nav-tabs", value: current(),
     options: links.map((a) => ({ value: a.dataset.tab, label: a.textContent.trim() })),
     onValueChange,
   }));

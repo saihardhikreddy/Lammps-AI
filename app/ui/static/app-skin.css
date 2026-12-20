@@ -256,3 +256,4 @@ html body .app-body .tracking-wider, html body .app-body .tracking-widest { lett
 .app-body .terminal-screen.expanded { max-height: none; }
 /* the main nav's glass tabs sit where the links were */
 .nav .lg-nav { display: inline-flex; align-items: center; }
+.nav .lg-nav-tabs button { font-size: 14px; }

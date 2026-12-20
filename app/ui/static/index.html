@@ -622,7 +622,11 @@
                 <div id="liq-state-fields" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3"></div>
                 <div id="liq-state-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
                 <div id="liq-state-preview" class="text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 space-y-1"></div>
-                <button type="button" id="liq-state-gen-btn" class="btn btn-primary btn-sm" onclick="liqStateGenerate()" disabled>Generate data file</button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="liq-state-gen-btn" class="btn btn-primary btn-sm" onclick="liqStateGenerate()" disabled>Generate data file</button>
+                  <button type="button" id="liq-state-upload-btn" class="btn btn-secondary btn-sm" onclick="document.getElementById('liq-state-upload-input').click()" title="A LAMMPS data file with your own positions and headings (atom_style hybrid dipole sphere, 2D, one atom type)">Upload data file…</button>
+                  <input type="file" id="liq-state-upload-input" class="hidden" accept=".data,.txt,.lmp,text/plain,*/*" onchange="liqStateUpload(this)">
+                </div>
               </div>
             </details>
             <div class="grid grid-cols-1 lg:grid-cols-[minmax(300px,420px)_1fr] gap-6">

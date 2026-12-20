@@ -509,7 +509,15 @@
             $("liq-state-gen-btn").disabled = false;
             return;
         }
-        // reload the schema so the new file is a Data file choice, then select it
+        await chooseDataFile(data.name);
+        if (data.values && data.values.seed) $("st-f-seed").value = data.values.seed;
+        $("liq-state-preview").innerHTML += `<div class="text-emerald-300">Wrote <code>${escapeHtml(data.name)}</code> and chose it as the Data file.</div>`;
+        showToast("Starting state generated", "success");
+        $("liq-state-gen-btn").disabled = false;
+    };
+
+    // Reload the schema so a new file is a Data file choice, then select it (keeping the form's values)
+    async function chooseDataFile(name) {
         const keep = values();
         try {
             const r = await fetch("/api/active-liquid/schema", { headers: { "X-Session-Token": token() } });
@@ -521,14 +529,37 @@
             if (!el || !(e.name in keep)) continue;
             if (e.type === "bool") el.checked = !!keep[e.name]; else el.value = keep[e.name];
         }
-        $("liq-f-input").value = data.name;
+        $("liq-f-input").value = name;
         describeInput();
         syncOptional();
         scheduleValidate();
-        if (data.values && data.values.seed) $("st-f-seed").value = data.values.seed;
-        $("liq-state-preview").innerHTML += `<div class="text-emerald-300">Wrote <code>${escapeHtml(data.name)}</code> and chose it as the Data file.</div>`;
-        showToast("Starting state generated", "success");
-        $("liq-state-gen-btn").disabled = false;
+    }
+
+    // A data file of the user's own: checked by the server against what the script reads, then chosen
+    window.liqStateUpload = async function (input) {
+        const file = input.files && input.files[0];
+        input.value = "";                         // the same file can be picked again after a fix
+        if (!file) return;
+        const box = $("liq-state-preview");
+        if (file.size > 20_000_000) {
+            box.innerHTML = `<div class="text-red-300">${escapeHtml(file.name)} is larger than 20 MB.</div>`;
+            return;
+        }
+        box.innerHTML = `<div>Checking ${escapeHtml(file.name)}…</div>`;
+        const { res, data } = await postJSON("/api/active-liquid/config/upload", { filename: file.name, text: await file.text() });
+        if (!res.ok) {
+            const problems = Object.values(data.fields || { request: data.error });
+            box.innerHTML = `<div class="text-red-300">${escapeHtml(file.name)} cannot be used:</div>`
+                + problems.map((p) => `<div class="text-red-300">· ${escapeHtml(String(p))}</div>`).join("");
+            return;
+        }
+        await chooseDataFile(data.name);
+        const i = data.info || {};
+        const rows = [`<div class="text-emerald-300">Saved as <code>${escapeHtml(data.name)}</code> and chose it as the Data file.</div>`,
+            `<div>N = ${i.n_atoms} · box ${fmt(i.lx)} × ${fmt(i.ly)} · φ = ${fmt(i.phi)}</div>`,
+            ...(data.warnings || []).map((w) => `<div class="text-amber-300">${escapeHtml(w)}</div>`)];
+        box.innerHTML = rows.join("");
+        showToast("Data file added", "success");
     };
 
     // ── parameter sweep ──────────────────────────────────────────────────────

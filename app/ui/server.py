@@ -281,7 +281,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             self._send_error_json("Invalid Content-Length", 400)
             return
-        if length > 5_000_000:
+        # a user's data file can be large (50 000 discs is ~8 MB); every other body stays small
+        if length > (25_000_000 if path == "/api/active-liquid/config/upload" else 5_000_000):
             self._send_error_json("Request body too large", 413)
             return
         body_raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
@@ -385,6 +386,15 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                 rec = active_liquid_config.generate(data.get("config"), app_config.CONFIGS_DIR)
             except active_liquid_config.ConfigError as e:
                 self._send_json({"error": "Invalid starting state", "fields": e.errors}, status=400)
+                return
+            self._send_json({**rec, "choices": active_liquid_params.data_files()})
+            return
+
+        if path == "/api/active-liquid/config/upload":
+            try:
+                rec = active_liquid_config.save_upload(data.get("filename"), data.get("text"), app_config.CONFIGS_DIR)
+            except active_liquid_config.ConfigError as e:
+                self._send_json({"error": "This data file cannot be used", "fields": e.errors}, status=400)
                 return
             self._send_json({**rec, "choices": active_liquid_params.data_files()})
             return
