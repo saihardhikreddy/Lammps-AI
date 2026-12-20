@@ -785,13 +785,13 @@
               <!-- Preset selector -->
               <select id="traj-sim-preset-select" class="input-glass text-xs py-1 px-2.5 font-mono max-w-[200px]" title="Select a simulation preset to run directly in WebGL">
                 <option value="lj_benchmark">LJ fluid, 256 atoms</option>
-                <option value="molten_al">Molten Aluminum (1000 K, EAM)</option>
-                <option value="water_liquid">SPC/E Water (300 K, SHAKE)</option>
-                <option value="studio_script">Active Script Studio Code</option>
+                <option value="molten_al">Molten aluminium, 1000 K</option>
+                <option value="water_liquid">SPC/E water, 300 K</option>
+                <option value="studio_script">Current Studio script</option>
               </select>
 
               <!-- Direct Run Button -->
-              <button id="btn-traj-run-sim" class="btn btn-primary btn-sm hover:brightness-110 text-white font-bold flex items-center gap-1.5" onclick="runWebGL3DRunnerSimulation()">
+              <button id="btn-traj-run-sim" class="btn btn-primary btn-sm hover:brightness-110 text-white font-bold flex items-center gap-1.5" onclick="runWebGL3DRunnerSimulation()" title="A quick preview computed in the browser, without LAMMPS">
                 <span>Run preview</span>
               </button>
 
@@ -898,7 +898,7 @@
         <div class="glass-card hidden" id="runner-ovito-card">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-2.5 mb-3">
             <div class="flex items-center gap-2">
-              <h3 class="text-xs font-bold text-white uppercase tracking-wider">OVITO Structure & Coordination Analysis</h3>
+              <h3 class="text-xs font-bold text-white uppercase tracking-wider">OVITO structure and coordination</h3>
             </div>
             <span class="badge badge-success text-[11px]">Rendered</span>
           </div>

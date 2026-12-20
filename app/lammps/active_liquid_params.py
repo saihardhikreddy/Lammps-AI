@@ -21,14 +21,14 @@ ORIGINAL_SCRIPT = "in.activeliquid"   # the main reference script (the default)
 # lines it edits; the form starts from them when a script is chosen.
 SCRIPTS: Dict[str, Dict[str, Any]] = {
     "in.activeliquid": {
-        "label": "Reference script A: dt 0.005, 500 000 + 100 000 steps",
+        "label": "Script A · dt 0.005 · 500k + 100k steps",
         "help": "The main reference script (in.activeliquid). Production run dumped every 50 steps.",
         "timestep": 0.005, "nequil": 500_000, "nprod": 100_000, "dump_every": 50, "thermo_every": 100,
         "dump_columns": 18,
         # what the form starts from: the script's counts, with ~100 dump frames instead of 2000
         "defaults": {"nequil": 500_000, "nprod": 100_000, "dump_every": 1000, "thermo_every": 100}},   # id type x y xs ys xu yu vx vy mux muy c_lstress[1,2,4] f_f5[1,2] c_peratom
     "in.activeliquid.long": {
-        "label": "Reference script B: dt 0.001, 50 000 + 500 000 steps",
+        "label": "Script B · dt 0.001 · 50k + 500k steps",
         "help": "The earlier reference script (received as 'in (1).activeliquid'): a 5x smaller timestep, "
                 "a short equilibration and a long production run dumped every 50 000 steps; no unwrapped xu yu.",
         "timestep": 0.001, "nequil": 50_000, "nprod": 500_000, "dump_every": 50_000, "thermo_every": 100,

@@ -32,17 +32,17 @@
     uniform: { label: "Uniform", needs: [], map: null },
     speed: { label: "Speed |v|", needs: ["vx", "vy"], map: "viridis", units: "σ/τ",
       value: (f, i) => Math.hypot(f.vx[i], f.vy[i]) },
-    kinetic: { label: "Kinetic energy ½m|v|²", needs: ["vx", "vy"], map: "viridis", units: "ε",
+    kinetic: { label: "Kinetic energy", needs: ["vx", "vy"], map: "viridis", units: "ε",
       value: (f, i) => 0.5 * (f.vx[i] * f.vx[i] + f.vy[i] * f.vy[i]) },
-    hexatic: { label: "Local hexatic order |ψ6|", needs: ["f_f5[1]", "f_f5[2]"], map: "viridis", units: "",
+    hexatic: { label: "Hexatic order |ψ6|", needs: ["f_f5[1]", "f_f5[2]"], map: "viridis", units: "",
       fixed: [0, 1], value: (f, i) => Math.hypot(f["f_f5[1]"][i], f["f_f5[2]"][i]) },
-    pe: { label: "Per-atom potential energy", needs: ["c_peratom"], map: "viridis", units: "ε",
+    pe: { label: "Potential energy", needs: ["c_peratom"], map: "viridis", units: "ε",
       value: (f, i) => f.c_peratom[i] },
-    virial_p: { label: "Per-atom virial −(sxx+syy)/2 (energy units)", needs: ["c_lstress[1]", "c_lstress[2]"],
+    virial_p: { label: "Virial −(sxx+syy)/2", needs: ["c_lstress[1]", "c_lstress[2]"], // per-atom virial, energy units (stress × volume, not a pressure)
       map: "plasma", units: "ε", value: (f, i) => -0.5 * (f["c_lstress[1]"][i] + f["c_lstress[2]"][i]) },
-    virial_s: { label: "Per-atom virial, shear sxy (energy units)", needs: ["c_lstress[4]"], map: "plasma", units: "ε",
+    virial_s: { label: "Virial, shear sxy", needs: ["c_lstress[4]"], map: "plasma", units: "ε", // energy units
       value: (f, i) => f["c_lstress[4]"][i] },
-    heading: { label: "Heading angle atan2(muy, mux)", needs: ["mux", "muy"], map: "twilight", units: "°",
+    heading: { label: "Heading angle", needs: ["mux", "muy"], map: "twilight", units: "°",
       cyclic: true, fixed: [-180, 180], value: (f, i) => Math.atan2(f.muy[i], f.mux[i]) * 180 / Math.PI },
   };
 

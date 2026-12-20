@@ -121,6 +121,8 @@ const isActive = (b) => b.classList.contains("active") || b.classList.contains("
 function glassTabs(group, items, label) {
   if (items.some((b) => done.has(b))) return;
   items.forEach((b) => done.add(b));
+  // The app rebuilt this group's buttons: replace its glass tabs, never stack a second row
+  if (group.__lgTabs) { group.__lgTabs.mo.disconnect(); group.__lgTabs.outer.remove(); }
   // a caption in the same row ("Color:", "Speed:") stays visible beside the glass tabs
   const captions = [...group.children].filter((c) => !items.includes(c) && c.textContent.trim());
   const outer = host(group, "lg-tabs");
@@ -139,6 +141,7 @@ function glassTabs(group, items, label) {
   }));
   const mo = new MutationObserver(() => sync());
   items.forEach((b) => mo.observe(b, { attributes: true, attributeFilter: ["class"], childList: true, characterData: true, subtree: true }));
+  group.__lgTabs = { outer, mo };
   mirrorVisibility(group, outer);
 }
 

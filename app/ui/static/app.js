@@ -89,6 +89,10 @@ function initTopSlidingDock() {
     if (activeInitial) positionPill(activeInitial);
 
     window.activateTab = function(tabId) {
+        // Already on this tab (e.g. Run pressed inside the Runner): keep the place on the page,
+        // and do not restart the tab's entrance animation
+        const current = document.getElementById(tabId);
+        if (current && current.classList.contains("active")) return;
         activeTab = tabId;
         document.querySelectorAll(".tab-view").forEach(v => v.classList.remove("active"));
         items.forEach(i => i.classList.remove("active"));
@@ -109,7 +113,9 @@ function initTopSlidingDock() {
             setTimeout(initTrajViewerIfNeeded, 50);
         }
 
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        // A new tab starts at its top at once; scrolling smoothly up through the new page while it
+        // fades in looked like a jump
+        window.scrollTo({ top: 0, behavior: "instant" });
     };
     window.switchTab = window.activateTab;
 
@@ -981,7 +987,19 @@ async function executeCustomizedSimulation() {
 }
 
 async function executeFromChat(script, startRun) {
+    const fromElsewhere = !document.getElementById("tab-runner")?.classList.contains("active");
     activateTab("tab-runner");
+    // A script from Home, the Assistant or the Studio runs in Generated-script mode (the Runner
+    // opens in the reference model); the reference model's own Run passes startRun instead
+    if (!startRun && typeof window.setRunnerMode === "function") window.setRunnerMode("generated");
+    // Coming from another tab: land on the live console, not the top of the Runner
+    if (fromElsewhere) {
+        setTimeout(() => {
+            const target = document.getElementById(startRun ? "liq-progress-bar" : "runner-terminal-pre");
+            const card = target && (target.closest(".glass-card, .lg-card, section") || target);
+            if (card) window.scrollTo({ top: Math.max(0, card.getBoundingClientRect().top + window.scrollY - 96), behavior: "instant" });
+        }, 60);
+    }
     const statusPill = document.getElementById("runner-status-pill");
     const outContainer = document.getElementById("runner-output-container");
     const terminalPre = document.getElementById("runner-terminal-pre");
@@ -1199,7 +1217,7 @@ function handleRunDone(data) {
         const btnSim = document.getElementById("btn-traj-run-sim");
         if (btnSim) {
             btnSim.disabled = false;
-            btnSim.innerHTML = `<span>Run WebGL Simulation</span>`;
+            btnSim.innerHTML = `<span>Run preview</span>`;
         }
 
         if (window.activeTrajViewer && window.activeTrajViewer.frames.length > 1) {
@@ -1213,7 +1231,7 @@ function handleRunDone(data) {
         const btnSim = document.getElementById("btn-traj-run-sim");
         if (btnSim) {
             btnSim.disabled = false;
-            btnSim.innerHTML = `<span>Run WebGL Simulation</span>`;
+            btnSim.innerHTML = `<span>Run preview</span>`;
         }
         statusPill.className = "badge badge-danger";
         { const st = String(data.status || "failed"); statusPill.innerText = st.charAt(0).toUpperCase() + st.slice(1).toLowerCase(); }
@@ -3061,7 +3079,7 @@ async function runWebGL3DRunnerSimulation(forcedPreset) {
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerHTML = `<span>Run WebGL Simulation</span>`;
+            btn.innerHTML = `<span>Run preview</span>`;
         }
     }
 }

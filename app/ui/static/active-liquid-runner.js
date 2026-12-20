@@ -810,12 +810,17 @@
     }
 
     // ── live thermo plot ─────────────────────────────────────────────────────
+    // Built once: a click only moves the "active" class (the glass tabs follow it). Rebuilding the
+    // buttons made the glass layer add a new row of tabs on every click.
     function buildThermoModes() {
-        $("liq-thermo-modes").innerHTML = PLOT_COLUMNS.map((c) =>
+        const box = $("liq-thermo-modes");
+        if (box.dataset.built) return;
+        box.dataset.built = "1";
+        box.innerHTML = PLOT_COLUMNS.map((c) =>
             `<button type="button" class="pill-tab-btn${c === plotColumn ? " active" : ""}" data-col="${escapeHtml(c)}">${escapeHtml(THERMO_LABELS[c] || c)}</button>`).join("");
-        $("liq-thermo-modes").querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+        box.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
             plotColumn = b.dataset.col;
-            buildThermoModes();
+            box.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
             drawThermo();
         }));
     }
