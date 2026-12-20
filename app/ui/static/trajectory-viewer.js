@@ -100,8 +100,24 @@ class TrajectoryViewer {
     this._initBoxGeometry();
     this._initEventListeners();
     this._resize();
+    // Size changes come from a ResizeObserver, not a layout read on every frame
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver((entries) => {
+      // A hidden tab reports 0 x 0: keep the current size instead of reallocating the canvas
+      const r = entries[entries.length - 1].contentRect;
+      if (r.width > 0 && r.height > 0) this._resize(r);
+    }).observe(canvas);
+    // On-screen state from an IntersectionObserver (false while its tab is hidden or it is scrolled away)
+    this._onScreen = true;
+    if (typeof IntersectionObserver !== 'undefined') {
+      new IntersectionObserver((entries) => {
+        this._onScreen = entries[entries.length - 1].isIntersecting;
+      }).observe(canvas);
+    }
 
-    // Start 60fps render loop
+    // Render loop: draws only when something changed and the canvas is on screen
+    this._dirty = true;
+    this._lastSig = '';
+    this._wasVisible = false;
     this._renderLoop = this._renderLoop.bind(this);
     requestAnimationFrame(this._renderLoop);
   }
@@ -416,13 +432,16 @@ class TrajectoryViewer {
     window.addEventListener('resize', () => this._resize());
   }
 
-  _resize() {
-    const rect = this.canvas.getBoundingClientRect();
+  _resize(size) {
+    const rect = size || this.canvas.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0) && this._sized) return;   // hidden: keep the last size
+    if (rect.width > 0 && rect.height > 0) this._sized = true;
     const dpr = window.devicePixelRatio || 1;
     const width = Math.floor((rect.width || 800) * dpr);
     const height = Math.floor((rect.height || 400) * dpr);
 
     if (this.canvas.width !== width || this.canvas.height !== height) {
+      this._dirty = true;
       this.canvas.width = width;
       this.canvas.height = height;
       this.gl.viewport(0, 0, width, height);
@@ -430,6 +449,7 @@ class TrajectoryViewer {
   }
 
   setMetadata(meta) {
+    this._dirty = true;
     if (!meta) return;
     this.metadata = meta;
     if (meta.units) this.units = meta.units.toLowerCase();
@@ -446,6 +466,7 @@ class TrajectoryViewer {
   }
 
   setColorMode(mode) {
+    this._dirty = true;
     if (["element", "kinetic_energy", "von_mises_stress"].includes(mode)) {
       this.colorMode = mode;
       this.seek(this.fractionalFrame);
@@ -454,6 +475,7 @@ class TrajectoryViewer {
   }
 
   setNormMode(norm) {
+    this._dirty = true;
     if (["frame", "run"].includes(norm)) {
       this.normMode = norm;
       this.seek(this.fractionalFrame);
@@ -470,6 +492,7 @@ class TrajectoryViewer {
   }
 
   addFrame(frame) {
+    this._dirty = true;
     if (!frame) return;
     this.frames.push(frame);
 
@@ -515,6 +538,7 @@ class TrajectoryViewer {
    * @param {number} fractionalIdx - Float index e.g. 2.45
    */
   seek(fractionalIdx) {
+    this._dirty = true;
     if (this.frames.length === 0) return;
 
     fractionalIdx = Math.max(0, Math.min(this.frames.length - 1, fractionalIdx));
@@ -705,6 +729,7 @@ class TrajectoryViewer {
   }
 
   resetCamera() {
+    this._dirty = true;
     if (this.metadata && this.metadata.box_size && this.metadata.box_size.length === 3) {
       const bs = this.metadata.box_size;
       this.camera.target = [bs[0] / 2, bs[1] / 2, bs[2] / 2];
@@ -718,6 +743,7 @@ class TrajectoryViewer {
   }
 
   reset() {
+    this._dirty = true;
     this.frames = [];
     this.currentFrameIdx = 0;
     this.fractionalFrame = 0.0;
@@ -752,14 +778,22 @@ class TrajectoryViewer {
       this.lastRenderTime = now;
     }
 
+    // Skip the frame when hidden (another tab, collapsed card) or when nothing changed since the last draw
+    const visible = !document.hidden && this._onScreen;
+    if (!visible) { this._wasVisible = false; return; }
+    const c = this.camera;
+    const sig = [c.yaw, c.pitch, c.distance, c.target[0], c.target[1], c.target[2], this.fractionalFrame,
+      this.instanceCount, this.frames.length, this.colorMode, this.normMode].join('|');
+    if (!this._dirty && this._wasVisible && sig === this._lastSig) return;
+    this._dirty = false;
+    this._wasVisible = true;
+    this._lastSig = sig;
     this._draw();
   }
 
   _draw() {
     const gl = this.gl;
     if (!gl) return;
-
-    this._resize();
 
     gl.enable(gl.DEPTH_TEST);
     gl.clearColor(0.04, 0.02, 0.08, 1.0);
