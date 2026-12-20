@@ -2440,13 +2440,8 @@ async function handleOpenWorkspaceFromInput() {
     const input = document.getElementById("ws-folder-path-input");
     if (!input) return;
     const folderPath = input.value.trim();
-    if (!folderPath) {
-        showToast("Enter the path of a folder to index.", "error");
-        input.focus();
-        return;
-    }
-
-    showToast("Indexing files…", "info");
+    // As before: with no path the server indexes the app's own folder. Say so rather than do it silently.
+    showToast(folderPath ? "Indexing files…" : "No folder given: indexing the app's own folder…", "info");
 
     try {
         const res = await fetch("/api/project/open", {

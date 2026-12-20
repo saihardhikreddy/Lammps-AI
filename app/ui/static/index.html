@@ -744,6 +744,9 @@
               <button class="btn btn-secondary btn-sm text-[11px] px-2.5 py-0.5" onclick="clearTerminalOutput()" title="Clear terminal text">
                 <span>Clear</span>
               </button>
+              <button class="btn btn-secondary btn-sm text-[11px] px-2.5 py-0.5" onclick="setTerminalHeight('compact')" title="Shorter console">
+                <span>Compact</span>
+              </button>
               <button id="btn-terminal-expand" class="btn btn-secondary btn-sm text-[11px] px-2.5 py-0.5" onclick="toggleTerminalExpand()" title="Toggle Big Terminal Size">
                 <span id="terminal-expand-icon">Expand</span>
               </button>
@@ -805,6 +808,7 @@
               <span class="text-gray-400 text-[11px] mr-1">Colour</span>
               <button id="btn-color-element" class="pill-tab-btn active" onclick="setTrajColorMode('element')">Element</button>
               <button id="btn-color-ke" class="pill-tab-btn" onclick="setTrajColorMode('kinetic_energy')">Kinetic energy</button>
+              <button id="btn-color-stress" class="pill-tab-btn" onclick="setTrajColorMode('von_mises_stress')">Stress</button>
               
             </div>
 
@@ -1487,6 +1491,7 @@ Simulate molten copper at 1450 K</div>
 <script src="gif-encoder.js"></script>
 <script src="viewer-export.js"></script>
 <script src="live.js"></script>
+<script src="home-links.js"></script>
 <script type="module" src="glass-controls.js"></script>
 </body>
 </html>

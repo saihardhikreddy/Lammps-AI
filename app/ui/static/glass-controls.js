@@ -305,7 +305,31 @@ function enhance() {
   }
 }
 
+/* ── the main nav: the same GlassTabs, so the selection slides as glass like every other tab row ── */
+
+function glassNav() {
+  const bar = document.getElementById("appLinks");
+  const links = bar ? [...bar.querySelectorAll("a[data-tab]")] : [];
+  if (links.length < 2) return;
+  const el = document.createElement("span");
+  el.className = "lg-host lg-nav";
+  bar.prepend(el);
+  // the app keeps driving the hidden links (activateTab sets their "active" class)
+  links.forEach((a) => { a.dataset.lgNative = ""; });
+  bar.querySelector("#nav-pill-active")?.setAttribute("data-lg-native", "");
+  const current = () => (links.find((a) => a.classList.contains("active")) || links[0]).dataset.tab;
+  const onValueChange = (v) => { const a = links.find((x) => x.dataset.tab === v); if (a && !a.classList.contains("active")) a.click(); };
+  const sync = live(el, GlassTabs, () => ({
+    "aria-label": "Sections", size: "md", value: current(),
+    options: links.map((a) => ({ value: a.dataset.tab, label: a.textContent.trim() })),
+    onValueChange,
+  }));
+  const mo = new MutationObserver(() => sync());
+  links.forEach((a) => mo.observe(a, { attributes: true, attributeFilter: ["class"] }));
+}
+
 enhance();
+glassNav();
 // Forms the app builds later (the active-matter form, the script builder, chart chips, run files):
 // one scan per frame, after the app has added a whole group, not one per node
 let queued = false;

@@ -253,3 +253,6 @@ html body .app-body .badge { font-family: Geist, ui-sans-serif, system-ui, sans-
 /* workspace path row stays inside its card */
 #ws-folder-path-input { min-width: 0; flex: 1 1 16rem; }
 html body .app-body .tracking-wider, html body .app-body .tracking-widest { letter-spacing: 0; }
+.app-body .terminal-screen.expanded { max-height: none; }
+/* the main nav's glass tabs sit where the links were */
+.nav .lg-nav { display: inline-flex; align-items: center; }
