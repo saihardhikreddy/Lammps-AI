@@ -268,10 +268,22 @@
         const v = s && s.variants ? s.variants[`${+rot}${+dt}`] : null;
         const text = v ? v.script : (rot && info.script_rot_noise ? info.script_rot_noise : info.script);
         const edited = new Set(v ? v.edited_lines : (rot ? info.edited_lines_rot_noise : info.edited_lines));
-        $("liq-script").innerHTML = text.split("\n").map((line, i) => {
-            const n = String(i + 1).padStart(3, " ");
-            const cls = edited.has(i + 1) ? ' class="bg-amber-400/25 text-amber-100"' : "";
-            return `<span${cls}><span class="text-gray-600 select-none">${n}  </span>${escapeHtml(line)}</span>`;
+        // Shown without comments: comment lines go, inline comments are cut, runs of blank lines
+        // become one. The highlight follows each kept line's place in the full script.
+        const kept = [];
+        text.split("\n").forEach((line, i) => {
+            const code = line.split("#", 1)[0].replace(/\s+$/, "");
+            if (!code.trim()) {
+                if (!line.trim() && kept.length && kept[kept.length - 1].code !== "") kept.push({ code: "", i });
+                return;
+            }
+            kept.push({ code, i });
+        });
+        while (kept.length && kept[kept.length - 1].code === "") kept.pop();
+        $("liq-script").innerHTML = kept.map(({ code, i }, k) => {
+            const n = String(k + 1).padStart(3, " ");
+            const cls = edited.has(i + 1) && code ? ' class="bg-amber-400/25 text-amber-100"' : "";
+            return `<span${cls}><span class="text-gray-600 select-none">${n}  </span>${escapeHtml(code)}</span>`;
         }).join("\n");
     }
 

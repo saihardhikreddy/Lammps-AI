@@ -663,6 +663,14 @@
                   </div>
                   <canvas id="liq-thermo-canvas" width="900" height="300" class="w-full rounded-xl bg-black/40"></canvas>
                 </div>
+                <!-- The script that runs, beside the form: follows the chosen script and options; comments hidden -->
+                <div>
+                  <div class="flex items-center justify-between mb-1 gap-2 flex-wrap">
+                    <span class="text-xs font-bold text-gray-300 uppercase tracking-widest">Script <code id="liq-script-name" class="normal-case font-normal text-gray-400">in.activeliquid.app</code></span>
+                    <span class="text-[11px] text-gray-400"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400/40 align-middle"></span> changed by the app · comments hidden</span>
+                  </div>
+                  <pre id="liq-script" class="font-mono text-[11px] leading-relaxed text-gray-300 bg-[#070b14] p-3 max-h-[760px] overflow-auto rounded-xl border border-white/5 whitespace-pre"></pre>
+                </div>
               </div>
             </div>
             <!-- Parameter sweep: a_force x damp grid, run in parallel on the CPU cores -->
@@ -713,13 +721,6 @@
                   </div>
                 </div>
               </div>
-            </details>
-            <details class="rounded-xl border border-white/10 bg-black/30">
-              <summary class="cursor-pointer px-3 py-2 text-xs font-bold text-gray-300 uppercase tracking-widest">
-                Derived script <code id="liq-script-name">in.activeliquid.app</code> (read-only)
-                <span class="ml-2 normal-case font-normal text-[11px] text-gray-400"><span class="inline-block w-2.5 h-2.5 rounded-sm bg-amber-400/40 align-middle"></span> lines added or changed by the app</span>
-              </summary>
-              <pre id="liq-script" class="font-mono text-[11px] leading-relaxed text-gray-300 bg-[#070b14] p-3 max-h-[520px] overflow-auto rounded-b-xl whitespace-pre"></pre>
             </details>
           </div>
           <!-- Files of the last finished run: downloads and exports (run-files.js) -->
