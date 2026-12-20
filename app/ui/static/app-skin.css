@@ -215,10 +215,6 @@ button.lg-card-host, a.lg-card-host { background: none; border: 0; padding: 0; t
 .lmp-pill:focus-visible { outline: 2px solid #3291FF; }
 .nav .lmp-pill { min-width: 150px; justify-content: center; }
 
-/* app tabs: a page title, not a marketing hero */
-.app-head { padding-top: 112px; padding-bottom: 8px; }
-.app-head h2 { font-size: 34px; line-height: 1.15; max-width: none; letter-spacing: -.01em; }
-.app-head .lede { font-size: 15px; max-width: 70ch; margin-top: 8px; }
 
 /* type: Geist for words, Geist Mono only for code, files and numbers; no shouting */
 html body .app-body .font-mono:not(pre, code, textarea, input, pre *, code *, .terminal-screen, .terminal-screen *, [id$="-value"], [id^="ws-stat-"]),
@@ -256,5 +252,4 @@ html body .app-body .badge { font-family: Geist, ui-sans-serif, system-ui, sans-
 #ws-stats-grid [id^="ws-stat-"] { color: #fff; }
 /* workspace path row stays inside its card */
 #ws-folder-path-input { min-width: 0; flex: 1 1 16rem; }
-.app-head .kick:empty { display: none; }
 html body .app-body .tracking-wider, html body .app-body .tracking-widest { letter-spacing: 0; }
