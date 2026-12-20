@@ -58,7 +58,7 @@
     <div class="hero-chips"><p class="badge"><b>Open source</b><span>· Runs locally · MIT</span></p><button class="lmpbtn" type="button" data-open-lammps><span class="orb" aria-hidden="true"><i></i></span>What is LAMMPS?</button></div>
     <h1>Describe a <span class="liq">system</span>. Watch it come alive.</h1>
     <p class="lede">One sentence in. A validated LAMMPS simulation, a live 3D trajectory and real diffusion and viscosity numbers out, on your own machine, without writing a single line of input script.</p>
-    <div class="hero-slide" id="heroSlide"><button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install γLAMMPS</button></div>
+    <div class="hero-slide" id="heroSlide"></div>
     <div class="hero-sub"><form class="cmdpill glass askpill" id="heroAsk" autocomplete="off"><input id="heroAskIn" aria-label="Describe a system" placeholder="Describe a system: argon at 85 K, diffusion" maxlength="400"><b role="button">Ask</b></form><a class="btn ghost" href="#architecture">See how it works</a></div>
     <div class="trust"><span>315 tests in CI</span><span>No cloud needed</span><span>Python standard library only</span></div>
   </div>
@@ -98,7 +98,7 @@
         <p class="mark">Scripts come from the validated templates and are checked by the same validator the runner uses. With a Gemini key, questions outside the templates are answered by Gemini and labelled.</p>
       </div>
       <div class="main" id="chat">
-        <div class="empty"><div><h3 style="color:var(--ink)">Select an example request</h3><p style="margin-top:8px">The installed application accepts requests of your own: a system, a temperature and the property to measure.</p></div></div>
+        <div class="empty"><div><h3 style="color:var(--ink)">Select an example request</h3><p style="margin-top:8px">The Assistant tab takes requests of your own: a system, a temperature and the property to measure.</p></div></div>
       </div>
     </div>
   </div>
@@ -257,9 +257,9 @@
 <footer class="band foot">
   <div class="wrap">
     <div class="foot-big">
-      <h2>Your first validated simulation is three commands away.</h2>
+      <h2>Your first validated simulation is one sentence away.</h2>
       <div class="foot-links">
-        <button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install γLAMMPS</button>
+        <a class="btn pri big" href="#" data-tab="tab-chatbot">Open the assistant</a>
         <a class="btn ghost big" href="#docs">Documentation</a>
         <a class="btn ghost big" href="https://github.com/saihardhikreddy/Lammps-AI">View the source</a>
       </div>
@@ -1188,7 +1188,6 @@
   <div class="iv-top">
     <button class="iv-back" type="button" data-close-view><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back to overview</button>
     <span class="iv-title">Documentation</span>
-    <button class="getbtn" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install</button>
   </div>
   <div class="docs-grid">
     <nav class="docs-side" aria-label="Documentation">
