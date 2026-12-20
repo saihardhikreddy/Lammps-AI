@@ -12,7 +12,7 @@ import threading
 import webbrowser
 from http.server import ThreadingHTTPServer
 
-TITLE = "LiquidLAMMPS"
+TITLE = "γLAMMPS"
 
 
 def start_server():
@@ -29,7 +29,11 @@ def browser_fallback(url: str, reason: str) -> None:
     try:
         import tkinter as tk
     except ImportError:   # no Tk: keep serving until the console is closed
-        print(f"{TITLE} is running at {url} ({reason}). Press Ctrl+C to quit.")
+        msg = f"{TITLE} is running at {url} ({reason}). Press Ctrl+C to quit."
+        try:
+            print(msg)
+        except (UnicodeEncodeError, AttributeError, OSError):  # cp1252 console, or no console at all
+            print(msg.replace(TITLE, "gamma-LAMMPS"), flush=True) if sys.stdout else None
         threading.Event().wait()
         return
     root = tk.Tk()

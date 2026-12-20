@@ -38,12 +38,12 @@ VERSION = VSVersionInfo(
     ffi=FixedFileInfo(filevers=_t, prodvers=_t),
     kids=[StringFileInfo([StringTable("040904B0", [
               StringStruct("CompanyName", "Sai Hardhik Reddy"),
-              StringStruct("FileDescription", "LiquidLAMMPS - liquid simulations with LAMMPS"),
+              StringStruct("FileDescription", "γLAMMPS - liquid simulations with LAMMPS"),
               StringStruct("FileVersion", _v),
               StringStruct("InternalName", "LiquidLAMMPS"),
               StringStruct("LegalCopyright", "See LICENSE"),
               StringStruct("OriginalFilename", "LiquidLAMMPS.exe"),
-              StringStruct("ProductName", "LiquidLAMMPS"),
+              StringStruct("ProductName", "γLAMMPS"),
               StringStruct("ProductVersion", _v)])]),
           VarFileInfo([VarStruct("Translation", [1033, 1200])])])
 

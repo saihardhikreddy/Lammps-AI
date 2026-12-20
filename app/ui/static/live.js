@@ -77,10 +77,21 @@
     if (box && q) { box.value = q; box.focus(); }
   };
 
-  // The hero's slide: opens the assistant
-  window.liveStart = () => {
-    window.activateTab?.("tab-chatbot");
-    setTimeout(() => $("#user-prompt")?.focus(), 350);
+  // The hero's slide: the kit's glass sweep rolls out from the slider, then the assistant opens
+  window.liveStart = (from) => {
+    let done = false;
+    const open = () => {
+      if (done) return;
+      done = true;
+      window.activateTab?.("tab-chatbot");
+      setTimeout(() => $("#user-prompt")?.focus(), 350);
+    };
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!still && typeof window.__kitSweep === "function" && window.__kitSweep(from, open)) {
+      setTimeout(open, 2500); // the sweep calls open(); this only covers a sweep that never finishes
+      return;
+    }
+    open();
   };
 
   // Hero request box: asks in the assistant section of the home view
