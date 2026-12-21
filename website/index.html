@@ -1364,53 +1364,64 @@ setInterval(()=>{
   term.innerHTML=`<span class="h">     Step     Temp    PotEng  c_cMSD[4]   v_D_fit</span>\n`+tl0.map(esc).join('\n');
 },450);
 
-/* ---------- Cursor: a small glass ring with a liquid tail. It stretches along its motion, leaves a short fading wake,
-   ripples on click, and steps aside over controls so the buttons' own hover shows ---------- */
+/* ---------- Cursor: a water molecule. It trails its hydrogens and spins when idle; over controls it fades out so their own hover shows ---------- */
 const fx=$('#fx'),fctx=fx.getContext('2d'),parts=[];
 function fitFx(){const d=Math.min(2,devicePixelRatio||1);fx.width=innerWidth*d;fx.height=innerHeight*d;fctx.setTransform(d,0,0,d,0,0)}
 fitFx();addEventListener('resize',fitFx);
-const K={P:{x:-100,y:-100},R:{x:-100,y:-100,vx:0,vy:0},trail:[],vis:0,hide:false,seen:false,last:0,run:false,press:0};
-const ksp=(o,tx,ty,dt,w,z)=>{o.vx+=(-2*z*w*o.vx-w*w*(o.x-tx))*dt;o.x+=o.vx*dt;o.vy+=(-2*z*w*o.vy-w*w*(o.y-ty))*dt;o.y+=o.vy*dt};
+const M={P:{x:-100,y:-100},O:{x:-100,y:-100,vx:0,vy:0},H:[{x:-100,y:-100,vx:0,vy:0},{x:-100,y:-100,vx:0,vy:0}],ang:-Math.PI/2,kick:0,oa:0,os:1,ha:0,dock:null,hide:false,seen:false,last:0,run:false};
+const msp=(o,tx,ty,dt,w,z)=>{o.vx+=(-2*z*w*o.vx-w*w*(o.x-tx))*dt;o.x+=o.vx*dt;o.vy+=(-2*z*w*o.vy-w*w*(o.y-ty))*dt;o.y+=o.vy*dt};
+const adiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
+function cball(x,y,r,c1,c2,a){if(r<.3||a<.02)return;const g=fctx.createRadialGradient(x-r*.35,y-r*.4,0,x,y,r);
+  g.addColorStop(0,`rgba(255,255,255,${a})`);g.addColorStop(.35,`rgba(${c1},${a})`);g.addColorStop(1,`rgba(${c2},${a*.9})`);fctx.fillStyle=g;fctx.beginPath();fctx.arc(x,y,r,0,7);fctx.fill()}
 function cursorLoop(now){
-  const dt=Math.min(1/30,(now-(K.last||now))/1000)||1/60;K.last=now;
+  const dt=Math.min(1/30,(now-(M.last||now))/1000)||1/60;M.last=now;
   fctx.clearRect(0,0,innerWidth,innerHeight);
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;if(p.t>p.life){parts.splice(i,1);continue}
-    const k=1-p.t/p.life,e=1-k*k,R=p.r+40*e;
-    fctx.strokeStyle=`rgba(255,255,255,${(.5*k).toFixed(3)})`;fctx.lineWidth=1.4*k+.3;fctx.beginPath();fctx.arc(p.x,p.y,R,0,7);fctx.stroke()}
-  if(FINE&&K.seen){
-    for(let i=0;i<2;i++)ksp(K.R,K.P.x,K.P.y,dt/2,26,.82);
-    K.vis+=((K.hide?0:1)-K.vis)*Math.min(1,dt*16);K.press*=Math.pow(.004,dt);
-    const v=Math.hypot(K.R.vx,K.R.vy);
-    // the wake: recent positions, drawn as shrinking, fading drops
-    K.trail.unshift({x:K.R.x,y:K.R.y});if(K.trail.length>14)K.trail.pop();
-    if(K.vis>.02&&v>30){for(let i=1;i<K.trail.length;i++){const q=K.trail[i],f=1-i/K.trail.length;
-      fctx.fillStyle=`rgba(255,255,255,${(.10*f*K.vis*Math.min(1,v/600)).toFixed(3)})`;fctx.beginPath();fctx.arc(q.x,q.y,1+9*f,0,7);fctx.fill()}}
-    if(K.vis>.02){
-      const st=Math.min(.45,v/1800),a=Math.atan2(K.R.vy,K.R.vx),r=13*(1-K.press*.35)*(.6+.4*K.vis);
-      fctx.save();fctx.translate(K.R.x,K.R.y);fctx.rotate(a);fctx.scale(1+st,1-st*.45);
-      const g=fctx.createRadialGradient(-r*.3,-r*.35,0,0,0,r);g.addColorStop(0,`rgba(255,255,255,${(.16*K.vis).toFixed(3)})`);g.addColorStop(1,`rgba(255,255,255,${(.03*K.vis).toFixed(3)})`);
-      fctx.fillStyle=g;fctx.beginPath();fctx.arc(0,0,r,0,7);fctx.fill();
-      fctx.strokeStyle=`rgba(255,255,255,${(.75*K.vis).toFixed(3)})`;fctx.lineWidth=1.3;fctx.beginPath();fctx.arc(0,0,r,0,7);fctx.stroke();
-      fctx.strokeStyle=`rgba(255,255,255,${(.5*K.vis).toFixed(3)})`;fctx.lineWidth=1.6;fctx.beginPath();fctx.arc(0,0,r-3,-2.5,-1.6);fctx.stroke();
-      fctx.restore()}
+    const k=1-p.t/p.life;
+    if(p.ring){const R=p.r+46*(1-k);fctx.strokeStyle=`rgba(220,220,228,${.7*k})`;fctx.lineWidth=1.6*k+.4;fctx.beginPath();fctx.ellipse(p.x,p.y,R,R*.55,0,0,7);fctx.stroke();continue}
+    p.vy+=p.g*60*dt;p.x+=p.vx*60*dt;p.y+=p.vy*60*dt;cball(p.x,p.y,p.r,'220,220,228','161,161,170',.85*k)}
+  if(FINE&&M.seen){
+    for(let k=0;k<2;k++)msp(M.O,M.P.x,M.P.y,dt/2,34,.78);
+    const v=Math.hypot(M.O.vx,M.O.vy);
+    if(v>60)M.ang+=adiff(Math.atan2(-M.O.vy,-M.O.vx),M.ang)*Math.min(1,dt*9);else M.ang+=dt*.8;
+    M.kick*=Math.pow(.03,dt);
+    const bl=15+M.kick*14+Math.min(9,v/140)+Math.sin(now*.012)*.8,half=.912;
+    const dock=null;
+    const tOA=M.hide||dock?0:1;M.oa+=(tOA-M.oa)*Math.min(1,dt*14);
+    const tHA=M.hide?0:1;M.ha+=(tHA-M.ha)*Math.min(1,dt*14);
+    for(let i=0;i<2;i++){const a=M.ang+(i?half:-half);let tx=M.O.x+Math.cos(a)*bl,ty=M.O.y+Math.sin(a)*bl;
+      if(dock){const ins=Math.min(6,dock.width*.08);tx=i?dock.right-ins:dock.left+ins;ty=dock.top+dock.height/2}
+      msp(M.H[i],tx,ty,dt,dock?20:30,.6)}
+    if(M.oa>.03){fctx.lineCap='round';
+      for(const h of M.H){const g=fctx.createLinearGradient(M.O.x,M.O.y,h.x,h.y);g.addColorStop(0,`rgba(228,228,231,${.85*M.oa})`);g.addColorStop(1,`rgba(244,244,245,${.7*M.oa})`);
+        fctx.strokeStyle=g;fctx.lineWidth=2.2;fctx.beginPath();fctx.moveTo(M.O.x,M.O.y);fctx.lineTo(h.x,h.y);fctx.stroke()}}
+    if(dock){const pulse=.55+.45*Math.sin(now*.008);fctx.strokeStyle=`rgba(228,228,231,${.55*M.ha})`;fctx.lineWidth=1.6;fctx.lineCap='round';
+      const hh=Math.min(dock.height*.32,14);for(const h of M.H){fctx.beginPath();fctx.moveTo(h.x,h.y-hh);fctx.lineTo(h.x,h.y+hh);fctx.stroke()}
+      for(const h of M.H){fctx.fillStyle=`rgba(228,228,231,${.18*pulse*M.ha})`;fctx.beginPath();fctx.arc(h.x,h.y,9,0,7);fctx.fill()}}
+    for(const h of M.H)cball(h.x,h.y,dock?3.4:4.4,'240,240,242','150,150,160',M.ha);
+    cball(M.O.x,M.O.y,8.5*M.oa,'228,228,231','82,82,91',M.oa);
+    if(M.oa>.05){fctx.strokeStyle=`rgba(255,255,255,${.35*M.oa})`;fctx.lineWidth=1;fctx.beginPath();fctx.arc(M.O.x,M.O.y,8.5*M.oa+3+M.kick*6,0,7);fctx.stroke()}
   }
-  if(parts.length||(FINE&&K.seen&&!document.hidden&&(K.vis>.01||!K.hide)))requestAnimationFrame(cursorLoop);else{K.run=false;fctx.clearRect(0,0,innerWidth,innerHeight)}
+  if(parts.length||(FINE&&M.seen&&!document.hidden))requestAnimationFrame(cursorLoop);else{M.run=false;fctx.clearRect(0,0,innerWidth,innerHeight)}
 }
-function wakeFx(){if(!K.run){K.run=true;K.last=0;requestAnimationFrame(cursorLoop)}}
+function wakeFx(){if(!M.run){M.run=true;M.last=0;requestAnimationFrame(cursorLoop)}}
 function emit(p){parts.push(p);wakeFx()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeFx()});
 if(FINE){
-  const pt=$('#pt');
+  const pt=$('#pt');let acc=0,lx=0,ly=0;
   addEventListener('pointermove',e=>{
-    K.P.x=e.clientX;K.P.y=e.clientY;pt.style.transform=`translate(${K.P.x}px,${K.P.y}px)`;
-    if(!K.seen){K.seen=true;K.R.x=K.P.x;K.R.y=K.P.y;K.trail=[];pt.classList.toggle('off',K.hide)}
+    M.P.x=e.clientX;M.P.y=e.clientY;pt.style.transform=`translate(${M.P.x}px,${M.P.y}px)`;
+    if(!M.seen){M.seen=true;M.O.x=M.P.x;M.O.y=M.P.y;M.H.forEach(h=>{h.x=M.P.x;h.y=M.P.y});lx=M.P.x;ly=M.P.y;pt.classList.remove('off')}
+    acc+=Math.hypot(M.P.x-lx,M.P.y-ly);lx=M.P.x;ly=M.P.y;
+    if(acc>70&&!M.hide&&!M.dock){acc=0;emit({x:M.P.x+(Math.random()-.5)*10,y:M.P.y+(Math.random()-.5)*10,vx:(Math.random()-.5)*.4,vy:-.35-Math.random()*.5,g:-.008,r:1.2+Math.random()*2.2,t:0,life:.9})}
     wakeFx()},{passive:true});
-  addEventListener('pointerdown',e=>{if(K.hide)return;K.press=1;emit({x:e.clientX,y:e.clientY,r:10,t:0,life:.6})});
+  addEventListener('pointerdown',e=>{if(M.hide)return;M.kick=1;emit({ring:1,x:e.clientX,y:e.clientY,r:6,t:0,life:.6});
+    for(let i=0;i<9;i++){const an=-Math.PI*(.12+.76*Math.random()),s=2+Math.random()*3.2;emit({x:e.clientX,y:e.clientY,vx:Math.cos(an)*s,vy:Math.sin(an)*s,g:.2,r:1.3+Math.random()*2.4,t:0,life:.75})}});
   document.addEventListener('pointerover',e=>{
     const t=e.target.closest?e.target:null;if(!t)return;
-    K.hide=!!t.closest('a,button,input,textarea,select,summary,label,.chip,[role=tab],[role=slider]');
-    pt.classList.toggle('off',K.hide);wakeFx()});
-  document.addEventListener('pointerleave',()=>{K.seen=false;pt.classList.add('off')});
+    M.hide=!!t.closest('input,textarea,select');pt.classList.toggle('off',M.hide);
+    M.hide=M.hide||!!t.closest('a,button,summary,label,.chip,[role=tab],[role=slider]');pt.classList.toggle('off',M.hide);wakeFx()});
+  document.addEventListener('pointerleave',()=>{M.seen=false;pt.classList.add('off')});
 }
 
 /* ---------- Hover light: the controls' highlight follows the pointer ---------- */
