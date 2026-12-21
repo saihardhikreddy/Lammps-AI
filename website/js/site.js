@@ -1,4 +1,4 @@
-/* LiquidLAMMPS site module.
+/* γLAMMPS site module.
    The glass is Liquid Glass UI (vendor/liquid-glass-ui, MIT, Bilal Abdullah Gürşen), used the way the
    Liquid Glass Builder site uses it: GlassSlideToConfirm, sweepPage and pullPage, with its landing values.
    The hero uses the Glass Studio's grid backdrop and clear glass (lib/liquid-glass.js), with a live liquid on it. */

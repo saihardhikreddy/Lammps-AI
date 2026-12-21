@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LiquidLAMMPS</title>
-<meta name="claude:search" content="Product website for LiquidLAMMPS, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. It uses the look of the Liquid Glass Builder site: near-black kit theme, Cal Sans and Geist type, flat hairline panels, a fading grid backdrop, and Liquid Glass UI glass. It opens with an intro where atoms condense into the name and melt away; the hero has a live liquid on the grid and a Slide to install glass pill that turns the page into a separate install view, where steps slide in and the commands type themselves. Sections: an app replay, project numbers, an assistant preview, a script doctor, features, a five-layer architecture, security and roadmap, each with a quiet scroll-driven background. A What is LAMMPS? button opens a panel explaining LAMMPS with a live atom box, the four steps of a run and key terms. A Docs page with a sidebar covers installation, first simulation, configuration, requests, supported liquids, transport properties, validation, streaming, the viewer, diagnostics, the local API, security, limits and an FAQ. The cursor is a water molecule that frames buttons.">
-<meta name="description" content="LiquidLAMMPS: describe a liquid in plain English and get a validated LAMMPS simulation with transport properties computed by LAMMPS itself.">
+<title>γLAMMPS</title>
+<meta name="claude:search" content="Product website for γLAMMPS, a local-first assistant that turns plain-English requests into validated LAMMPS liquid simulations. It uses the look of the Liquid Glass Builder site: near-black kit theme, Cal Sans and Geist type, flat hairline panels, a fading grid backdrop, and Liquid Glass UI glass. It opens with an intro where atoms condense into the name and melt away; the hero has a live liquid on the grid and a Slide to install glass pill that turns the page into a separate install view, where steps slide in and the commands type themselves. Sections: an app replay, project numbers, an assistant preview, a script doctor, features, a five-layer architecture, security and roadmap, each with a quiet scroll-driven background. A What is LAMMPS? button opens a panel explaining LAMMPS with a live atom box, the four steps of a run and key terms. A Docs page with a sidebar covers installation, first simulation, configuration, requests, supported liquids, transport properties, validation, streaming, the viewer, diagnostics, the local API, security, limits and an FAQ. The cursor is a water molecule that frames buttons.">
+<meta name="description" content="γLAMMPS: describe a liquid in plain English and get a validated LAMMPS simulation with transport properties computed by LAMMPS itself.">
 <script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.classList.add("intro","rvjs");setTimeout(()=>document.documentElement.classList.add("go"),7500)</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -631,6 +631,7 @@ html.fine .lmp a,html.fine .lmp button{cursor:pointer}
 @media (hover:none){:is(.btn.ghost,.iv-back,.lmpbtn,.chip,.copy,.cmdpill):hover{background-image:none}}
 
 html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gradient(140px circle at var(--mx) var(--my),rgba(255,255,255,.14),transparent 70%)!important}
+.gm{font-family:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-weight:700;letter-spacing:0;margin-right:.02em}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
@@ -655,7 +656,7 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
   function sample(){
     const o=document.createElement('canvas'),k=o.getContext('2d',{willReadFrequently:true});o.width=W;o.height=H;
     const fs=Math.min(W*.105,140);k.font=`400 ${fs}px "Cal Sans", Geist, system-ui, sans-serif`;k.textAlign='center';k.textBaseline='middle';
-    k.fillText('LiquidLAMMPS',W/2,H*.44);
+    k.fillText('γLAMMPS',W/2,H*.44);
     const d=k.getImageData(0,0,W,H).data,pts=[],st=Math.max(3,Math.round(fs/30));
     for(let y=0;y<H;y+=st)for(let x=0;x<W;x+=st)if(d[(y*W+x)*4+3]>140)pts.push([x,y]);
     for(let i=pts.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[pts[i],pts[j]]=[pts[j],pts[i]]}
@@ -714,7 +715,7 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
 <nav class="nav glass" aria-label="Main">
   <a class="brand" href="#top">
     <svg viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="#e4e4e7" stroke-width="1.6"><ellipse cx="16" cy="16" rx="13" ry="5.2"/><ellipse cx="16" cy="16" rx="13" ry="5.2" transform="rotate(60 16 16)"/><ellipse cx="16" cy="16" rx="13" ry="5.2" transform="rotate(120 16 16)"/></g><circle cx="16" cy="16" r="3.2" fill="#7cb0ff"/></svg>
-    <span>LiquidLAMMPS</span>
+    <span><span class="gm">γ</span>LAMMPS</span>
   </a>
   <div class="links">
     <a href="#assistant">Assistant</a>
@@ -739,12 +740,12 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
     <div class="hero-chips"><p class="badge"><b>Open source</b><span>· Native · MIT</span></p><button class="lmpbtn" type="button" data-open-lammps><span class="orb" aria-hidden="true"><i></i></span>What is LAMMPS?</button></div>
     <h1>Describe a <span class="liq">liquid</span>. Watch it come alive.</h1>
     <p class="lede">One sentence in. A validated LAMMPS simulation, a live 3D trajectory and real diffusion and viscosity numbers out, on your own machine, without writing a single line of input script.</p>
-    <div class="hero-slide" id="heroSlide"><button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install LiquidLAMMPS</button></div>
+    <div class="hero-slide" id="heroSlide"><button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install <span class="gm">γ</span>LAMMPS</button></div>
     <div class="hero-sub"><button class="cmdpill glass" id="heroCmd" aria-label="Copy the install command"><code>git clone https://github.com/saihardhikreddy/Lammps-AI.git &amp;&amp; cd Lammps-AI &amp;&amp; ./run.sh</code><b>Copy</b></button><a class="btn ghost" href="#architecture">See how it works</a></div>
     <div class="trust"><span>184 tests in CI</span><span>No cloud needed</span><span>Python standard library only</span></div>
   </div>
-  <figure class="demo glass" aria-label="Replay of the LiquidLAMMPS workflow">
-      <div class="dbar"><i></i><i></i><i></i><span>LiquidLAMMPS · 127.0.0.1:8000</span><span class="live" style="flex:none;margin:0">Live</span></div>
+  <figure class="demo glass" aria-label="Replay of the γLAMMPS workflow">
+      <div class="dbar"><i></i><i></i><i></i><span><span class="gm">γ</span>LAMMPS · 127.0.0.1:8000</span><span class="live" style="flex:none;margin:0">Live</span></div>
       <div class="dbody">
         <div class="dprompt"><span id="dTyped"></span><i class="caret"></i><span class="send" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></div>
         <div class="steps dsteps" id="dSteps"></div>
@@ -938,13 +939,13 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
     <div class="foot-big">
       <h2>Your first validated liquid simulation is three commands away.</h2>
       <div class="foot-links">
-        <button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install LiquidLAMMPS</button>
+        <button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install <span class="gm">γ</span>LAMMPS</button>
         <a class="btn ghost big" href="#docs">Documentation</a>
         <a class="btn ghost big" href="https://github.com/saihardhikreddy/Lammps-AI">View the source</a>
       </div>
     </div>
     <div class="foot-bot">
-      <span>LiquidLAMMPS · open source under the MIT License</span>
+      <span><span class="gm">γ</span>LAMMPS · open source under the MIT License</span>
       <span>LAMMPS is developed by Sandia National Laboratories and Temple University; this project is independent of it.</span>
     </div>
   </div>
@@ -958,8 +959,8 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
 <section class="band inst" id="install" aria-labelledby="ivH">
   <div class="wrap">
     <p class="kick">Installation</p>
-    <h1 id="ivH">Set up LiquidLAMMPS in three commands.</h1>
-    <p class="lede">LiquidLAMMPS runs on Linux, entirely on your own machine. Clone the repository, let it detect your LAMMPS binary, and start the local server: the assistant opens in your browser, ready for your first request.</p>
+    <h1 id="ivH">Set up <span class="gm">γ</span>LAMMPS in three commands.</h1>
+    <p class="lede"><span class="gm">γ</span>LAMMPS runs on Linux, entirely on your own machine. Clone the repository, let it detect your LAMMPS binary, and start the local server: the assistant opens in your browser, ready for your first request.</p>
     <div class="unlocks">
       <div class="ul" style="--k:0"><b>Full, validated scripts</b><span>Complete LAMMPS inputs for every supported liquid, checked before they run.</span></div>
       <div class="ul" style="--k:1"><b>Real runs, streamed live</b><span>Watch output and trajectory frames arrive while the simulation is still going.</span></div>
@@ -1015,12 +1016,12 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
     </nav>
     <article class="doc" id="docBody">
       <p class="eyebrow">Documentation</p>
-      <h1 id="docH">LiquidLAMMPS documentation</h1>
+      <h1 id="docH"><span class="gm">γ</span>LAMMPS documentation</h1>
       <p class="doc-lead">Everything you need to install the assistant, describe a liquid in plain English, and read the numbers LAMMPS computes for you.</p>
 
       <section id="d-intro">
         <h2>Introduction</h2>
-        <p>LiquidLAMMPS is a local-first assistant for liquid-state molecular dynamics. You describe a simulation in a sentence; it builds a LAMMPS input script from a validated template, checks it, runs it on your machine with LAMMPS, streams the output and trajectory back while it runs, and reports transport properties that LAMMPS computes itself.</p>
+        <p><span class="gm">γ</span>LAMMPS is a local-first assistant for liquid-state molecular dynamics. You describe a simulation in a sentence; it builds a LAMMPS input script from a validated template, checks it, runs it on your machine with LAMMPS, streams the output and trajectory back while it runs, and reports transport properties that LAMMPS computes itself.</p>
         <p>New to LAMMPS? <button class="linkbtn" type="button" data-open-lammps>Read a short introduction to LAMMPS</button>.</p>
         <div class="doc-cards">
           <div><b>Local first</b><span>Generation, validation, execution and analysis run offline on the Python standard library.</span></div>
@@ -1031,7 +1032,7 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
 
       <section id="d-install">
         <h2>Installation</h2>
-        <p>LiquidLAMMPS runs on <b>Linux</b>. You need <b>Python 3.9 or newer</b>. LAMMPS itself is optional: without it, a clearly labelled synthetic engine drives the viewer so you can explore the interface.</p>
+        <p><span class="gm">γ</span>LAMMPS runs on <b>Linux</b>. You need <b>Python 3.9 or newer</b>. LAMMPS itself is optional: without it, a clearly labelled synthetic engine drives the viewer so you can explore the interface.</p>
         <div class="dblock"><span class="c">Linux</span>
 git clone https://github.com/saihardhikreddy/Lammps-AI.git
 cd Lammps-AI
@@ -1227,13 +1228,13 @@ Simulate molten copper at 1450 K</div>
       <div><dt>Green-Kubo</dt><dd>Gets viscosity from how long stress fluctuations stay correlated.</dd></div>
     </dl>
     <div class="lmp-why">
-      <b>Where LiquidLAMMPS comes in</b>
-      <span>Writing a correct LAMMPS input script takes expertise: one wrong unit, missing package or thermostat in the wrong place gives numbers that look fine but are not. LiquidLAMMPS writes validated scripts from a sentence, runs them in your own LAMMPS, and explains every choice.</span>
+      <b>Where <span class="gm">γ</span>LAMMPS comes in</b>
+      <span>Writing a correct LAMMPS input script takes expertise: one wrong unit, missing package or thermostat in the wrong place gives numbers that look fine but are not. <span class="gm">γ</span>LAMMPS writes validated scripts from a sentence, runs them in your own LAMMPS, and explains every choice.</span>
     </div>
     <div class="lmp-actions">
       <a class="btn ghost" href="https://www.lammps.org" target="_blank" rel="noopener">lammps.org</a>
       <a class="btn ghost" href="https://docs.lammps.org" target="_blank" rel="noopener">LAMMPS manual</a>
-      <button class="btn ghost" type="button" data-open-docs>Read the LiquidLAMMPS docs</button>
+      <button class="btn ghost" type="button" data-open-docs>Read the <span class="gm">γ</span>LAMMPS docs</button>
     </div>
   </div>
 </dialog>
@@ -1757,7 +1758,7 @@ async function ask(q){
   const out=$('#out');
   if(RM)out.innerHTML=lines.join('\n');
   else for(let i=0;i<lines.length;i++){if(id!==runId)return;out.insertAdjacentHTML('beforeend',lines[i]+(i+1<lines.length?'\n':''));await wait(40)}
-  chat.insertAdjacentHTML('beforeend',`<div class="unlock"><p><b>The remaining ${all.length-lines.length} lines, the run and the 3D trajectory</b> are available in the installed application.</p><button class="getbtn" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install LiquidLAMMPS</button></div>`);
+  chat.insertAdjacentHTML('beforeend',`<div class="unlock"><p><b>The remaining ${all.length-lines.length} lines, the run and the 3D trajectory</b> are available in the installed application.</p><button class="getbtn" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install γLAMMPS</button></div>`);
 }
 async function copy(text,btn){
   try{await navigator.clipboard.writeText(text);btn.textContent='Copied';btn.classList.add('done')}
