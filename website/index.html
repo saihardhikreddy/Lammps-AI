@@ -514,7 +514,7 @@ html.wgl .hero .cmdpill b{background:rgba(255,255,255,.08)}
 /* ---------- Install view on the same plain grid ---------- */
 .iview{background:var(--bg)}
 .iview::before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
-  background-image:linear-gradient(rgba(255,255,255,.3) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.3) 1px,transparent 1px);background-size:24px 24px;background-position:center top;
+  background-image:linear-gradient(rgba(255,255,255,.085) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.085) 1px,transparent 1px);background-size:24px 24px;background-position:center top;
   -webkit-mask:radial-gradient(ellipse 60% 55% at 50% 30%,#000 20%,transparent 75%);mask:radial-gradient(ellipse 60% 55% at 50% 30%,#000 20%,transparent 75%)}
 .iv-top{background:color-mix(in srgb,var(--bg) 80%,transparent)}
 .iv-back{background:var(--bg3);box-shadow:inset 0 0 0 1px #ffffff24;-webkit-backdrop-filter:none;backdrop-filter:none}
@@ -618,6 +618,19 @@ html.fine .lmp a,html.fine .lmp button{cursor:pointer}
 .lmp-actions{display:flex;flex-wrap:wrap;gap:8px}
 @media(max-width:720px){.lmp-hero{grid-template-columns:minmax(0,1fr)}#lmpBox{width:100%}.lmp-grid,.lmp-terms{grid-template-columns:minmax(0,1fr)}.lmp-steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
+/* ---------- Hover: a soft light follows the pointer across the control, which lifts a little and brightens its rim ---------- */
+:is(.btn.ghost,.iv-back,.lmpbtn,.chip,.copy,.cmdpill,.badge){--mx:50%;--my:50%}
+:is(.btn,.iv-back,.lmpbtn,.chip,.copy,.cmdpill,.links a,.lmp-x,.tab){transition:transform .35s cubic-bezier(.3,1.5,.5,1),box-shadow .3s,background-color .3s,color .2s,translate .35s cubic-bezier(.3,1.5,.5,1)}
+:is(.btn.ghost,.iv-back,.lmpbtn,.chip,.copy,.cmdpill):hover{
+  background-image:radial-gradient(140px circle at var(--mx) var(--my),rgba(255,255,255,.16),rgba(255,255,255,.04) 45%,transparent 70%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.34),inset 0 1px 0 rgba(255,255,255,.22),0 10px 26px -12px rgba(255,255,255,.28)}
+:is(.iv-back,.lmpbtn,.chip,.copy,.cmdpill,.lmp-x):hover{translate:0 -1px}
+.btn.pri:hover{box-shadow:0 10px 30px -10px rgba(255,255,255,.55)}
+.links a:hover{translate:0 -1px}
+:is(.iv-back,.lmpbtn,.btn,.chip,.copy,.lmp-x):active{translate:0 0;transition-duration:.12s}
+@media (hover:none){:is(.btn.ghost,.iv-back,.lmpbtn,.chip,.copy,.cmdpill):hover{background-image:none}}
+
+html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gradient(140px circle at var(--mx) var(--my),rgba(255,255,255,.14),transparent 70%)!important}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
@@ -946,14 +959,14 @@ html.fine .lmp a,html.fine .lmp button{cursor:pointer}
   <div class="wrap">
     <p class="kick">Installation</p>
     <h1 id="ivH">Set up LiquidLAMMPS in three commands.</h1>
-    <p class="lede">LiquidLAMMPS runs entirely on your own machine. Clone the repository, let it detect your LAMMPS binary, and start the local server: the assistant opens in your browser, ready for your first request.</p>
+    <p class="lede">LiquidLAMMPS runs on Linux, entirely on your own machine. Clone the repository, let it detect your LAMMPS binary, and start the local server: the assistant opens in your browser, ready for your first request.</p>
     <div class="unlocks">
       <div class="ul" style="--k:0"><b>Full, validated scripts</b><span>Complete LAMMPS inputs for every supported liquid, checked before they run.</span></div>
       <div class="ul" style="--k:1"><b>Real runs, streamed live</b><span>Watch output and trajectory frames arrive while the simulation is still going.</span></div>
       <div class="ul" style="--k:2"><b>Your liquid in 3D</b><span>Orbit, zoom and scrub through every frame, coloured by kinetic energy.</span></div>
       <div class="ul" style="--k:3"><b>Numbers you can cite</b><span>D and η computed inside LAMMPS, with every parameter on the record.</span></div>
     </div>
-    <div class="tabs glass" role="tablist" aria-label="Operating system" id="osTabs"></div>
+    <div class="tabs glass" role="tablist" aria-label="Installation steps" id="osTabs"></div>
     <div class="inst-grid">
       <div class="term-win glass">
         <div class="bar"><i></i><i></i><i></i><span id="osName">bash</span></div>
@@ -963,7 +976,7 @@ html.fine .lmp a,html.fine .lmp button{cursor:pointer}
         <h3>What you need</h3>
         <ul>
           <li><b>Python 3.9 or newer.</b> The core uses the standard library only.</li>
-          <li><b>LAMMPS, optional.</b> lmp, lmp_serial, lmp_mpi, a WSL2 install, or a path in LAMMPS_EXECUTABLE. Without it, a labelled synthetic engine drives the viewer.</li>
+          <li><b>LAMMPS, optional.</b> lmp, lmp_serial or lmp_mpi on your PATH, or a path in LAMMPS_EXECUTABLE. Without it, a labelled synthetic engine drives the viewer.</li>
           <li><b>For SPC/E water:</b> the MOLECULE, RIGID and KSPACE packages. Without KSPACE the script falls back to truncated Coulomb and says so.</li>
           <li><b>Optional extras:</b> requirements.txt for Gemini and .env support, requirements-visualization.txt for OVITO.</li>
         </ul>
@@ -1018,20 +1031,16 @@ html.fine .lmp a,html.fine .lmp button{cursor:pointer}
 
       <section id="d-install">
         <h2>Installation</h2>
-        <p>You need <b>Python 3.9 or newer</b>. LAMMPS itself is optional: without it, a clearly labelled synthetic engine drives the viewer so you can explore the interface.</p>
-        <div class="dblock"><span class="c">Linux, macOS or WSL</span>
+        <p>LiquidLAMMPS runs on <b>Linux</b>. You need <b>Python 3.9 or newer</b>. LAMMPS itself is optional: without it, a clearly labelled synthetic engine drives the viewer so you can explore the interface.</p>
+        <div class="dblock"><span class="c">Linux</span>
 git clone https://github.com/saihardhikreddy/Lammps-AI.git
 cd Lammps-AI
 ./run.sh check   <span class="c"># detect the LAMMPS binary and its packages</span>
 ./run.sh test    <span class="c"># run the test suite</span>
 ./run.sh         <span class="c"># start the web server</span></div>
-        <div class="dblock"><span class="c">Windows (PowerShell)</span>
-python scripts\check_lammps.py
-python -m unittest discover -s tests -p "test_*.py" -v
-python run.py</div>
         <p>Then open <code>http://127.0.0.1:8000</code>.</p>
         <h3>LAMMPS</h3>
-        <p>The assistant finds <code>lmp</code>, <code>lmp_serial</code>, <code>lmp_mpi</code>, a WSL2 Ubuntu install, or the path in <code>LAMMPS_EXECUTABLE</code>. SPC/E water needs the <b>MOLECULE</b>, <b>RIGID</b> and <b>KSPACE</b> packages; without KSPACE the script falls back to truncated Coulomb and says so. Metal potentials are found through <code>LAMMPS_POTENTIALS</code> or the standard install locations.</p>
+        <p>The assistant finds <code>lmp</code>, <code>lmp_serial</code> or <code>lmp_mpi</code> on your PATH, or the binary in <code>LAMMPS_EXECUTABLE</code>. SPC/E water needs the <b>MOLECULE</b>, <b>RIGID</b> and <b>KSPACE</b> packages; without KSPACE the script falls back to truncated Coulomb and says so. Metal potentials are found through <code>LAMMPS_POTENTIALS</code> or the standard install locations.</p>
         <h3>Optional extras</h3>
         <ul>
           <li><code>pip install -r requirements.txt</code> adds Gemini answers and <code>.env</code> support.</li>
@@ -1355,66 +1364,58 @@ setInterval(()=>{
   term.innerHTML=`<span class="h">     Step     Temp    PotEng  c_cMSD[4]   v_D_fit</span>\n`+tl0.map(esc).join('\n');
 },450);
 
-/* ---------- Cursor: a water molecule. It trails its hydrogens, spins when idle, and frames controls instead of covering them ---------- */
+/* ---------- Cursor: a small glass ring with a liquid tail. It stretches along its motion, leaves a short fading wake,
+   ripples on click, and steps aside over controls so the buttons' own hover shows ---------- */
 const fx=$('#fx'),fctx=fx.getContext('2d'),parts=[];
 function fitFx(){const d=Math.min(2,devicePixelRatio||1);fx.width=innerWidth*d;fx.height=innerHeight*d;fctx.setTransform(d,0,0,d,0,0)}
 fitFx();addEventListener('resize',fitFx);
-const M={P:{x:-100,y:-100},O:{x:-100,y:-100,vx:0,vy:0},H:[{x:-100,y:-100,vx:0,vy:0},{x:-100,y:-100,vx:0,vy:0}],ang:-Math.PI/2,kick:0,oa:0,os:1,ha:0,dock:null,hide:false,seen:false,last:0,run:false};
-const msp=(o,tx,ty,dt,w,z)=>{o.vx+=(-2*z*w*o.vx-w*w*(o.x-tx))*dt;o.x+=o.vx*dt;o.vy+=(-2*z*w*o.vy-w*w*(o.y-ty))*dt;o.y+=o.vy*dt};
-const adiff=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d};
-function cball(x,y,r,c1,c2,a){if(r<.3||a<.02)return;const g=fctx.createRadialGradient(x-r*.35,y-r*.4,0,x,y,r);
-  g.addColorStop(0,`rgba(255,255,255,${a})`);g.addColorStop(.35,`rgba(${c1},${a})`);g.addColorStop(1,`rgba(${c2},${a*.9})`);fctx.fillStyle=g;fctx.beginPath();fctx.arc(x,y,r,0,7);fctx.fill()}
+const K={P:{x:-100,y:-100},R:{x:-100,y:-100,vx:0,vy:0},trail:[],vis:0,hide:false,seen:false,last:0,run:false,press:0};
+const ksp=(o,tx,ty,dt,w,z)=>{o.vx+=(-2*z*w*o.vx-w*w*(o.x-tx))*dt;o.x+=o.vx*dt;o.vy+=(-2*z*w*o.vy-w*w*(o.y-ty))*dt;o.y+=o.vy*dt};
 function cursorLoop(now){
-  const dt=Math.min(1/30,(now-(M.last||now))/1000)||1/60;M.last=now;
+  const dt=Math.min(1/30,(now-(K.last||now))/1000)||1/60;K.last=now;
   fctx.clearRect(0,0,innerWidth,innerHeight);
   for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.t+=dt;if(p.t>p.life){parts.splice(i,1);continue}
-    const k=1-p.t/p.life;
-    if(p.ring){const R=p.r+46*(1-k);fctx.strokeStyle=`rgba(220,220,228,${.7*k})`;fctx.lineWidth=1.6*k+.4;fctx.beginPath();fctx.ellipse(p.x,p.y,R,R*.55,0,0,7);fctx.stroke();continue}
-    p.vy+=p.g*60*dt;p.x+=p.vx*60*dt;p.y+=p.vy*60*dt;cball(p.x,p.y,p.r,'220,220,228','161,161,170',.85*k)}
-  if(FINE&&M.seen){
-    for(let k=0;k<2;k++)msp(M.O,M.P.x,M.P.y,dt/2,34,.78);
-    const v=Math.hypot(M.O.vx,M.O.vy);
-    if(v>60)M.ang+=adiff(Math.atan2(-M.O.vy,-M.O.vx),M.ang)*Math.min(1,dt*9);else M.ang+=dt*.8;
-    M.kick*=Math.pow(.03,dt);
-    const bl=15+M.kick*14+Math.min(9,v/140)+Math.sin(now*.012)*.8,half=.912;
-    const dock=M.dock&&M.dock.isConnected?M.dock.getBoundingClientRect():null;
-    const tOA=M.hide||dock?0:1;M.oa+=(tOA-M.oa)*Math.min(1,dt*14);
-    const tHA=M.hide?0:1;M.ha+=(tHA-M.ha)*Math.min(1,dt*14);
-    for(let i=0;i<2;i++){const a=M.ang+(i?half:-half);let tx=M.O.x+Math.cos(a)*bl,ty=M.O.y+Math.sin(a)*bl;
-      if(dock){const ins=Math.min(6,dock.width*.08);tx=i?dock.right-ins:dock.left+ins;ty=dock.top+dock.height/2}
-      msp(M.H[i],tx,ty,dt,dock?20:30,.6)}
-    if(M.oa>.03){fctx.lineCap='round';
-      for(const h of M.H){const g=fctx.createLinearGradient(M.O.x,M.O.y,h.x,h.y);g.addColorStop(0,`rgba(228,228,231,${.85*M.oa})`);g.addColorStop(1,`rgba(244,244,245,${.7*M.oa})`);
-        fctx.strokeStyle=g;fctx.lineWidth=2.2;fctx.beginPath();fctx.moveTo(M.O.x,M.O.y);fctx.lineTo(h.x,h.y);fctx.stroke()}}
-    if(dock){const pulse=.55+.45*Math.sin(now*.008);fctx.strokeStyle=`rgba(228,228,231,${.55*M.ha})`;fctx.lineWidth=1.6;fctx.lineCap='round';
-      const hh=Math.min(dock.height*.32,14);for(const h of M.H){fctx.beginPath();fctx.moveTo(h.x,h.y-hh);fctx.lineTo(h.x,h.y+hh);fctx.stroke()}
-      for(const h of M.H){fctx.fillStyle=`rgba(228,228,231,${.18*pulse*M.ha})`;fctx.beginPath();fctx.arc(h.x,h.y,9,0,7);fctx.fill()}}
-    for(const h of M.H)cball(h.x,h.y,dock?3.4:4.4,'240,240,242','150,150,160',M.ha);
-    cball(M.O.x,M.O.y,8.5*M.oa,'228,228,231','82,82,91',M.oa);
-    if(M.oa>.05){fctx.strokeStyle=`rgba(255,255,255,${.35*M.oa})`;fctx.lineWidth=1;fctx.beginPath();fctx.arc(M.O.x,M.O.y,8.5*M.oa+3+M.kick*6,0,7);fctx.stroke()}
+    const k=1-p.t/p.life,e=1-k*k,R=p.r+40*e;
+    fctx.strokeStyle=`rgba(255,255,255,${(.5*k).toFixed(3)})`;fctx.lineWidth=1.4*k+.3;fctx.beginPath();fctx.arc(p.x,p.y,R,0,7);fctx.stroke()}
+  if(FINE&&K.seen){
+    for(let i=0;i<2;i++)ksp(K.R,K.P.x,K.P.y,dt/2,26,.82);
+    K.vis+=((K.hide?0:1)-K.vis)*Math.min(1,dt*16);K.press*=Math.pow(.004,dt);
+    const v=Math.hypot(K.R.vx,K.R.vy);
+    // the wake: recent positions, drawn as shrinking, fading drops
+    K.trail.unshift({x:K.R.x,y:K.R.y});if(K.trail.length>14)K.trail.pop();
+    if(K.vis>.02&&v>30){for(let i=1;i<K.trail.length;i++){const q=K.trail[i],f=1-i/K.trail.length;
+      fctx.fillStyle=`rgba(255,255,255,${(.10*f*K.vis*Math.min(1,v/600)).toFixed(3)})`;fctx.beginPath();fctx.arc(q.x,q.y,1+9*f,0,7);fctx.fill()}}
+    if(K.vis>.02){
+      const st=Math.min(.45,v/1800),a=Math.atan2(K.R.vy,K.R.vx),r=13*(1-K.press*.35)*(.6+.4*K.vis);
+      fctx.save();fctx.translate(K.R.x,K.R.y);fctx.rotate(a);fctx.scale(1+st,1-st*.45);
+      const g=fctx.createRadialGradient(-r*.3,-r*.35,0,0,0,r);g.addColorStop(0,`rgba(255,255,255,${(.16*K.vis).toFixed(3)})`);g.addColorStop(1,`rgba(255,255,255,${(.03*K.vis).toFixed(3)})`);
+      fctx.fillStyle=g;fctx.beginPath();fctx.arc(0,0,r,0,7);fctx.fill();
+      fctx.strokeStyle=`rgba(255,255,255,${(.75*K.vis).toFixed(3)})`;fctx.lineWidth=1.3;fctx.beginPath();fctx.arc(0,0,r,0,7);fctx.stroke();
+      fctx.strokeStyle=`rgba(255,255,255,${(.5*K.vis).toFixed(3)})`;fctx.lineWidth=1.6;fctx.beginPath();fctx.arc(0,0,r-3,-2.5,-1.6);fctx.stroke();
+      fctx.restore()}
   }
-  if(parts.length||(FINE&&M.seen&&!document.hidden))requestAnimationFrame(cursorLoop);else{M.run=false;fctx.clearRect(0,0,innerWidth,innerHeight)}
+  if(parts.length||(FINE&&K.seen&&!document.hidden&&(K.vis>.01||!K.hide)))requestAnimationFrame(cursorLoop);else{K.run=false;fctx.clearRect(0,0,innerWidth,innerHeight)}
 }
-function wakeFx(){if(!M.run){M.run=true;M.last=0;requestAnimationFrame(cursorLoop)}}
+function wakeFx(){if(!K.run){K.run=true;K.last=0;requestAnimationFrame(cursorLoop)}}
 function emit(p){parts.push(p);wakeFx()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeFx()});
 if(FINE){
-  const pt=$('#pt');let acc=0,lx=0,ly=0;
+  const pt=$('#pt');
   addEventListener('pointermove',e=>{
-    M.P.x=e.clientX;M.P.y=e.clientY;pt.style.transform=`translate(${M.P.x}px,${M.P.y}px)`;
-    if(!M.seen){M.seen=true;M.O.x=M.P.x;M.O.y=M.P.y;M.H.forEach(h=>{h.x=M.P.x;h.y=M.P.y});lx=M.P.x;ly=M.P.y;pt.classList.remove('off')}
-    acc+=Math.hypot(M.P.x-lx,M.P.y-ly);lx=M.P.x;ly=M.P.y;
-    if(acc>70&&!M.hide&&!M.dock){acc=0;emit({x:M.P.x+(Math.random()-.5)*10,y:M.P.y+(Math.random()-.5)*10,vx:(Math.random()-.5)*.4,vy:-.35-Math.random()*.5,g:-.008,r:1.2+Math.random()*2.2,t:0,life:.9})}
+    K.P.x=e.clientX;K.P.y=e.clientY;pt.style.transform=`translate(${K.P.x}px,${K.P.y}px)`;
+    if(!K.seen){K.seen=true;K.R.x=K.P.x;K.R.y=K.P.y;K.trail=[];pt.classList.toggle('off',K.hide)}
     wakeFx()},{passive:true});
-  addEventListener('pointerdown',e=>{if(M.hide)return;M.kick=1;emit({ring:1,x:e.clientX,y:e.clientY,r:6,t:0,life:.6});
-    for(let i=0;i<9;i++){const an=-Math.PI*(.12+.76*Math.random()),s=2+Math.random()*3.2;emit({x:e.clientX,y:e.clientY,vx:Math.cos(an)*s,vy:Math.sin(an)*s,g:.2,r:1.3+Math.random()*2.4,t:0,life:.75})}});
+  addEventListener('pointerdown',e=>{if(K.hide)return;K.press=1;emit({x:e.clientX,y:e.clientY,r:10,t:0,life:.6})});
   document.addEventListener('pointerover',e=>{
     const t=e.target.closest?e.target:null;if(!t)return;
-    M.hide=!!t.closest('input,textarea,select');pt.classList.toggle('off',M.hide);
-    const c=t.closest('a,button,.chip,[role=tab],[role=slider]');
-    M.dock=c&&c.getBoundingClientRect().width<460?c:null;wakeFx()});
-  document.addEventListener('pointerleave',()=>{M.seen=false;pt.classList.add('off')});
+    K.hide=!!t.closest('a,button,input,textarea,select,summary,label,.chip,[role=tab],[role=slider]');
+    pt.classList.toggle('off',K.hide);wakeFx()});
+  document.addEventListener('pointerleave',()=>{K.seen=false;pt.classList.add('off')});
 }
+
+/* ---------- Hover light: the controls' highlight follows the pointer ---------- */
+document.addEventListener('pointermove',e=>{const c=e.target.closest&&e.target.closest('.btn.ghost,.iv-back,.lmpbtn,.chip,.copy,.cmdpill,.badge');if(!c)return;
+  const r=c.getBoundingClientRect();c.style.setProperty('--mx',(e.clientX-r.left)+'px');c.style.setProperty('--my',(e.clientY-r.top)+'px')},{passive:true});
 
 /* ---------- Glass specular highlight follows pointer ---------- */
 document.addEventListener('pointermove',e=>{
@@ -1851,16 +1852,11 @@ tabs.forEach(([t])=>t.addEventListener('click',()=>tabs.forEach(([b,p])=>{const 
 
 /* ---------- Install ---------- */
 const OS={
-  'Linux / macOS / WSL':{sh:'bash',ps:false,c:[
+  'Linux':{sh:'bash',ps:false,c:[
     ['Clone the repository','git clone https://github.com/saihardhikreddy/Lammps-AI.git && cd Lammps-AI'],
     ['Check for a LAMMPS binary and its packages','./run.sh check'],
     ['Run the test suite','./run.sh test'],
     ['Start the web server','./run.sh']]},
-  'Windows':{sh:'PowerShell',ps:true,c:[
-    ['Clone the repository','git clone https://github.com/saihardhikreddy/Lammps-AI.git; cd Lammps-AI'],
-    ['Check for a LAMMPS binary and its packages','python scripts\\check_lammps.py'],
-    ['Run the test suite','python -m unittest discover -s tests -p "test_*.py" -v'],
-    ['Start the web server','python run.py']]},
   'Optional extras':{sh:'bash',ps:false,c:[
     ['Gemini answers and .env support','pip install -r requirements.txt'],
     ['OVITO post-run rendering (needs a display or GPU)','pip install -r requirements-visualization.txt'],
@@ -1967,7 +1963,7 @@ const BG={
     for(let x=0;x<=end;x+=5){const r=x/W*5.5+.6,g=r<.93?0:1+1.7*Math.exp(-(r-1)/.6)*Math.cos(2*Math.PI*(r-1.1)/1.03);const y=base-(g-.2)*amp*.5;x?c.lineTo(x,y):c.moveTo(x,y)}c.stroke()},
   /* streamlines of a swirling flow; scrolling speeds the flow up */
   flow(c,W,H,t,st,p,v){if(!st.p)st.p=Array.from({length:60},()=>({x:Math.random(),y:Math.random(),tr:[]}));
-    const sp=1+Math.min(6,v/300);c.lineWidth=1.3;
+    const sp=.12+Math.min(6,v/300);c.lineWidth=1.3;
     for(const q of st.p){const X=q.x*W,Y=q.y*H;
       const a=Math.sin(Y*.004+t*.3+p*3)*1.1+Math.cos(X*.003-t*.2)*.6;q.x+=Math.cos(a)*.0012*sp;q.y+=Math.sin(a)*.0008*sp;
       q.tr.push([X,Y]);if(q.tr.length>46)q.tr.shift();if(q.x>1.02||q.x<-.02||q.y>1.02||q.y<-.02){q.x=Math.random()*.2-.02;q.y=Math.random();q.tr=[]}
@@ -1986,7 +1982,7 @@ const BG={
       const m=sstep(front-.12,front+.12,x/W+.05*Math.sin(y*.012+t*.5)),A=1.2+m*16,X=x+Math.sin(t*1.7+ph)*A,Y=y+Math.cos(t*1.4+ph*1.7)*A;
       c.fillStyle=m>.5?`rgba(124,176,255,${(.16+m*.08).toFixed(3)})`:'rgba(200,200,208,.16)';c.beginPath();c.arc(X,Y,1.8,0,7);c.fill()}}},
   /* data moving through the five layers, faster while you scroll */
-  packets(c,W,H,t,st,p,v){const n=8,sp=1+Math.min(5,v/250);st.o=(st.o||0)+sp/30;
+  packets(c,W,H,t,st,p,v){const n=8,sp=.12+Math.min(5,v/250);st.o=(st.o||0)+sp/30;
     for(let k=0;k<n;k++){const y=H*(k+.5)/n;c.strokeStyle='rgba(200,200,208,.07)';c.lineWidth=1;c.beginPath();c.moveTo(0,y);c.lineTo(W,y);c.stroke();
     for(let j=0;j<3;j++){const x=((st.o*(40+k*9)+j*W/3+k*97)%(W+120))-60;const g=c.createLinearGradient(x-90,0,x,0);g.addColorStop(0,'rgba(228,228,231,0)');g.addColorStop(1,'rgba(228,228,231,.4)');c.fillStyle=g;c.fillRect(x-90,y-1,90,2);
       c.fillStyle='rgba(244,244,245,.6)';c.beginPath();c.arc(x,y,2,0,7);c.fill()}}},
@@ -2008,7 +2004,7 @@ const BG={
 /* two soft colour fields per section that drift with the scroll, so the whole page feels like one moving liquid */
 const BLOBS={results:['161,161,170','124,176,255'],assistant:['228,228,231','79,214,160'],doctor:['79,214,160','161,161,170'],features:['124,176,255','228,228,231'],
   architecture:['228,228,231','160,120,255'],security:['79,214,160','161,161,170'],roadmap:['160,196,255','228,228,231'],foot:['161,161,170','124,176,255'],stats:['228,228,231','124,176,255']};
-function blobs(c,W,H,p,cols){const cy=H*(.25+.5*p),ry=Math.max(H*.55,420),rx=Math.max(W*.55,420);for(let x=(W/2)%24;x<W;x+=24)for(let y=cy%24;y<H;y+=24){const a=Math.max(0,1-Math.hypot((x-W/2)/rx,(y-cy)/ry))*.22;if(a<.004)continue;c.fillStyle=`rgba(255,255,255,${a.toFixed(3)})`;c.fillRect(x,y,24,1);c.fillRect(x,y,1,24)}return;
+function blobs(c,W,H,p,cols){const cy=H*(.25+.5*p),ry=Math.max(H*.55,420),rx=Math.max(W*.55,420);for(let x=(W/2)%24;x<W;x+=24)for(let y=cy%24;y<H;y+=24){const a=Math.max(0,1-Math.hypot((x-W/2)/rx,(y-cy)/ry))*.09;if(a<.004)continue;c.fillStyle=`rgba(255,255,255,${a.toFixed(3)})`;c.fillRect(x,y,24,1);c.fillRect(x,y,1,24)}return;
   const pts=[[.15+.25*p,.25+.5*p,cols[0]],[.88-.3*p,.85-.6*p,cols[1]]];
   for(const [x,y,col] of pts){const R=Math.max(W,H)*.55,g=c.createRadialGradient(W*x,H*y,0,W*x,H*y,R);g.addColorStop(0,`rgba(${col},.14)`);g.addColorStop(1,`rgba(${col},0)`);c.fillStyle=g;c.fillRect(0,0,W,H)}
 }
@@ -2023,7 +2019,7 @@ for(const [sel,kind,bk] of BGMAP){const sec=document.querySelector('main '+sel);
 function paintBg(o,T,p,v){const c=o.ctx;c.clearRect(0,0,o.W,o.H);blobs(c,o.W,o.H,p,o.cols);o.f(c,o.W,o.H,T,o.st,p,v)}
 let SV=0,lastSY=scrollY,lastST=performance.now();
 addEventListener('scroll',()=>{const now=performance.now();SV=Math.max(SV,Math.abs(scrollY-lastSY)/Math.max(8,now-lastST)*1000);lastSY=scrollY;lastST=now},{passive:true});
-if(!RM){let last=0,T=0;(function loop(now){requestAnimationFrame(loop);if(document.hidden||now-last<32)return;const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;SV*=.88;
+if(!RM){let last=0,T=0;(function loop(now){requestAnimationFrame(loop);if(document.hidden||now-last<32)return;const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt*(.12+Math.min(1.6,SV/600));SV*=.88;
   for(const o of LIVE){if(!o.vis||!o.W)continue;const r=o.sec.getBoundingClientRect(),p=Math.max(0,Math.min(1,(innerHeight-r.top)/(innerHeight+r.height)));paintBg(o,T,p,SV)}})(0)}
 
 /* ---------- Depth: cards float at different rates as they pass, so the layout itself moves with the scroll ---------- */

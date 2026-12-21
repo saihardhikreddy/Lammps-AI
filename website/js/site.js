@@ -96,10 +96,10 @@ function Fluid(o) {
         if (F.melt > a.th) { a.free = true; a.vx = (Math.random() - 0.5) * 140; a.vy = (Math.random() - 0.5) * 140; a.heat = 1; }
         continue;
       }
-      const kk = 46 + F.kick; a.vx += (Math.random() - 0.5) * kk; a.vy += (Math.random() - 0.5) * kk;
+      const kk = 9 + F.kick; a.vx += (Math.random() - 0.5) * kk; a.vy += (Math.random() - 0.5) * kk;
       const dx = a.x - P.x, dy = a.y - P.y, d = Math.hypot(dx, dy);
       if (d < 130 && d > 0.1) { const k = (1 - d / 130) * 1600 * dt; a.vx += (dx / d) * k; a.vy += (dy / d) * k; }
-      a.vx *= 0.955; a.vy *= 0.955;
+      const damp = F.kick > 20 ? 0.955 : 0.975; a.vx *= damp; a.vy *= damp;
       const v = Math.hypot(a.vx, a.vy);
       if (v > 260) { a.vx *= 260 / v; a.vy *= 260 / v; }
       a.x = (a.x + a.vx * dt + W) % W; a.y = (a.y + a.vy * dt + H) % H;
@@ -129,7 +129,7 @@ function Fluid(o) {
 /* ================= Hero: the Glass Studio's grid backdrop, a liquid living on it, and its clear glass ================= */
 /* The grid is the Studio's "Grid" backdrop (24 px cells, brightest in the middle, fading out); the glass on the
    hero's controls is the Studio's "Clear" preset, drawn by lib/liquid-glass.js, the library the Studio uses. */
-function studioGrid(ctx, w, h, { step = 24, alpha = 0.35, cx = w / 2, cy = h / 2, rx = w / 2, ry = h / 2 } = {}) {
+function studioGrid(ctx, w, h, { step = 24, alpha = 0.12, cx = w / 2, cy = h / 2, rx = w / 2, ry = h / 2 } = {}) {
   for (let x = cx % step; x < w; x += step) for (let y = cy % step; y < h; y += step) {
     const d = Math.hypot((x - cx) / rx, (y - cy) / ry), a = Math.max(0, 1 - d) * alpha;
     if (a < 0.004) continue;
@@ -179,7 +179,7 @@ if (heroEl) {
     let ly = scrollY, lt = performance.now();
     addEventListener("scroll", () => {
       const now = performance.now(), v = Math.abs(scrollY - ly) / Math.max(8, now - lt) * 1000;
-      ly = scrollY; lt = now; F.kick = Math.min(260, Math.max(F.kick, v * 0.35));
+      ly = scrollY; lt = now; F.kick = Math.min(150, Math.max(F.kick, v * 0.2));
     }, { passive: true });
     let last = 0;
     const loop = (now) => {
