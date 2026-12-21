@@ -1,5 +1,5 @@
 #!/bin/sh
-# LiquidLAMMPS launcher (installed as /usr/bin/liquidlammps).
+# γLAMMPS launcher (installed as /usr/bin/liquidlammps).
 #   liquidlammps            native window (GTK 4 + WebKitGTK) if available, else the browser
 #   liquidlammps --server   the web server only, on http://127.0.0.1:8000 (LAMMPS_ASSISTANT_PORT)
 #   liquidlammps --check    LAMMPS detection report

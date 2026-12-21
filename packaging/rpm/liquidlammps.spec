@@ -1,4 +1,4 @@
-# RPM for LiquidLAMMPS. Built by .github/workflows/release.yml in a Fedora container:
+# RPM for γLAMMPS (package name liquidlammps). Built by .github/workflows/release.yml in a Fedora container:
 #   rpmbuild -bb --define "app_version 0.1.0" --define "_sourcedir $PWD" packaging/rpm/liquidlammps.spec
 # The core is pure Python (standard library only), so the package is noarch.
 %global app_id io.github.saihardhikreddy.LiquidLAMMPS
@@ -8,7 +8,7 @@
 Name:           liquidlammps
 Version:        %{app_version}
 Release:        1%{?dist}
-Summary:        Local assistant that turns plain-English requests into validated LAMMPS liquid simulations
+Summary:        γLAMMPS: local assistant that turns plain-English requests into validated LAMMPS simulations
 License:        MIT
 URL:            https://github.com/saihardhikreddy/Lammps-AI
 Source0:        liquidlammps-%{version}.tar.gz
@@ -25,7 +25,7 @@ Recommends:     webkitgtk6.0
 Suggests:       lammps
 
 %description
-LiquidLAMMPS is a local-first assistant for liquid-state molecular dynamics with LAMMPS: validated
+γLAMMPS is a local-first assistant for molecular dynamics with LAMMPS: validated
 script generation for Lennard-Jones fluids, SPC/E water and molten metals, a 2D active-liquid model,
 live execution with streaming console, thermo and trajectory, transport properties computed by LAMMPS,
 and exports (zip, XYZ, extended XYZ). It needs a LAMMPS binary (lmp) to run simulations.

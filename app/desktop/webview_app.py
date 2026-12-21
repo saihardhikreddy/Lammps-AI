@@ -1,4 +1,4 @@
-"""LiquidLAMMPS for Windows: the web UI in a native window (Microsoft Edge WebView2, via pywebview).
+"""γLAMMPS for Windows: the web UI in a native window (Microsoft Edge WebView2, via pywebview).
 
 The UI's request handler runs on 127.0.0.1:<free port> in a daemon thread of this process, with its
 usual protections (Host/Origin checks for this port, the per-session token). Without WebView2 or
