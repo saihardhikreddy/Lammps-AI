@@ -21,6 +21,8 @@ Recommends:     python3-gobject
 Recommends:     gtk4
 Recommends:     libadwaita
 Recommends:     webkitgtk6.0
+# Browser mode (NVIDIA driver, or no WebKitGTK): the small window that keeps the app running until Quit
+Recommends:     python3-tkinter
 # LAMMPS is a separate program (GPL): install it from your distribution, conda-forge or source
 Suggests:       lammps
 
@@ -53,5 +55,9 @@ install -Dm644 packaging/io.github.saihardhikreddy.LammpsAssistant.svg %{buildro
 %{_datadir}/icons/hicolor/scalable/apps/%{app_id}.svg
 
 %changelog
+* Mon Dec 21 2026 Sai Hardhik Reddy <saihardhikreddy@gmail.com> - %{app_version}-1
+- Launcher: open in the browser when the NVIDIA driver is loaded (WebKitGTK crashes in libnvidia-eglcore);
+  liquidlammps --native and --browser choose explicitly.
+
 * Fri Dec 18 2026 Sai Hardhik Reddy <saihardhikreddy@gmail.com> - %{app_version}-1
 - Packaged build: generated starting states, box sizes, describe in words, run exports, grader check.
