@@ -1254,6 +1254,7 @@
       <a href="#d-security">Security</a>
       <a href="#d-limits">Limits</a>
       <a href="#d-faq">FAQ</a>
+      <a href="#d-license">License</a>
     </nav>
     <article class="doc" id="docBody">
       <p class="eyebrow">Documentation</p>
@@ -1435,6 +1436,20 @@ Simulate molten copper at 1450 K</div>
         <details><summary>Can it write scripts for other systems?</summary><p>With a language model switched on it can try, but those scripts are marked "Unverified script". Only the supported systems use validated templates.</p></details>
         <details><summary>Why NVE for diffusion and viscosity?</summary><p>A thermostat changes the very dynamics you are measuring. Equilibrating under NVT and measuring under NVE gives unbiased transport properties.</p></details>
         <details><summary>How do I run the tests?</summary><p><code>./run.sh test</code>, or <code>python3 -m unittest discover -s tests -p "test_*.py" -v</code>. With LAMMPS installed, the regression tests also run every template and check the physics.</p></details>
+      </section>
+
+      <section id="d-license">
+        <h2>License</h2>
+        <p>γLAMMPS is free software: you can redistribute it and/or modify it under the terms of the
+          <a href="https://www.gnu.org/licenses/gpl-3.0.html" target="_blank" rel="noopener">GNU General Public License</a>
+          as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+          version (<code>GPL-3.0-or-later</code>). It is distributed in the hope that it will be useful, but WITHOUT ANY
+          WARRANTY. Copyright © 2026 Sai Hardhik Reddy.</p>
+        <ul>
+          <li>The full text is in <code>LICENSE</code>, shipped with the app and with both installers.</li>
+          <li>LAMMPS is a separate GPL program that the app runs as <code>lmp</code>; it is not included.</li>
+          <li>Bundled third-party code keeps its own MIT license: Liquid Glass UI and the liquid-glass library.</li>
+        </ul>
       </section>
     </article>
   </div>

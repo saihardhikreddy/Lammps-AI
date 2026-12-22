@@ -41,7 +41,7 @@ VERSION = VSVersionInfo(
               StringStruct("FileDescription", "γLAMMPS - liquid simulations with LAMMPS"),
               StringStruct("FileVersion", _v),
               StringStruct("InternalName", "LiquidLAMMPS"),
-              StringStruct("LegalCopyright", "See LICENSE"),
+              StringStruct("LegalCopyright", "Copyright (C) 2026 Sai Hardhik Reddy. GPL-3.0-or-later, see LICENSE"),
               StringStruct("OriginalFilename", "LiquidLAMMPS.exe"),
               StringStruct("ProductName", "γLAMMPS"),
               StringStruct("ProductVersion", _v)])]),
