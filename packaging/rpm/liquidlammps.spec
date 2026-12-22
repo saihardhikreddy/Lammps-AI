@@ -9,7 +9,7 @@ Name:           liquidlammps
 Version:        %{app_version}
 Release:        1%{?dist}
 Summary:        γLAMMPS: local assistant that turns plain-English requests into validated LAMMPS simulations
-License:        MIT
+License:        GPL-3.0-or-later
 URL:            https://github.com/saihardhikreddy/Lammps-AI
 Source0:        liquidlammps-%{version}.tar.gz
 BuildArch:      noarch

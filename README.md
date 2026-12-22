@@ -385,7 +385,13 @@ source .venv/bin/activate
 ---
 
 ## 📄 License
-This project is open-source under the MIT License (see `LICENSE`).
+Copyright (C) 2026 Sai Hardhik Reddy.
+
+γLAMMPS is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version (SPDX: `GPL-3.0-or-later`). It is distributed in
+the hope that it will be useful, but WITHOUT ANY WARRANTY; see `LICENSE` for the full text.
+Bundled third-party code keeps its own license (`app/ui/static/lib/LICENSE`, MIT).
 
 - **LAMMPS** is GPL-licensed. The app runs it as a separate program (`lmp`) and does not link to or
   include it.
