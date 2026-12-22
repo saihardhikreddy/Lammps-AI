@@ -119,6 +119,6 @@ class TestGeneralWording(unittest.TestCase):
         for phrase in ("Tersoff", "Standard Metals", "12 (FCC)", "tensile"):
             self.assertNotIn(phrase, index)
         self.assertIn("Simulations that simply work.", index)
-        self.assertIn('<span class="liq">system</span>', index)
+        self.assertIn('<span class="liq" data-text="system">system</span>', index)
         for phrase in ("Describe a liquid", "Liquid simulations that", ">Active liquid<", "Supported liquids"):
             self.assertNotIn(phrase, index)

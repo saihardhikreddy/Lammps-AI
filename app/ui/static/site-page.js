@@ -192,9 +192,8 @@ document.addEventListener('pointermove',e=>{
   const r=g.getBoundingClientRect();g.style.setProperty('--mx',(e.clientX-r.left)+'px');g.style.setProperty('--my',(e.clientY-r.top)+'px');
 },{passive:true});
 
-/* ---------- Scroll progress + active nav ---------- */
-const prog=$('#prog'),navA=[...document.querySelectorAll('.links a:not([data-tab])')];
-addEventListener('scroll',()=>{const h=document.documentElement.scrollHeight-innerHeight;prog.style.transform=`scaleX(${h>0?scrollY/h:0})`},{passive:true});
+/* ---------- Active nav ---------- */
+const navA=[...document.querySelectorAll('.links a:not([data-tab])')];
 const secIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)navA.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
 navA.forEach(a=>{const s=document.querySelector(a.getAttribute('href'));if(s)secIO.observe(s)});
 

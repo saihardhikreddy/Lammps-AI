@@ -7,12 +7,21 @@ pywebview the UI opens in the default browser and a small window keeps the app r
 This is the entry point of the Windows .exe (packaging/windows/liquidlammps.spec); it also runs from
 a checkout: python -m app.desktop.webview_app
 """
+import os
+import shutil
+import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from http.server import ThreadingHTTPServer
+from pathlib import Path
 
 TITLE = "γLAMMPS"
+# Chromium-family browsers that open a page as its own app window (--app): no tabs or address bar,
+# the browser's GPU rendering. LIQUIDLAMMPS_BROWSER (a command or path) is tried first.
+APP_BROWSERS = ("helium", "google-chrome", "google-chrome-stable", "chromium", "chromium-browser",
+                "brave-browser", "microsoft-edge", "microsoft-edge-stable", "vivaldi")
 
 
 def start_server():
@@ -23,9 +32,46 @@ def start_server():
     return httpd, f"http://127.0.0.1:{httpd.server_address[1]}/"
 
 
-def browser_fallback(url: str, reason: str) -> None:
+def find_app_browser():
+    """The first Chromium-family browser on PATH, or None."""
+    names = [os.environ["LIQUIDLAMMPS_BROWSER"]] if os.environ.get("LIQUIDLAMMPS_BROWSER") else []
+    for name in names + list(APP_BROWSERS):
+        path = shutil.which(name)
+        if path:
+            return path
+    return None
+
+
+def app_window(url: str, reason: str) -> bool:
+    """The UI in a Chromium-family browser's app window; returns when that window is closed.
+
+    The window uses its own browser profile (~/.cache/liquidlammps), so it is a separate browser
+    process that ends with the window. If that profile is already open (γLAMMPS started twice), the
+    browser hands the window to the running copy and returns at once; the small Quit window then
+    keeps this server running. Returns False when no such browser is installed.
+    """
+    exe = find_app_browser()
+    if not exe:
+        return False
+    # a cache, not user data: a checkout keeps its data in its own folder, where this does not belong
+    profile = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "liquidlammps" / "app-window"
+    profile.mkdir(parents=True, exist_ok=True)
+    cmd = [exe, f"--app={url}", f"--user-data-dir={profile}", "--class=liquidlammps", "--name=liquidlammps",
+           "--no-first-run", "--no-default-browser-check", "--window-size=1440,920"]
+    started = time.monotonic()
+    try:
+        subprocess.run(cmd, stdin=subprocess.DEVNULL)
+    except OSError:
+        return False
+    if time.monotonic() - started < 5:   # handed to a browser already running this profile
+        browser_fallback(url, reason, open_browser=False)
+    return True
+
+
+def browser_fallback(url: str, reason: str, open_browser: bool = True) -> None:
     """Default browser plus a small Tk window: the server lives as long as this process."""
-    webbrowser.open(url)
+    if open_browser:
+        webbrowser.open(url)
     try:
         import tkinter as tk
     except ImportError:   # no Tk: keep serving until the console is closed
