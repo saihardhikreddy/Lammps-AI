@@ -56,7 +56,8 @@ class TestActiveLiquid2D(unittest.TestCase):
     def test_incomplete_trailing_frame_withheld_then_picked_up(self):
         full = active_liquid_frame(100, [(1.0, 2.0), (3.0, 4.0)]) + active_liquid_frame(200, [(1.1, 2.1), (3.1, 4.1)])
         cut = full.rindex("\n2 1 ")  # second frame missing its last atom line
-        self.dump.write_text(full[:cut + 1], encoding="utf-8", newline="\n")  # byte offsets assume LF, as LAMMPS writes
+        with open(self.dump, "w", encoding="utf-8", newline="\n") as fh:  # byte offsets assume LF, as LAMMPS writes
+            fh.write(full[:cut + 1])
         frames, off = parse_dump_frames(self.dump, 0, columns=("id", "x"))
         self.assertEqual([f["timestep"] for f in frames], [100])
         self.assertEqual(off, len(active_liquid_frame(100, [(1.0, 2.0), (3.0, 4.0)]).encode()))

@@ -475,7 +475,8 @@ def save_upload(filename: Any, text: Any, configs_dir: Optional[Path] = None) ->
     while (out_dir / name).exists() and (out_dir / name).read_text(encoding="utf-8", errors="replace") != body:
         k += 1
         name = base[:-5] + f"_{k}.data"
-    (out_dir / name).write_text(body, encoding="utf-8", newline="\n")
+    with open(out_dir / name, "w", encoding="utf-8", newline="\n") as fh:   # Path.write_text has no newline= before 3.10
+        fh.write(body)
     meta = {"name": name, "source": "uploaded by the user", "original_name": str(filename or ""),
             "notes": res["warnings"]}
     (out_dir / (name + ".json")).write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
