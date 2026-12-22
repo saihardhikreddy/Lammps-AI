@@ -288,3 +288,8 @@ html body .app-body .tracking-wider, html body .app-body .tracking-widest { lett
   div:has(> #btn-traj-expand) { flex: 0 0 auto; flex-wrap: nowrap; }
   div:has(> div > #btn-traj-expand) > div:first-child { flex: 1 1 auto; min-width: 0; }
 }
+
+/* Action buttons (Analyse and fix, Connect): the kit leaves a 29 px gap after the label for its
+   40 px arrow circle, so the label ran under the arrow ("Analyse and fix" lost its "fi"). Make the
+   gap wider than the circle; the kit still animates it for the pending and done labels. */
+.lg-host button:has(> span.absolute.right-0) > span.shrink-0[style*="width"] { min-width: 68px; }
