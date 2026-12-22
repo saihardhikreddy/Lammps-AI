@@ -190,7 +190,9 @@ class TestStdlibServer(unittest.TestCase):
             self.assertEqual(status, 200)
             data = json.loads(body)
             self.assertTrue(data["success"])
-            self.assertTrue(data["gemini_ready"])
+            # ready only when google-genai is importable too (this class mocks is_available to False)
+            self.assertTrue(router.gemini_client.is_configured())
+            self.assertEqual(data["gemini_ready"], router.gemini_client.is_available())
             written = tmp_env.read_text(encoding="utf-8")
             # Other settings survive; the key line is replaced, not duplicated
             self.assertIn("LAMMPS_ASSISTANT_PORT=8000", written)

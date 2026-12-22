@@ -1,6 +1,7 @@
-"""Incremental Trajectory Parser for LAMMPS dump.lammpstrj files."""
+"""Incremental, header-driven parser for LAMMPS dump (lammpstrj) files, 2D and 3D."""
+from array import array
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any, Tuple, Optional, Sequence
 
 
 class AtomRecord(list):
@@ -46,186 +47,213 @@ class AtomRecord(list):
         }
 
 
-def parse_dump_frames(file_path: Path, byte_offset: int = 0) -> Tuple[List[Dict[str, Any]], int]:
-    """Incrementally parses completed frames from a LAMMPS dump file.
 
-    Withholds incomplete frames that are still being written by LAMMPS or the MD engine.
+# Columns the 2D viewer needs from the active-liquid dump
+VIEWER_COLUMNS_2D = ("id", "x", "y", "vx", "vy", "mux", "muy", "c_lstress[1]", "c_lstress[2]", "c_lstress[4]",
+                     "f_f5[1]", "f_f5[2]", "c_peratom")
+FLAT_Z_EXTENT = 1.0  # a box thinner than this in z (e.g. -0.1..0.1) is a 2D system
 
-    Args:
-        file_path: Path to the dump.lammpstrj file.
-        byte_offset: Starting byte position to read from.
 
-    Returns:
-        A tuple of (frames, updated_byte_offset).
+class _Incomplete(Exception):
+    """The frame is still being written; withhold it."""
+
+
+def _position_columns(col_idx: Dict[str, int], box: List[List[float]], dims: int):
+    """For each axis: (column index, scale (lo, hi) or None). Wrapped > scaled > unwrapped > scaled unwrapped."""
+    out = []
+    for axis, name in enumerate(("x", "y", "z")[:dims]):
+        if name in col_idx:
+            out.append((col_idx[name], None))
+        elif name + "s" in col_idx and axis < len(box):
+            out.append((col_idx[name + "s"], (box[axis][0], box[axis][1])))
+        elif name + "u" in col_idx:
+            out.append((col_idx[name + "u"], None))
+        elif name + "su" in col_idx and axis < len(box):     # scaled and unwrapped
+            out.append((col_idx[name + "su"], (box[axis][0], box[axis][1])))
+        else:
+            out.append((None, None))
+    return out
+
+
+def _first(col_idx: Dict[str, int], names: Sequence[str]) -> Optional[int]:
+    for n in names:
+        if n in col_idx:
+            return col_idx[n]
+    return None
+
+
+def _read_frame(f, columns: Optional[Sequence[str]]) -> Dict[str, Any]:
+    """Read one frame after its 'ITEM: TIMESTEP' line. Raises _Incomplete at EOF or on a partial frame."""
+    def need():
+        line = f.readline()
+        if not line or not line.endswith("\n"):
+            raise _Incomplete()
+        return line
+
+    try:
+        timestep = int(need().strip())
+    except ValueError:
+        raise _Incomplete()
+    if not need().startswith("ITEM: NUMBER OF ATOMS"):
+        raise _Incomplete()
+    try:
+        natoms = int(need().strip())
+    except ValueError:
+        raise _Incomplete()
+    box_header = need()
+    if not box_header.startswith("ITEM: BOX BOUNDS"):
+        raise _Incomplete()
+    # LAMMPS writes three bound lines (2D included); accept two for hand-written 2D files
+    box: List[List[float]] = []
+    line = need()
+    while not line.startswith("ITEM:"):
+        parts = line.split()
+        try:
+            box.append([float(parts[0]), float(parts[1])])
+        except (ValueError, IndexError):
+            raise _Incomplete()
+        line = need()
+    if not line.startswith("ITEM: ATOMS") or len(box) not in (2, 3):
+        raise _Incomplete()
+    col_names = line.split()[2:] or ["id", "type", "x", "y", "z"]
+    col_idx = {name.lower(): i for i, name in enumerate(col_names)}
+
+    has_z = any(c in col_idx for c in ("z", "zs", "zu"))
+    z_extent = (box[2][1] - box[2][0]) if len(box) == 3 else 0.0
+    dimension = 3 if (has_z and z_extent >= FLAT_Z_EXTENT) else 2
+
+    rows: List[List[str]] = []
+    ncols = len(col_names)
+    for _ in range(natoms):
+        parts = need().split()
+        if len(parts) < ncols:
+            raise _Incomplete()
+        rows.append(parts)
+
+    frame: Dict[str, Any] = {
+        "timestep": timestep,
+        "natoms": natoms,
+        "box": box if len(box) == 3 else box + [[-0.5, 0.5]],
+        "dimension": dimension,
+        "columns_available": col_names,
+    }
+    try:
+        if columns is None:
+            frame.update(_legacy_atoms(rows, col_idx, box, has_z))
+        else:
+            fields: Dict[str, array] = {}
+            missing = []
+            for name in columns:
+                i = col_idx.get(name.lower())
+                if i is None:
+                    missing.append(name)
+                    continue
+                fields[name] = array("f", (float(r[i]) for r in rows))
+            # wrapped x/y requested but only scaled coordinates present: convert from the box
+            for axis, name in ((0, "x"), (1, "y")):
+                if name in missing and name + "s" in col_idx:
+                    lo, hi = box[axis]
+                    j = col_idx[name + "s"]
+                    fields[name] = array("f", (lo + float(r[j]) * (hi - lo) for r in rows))
+                    missing.remove(name)
+            frame["fields"] = fields
+            frame["missing_columns"] = missing
+    except ValueError:
+        raise _Incomplete()
+    return frame
+
+
+def _legacy_atoms(rows, col_idx, box, has_z) -> Dict[str, Any]:
+    """[id, type, x, y, z, ke, von_mises_stress] records (3D viewer and older callers). z = 0 in 2D."""
+    id_i = col_idx.get("id")
+    type_i = col_idx.get("type")
+    pos = _position_columns(col_idx, box, 3 if has_z else 2)
+    ke_i = _first(col_idx, ("c_atomke", "atomke", "ke", "c_ke", "ke/atom"))
+    st_i = _first(col_idx, ("v_vonmises", "vonmises", "stress", "v_stress", "c_atomstress"))
+    atoms = []
+    for n, r in enumerate(rows):
+        xyz = []
+        for i, scale in pos:
+            if i is None:
+                xyz.append(0.0)
+            elif scale:
+                xyz.append(scale[0] + float(r[i]) * (scale[1] - scale[0]))
+            else:
+                xyz.append(float(r[i]))
+        while len(xyz) < 3:
+            xyz.append(0.0)
+        atoms.append(AtomRecord([
+            int(r[id_i]) if id_i is not None else n + 1,
+            int(r[type_i]) if type_i is not None else 1,
+            xyz[0], xyz[1], xyz[2],
+            float(r[ke_i]) if ke_i is not None else None,
+            float(r[st_i]) if st_i is not None else None,
+        ]))
+    return {
+        "columns": ["id", "type", "x", "y", "z", "ke", "von_mises_stress"],
+        "has_ke": ke_i is not None,
+        "has_stress": st_i is not None,
+        "atoms": atoms,
+    }
+
+
+def parse_dump_frames(file_path: Path, byte_offset: int = 0,
+                      columns: Optional[Sequence[str]] = None) -> Tuple[List[Dict[str, Any]], int]:
+    """Incrementally parse complete frames from a LAMMPS dump file, starting at byte_offset.
+
+    Column names come from each frame's `ITEM: ATOMS ...` header; 2D dumps without z are supported.
+    A trailing frame that is still being written (fewer atom lines than `ITEM: NUMBER OF ATOMS`,
+    or a line without its newline) is withheld; the returned offset points at its start, so the
+    next call picks it up once complete.
+
+    columns=None returns legacy `atoms` records. With a column list, each frame instead carries
+    `fields` (name -> array('f'), Float32) for the requested columns that exist, plus
+    `missing_columns` for those that do not.
     """
     if not file_path.exists():
         return [], byte_offset
 
-    frames = []
-    current_offset = byte_offset
-
+    frames: List[Dict[str, Any]] = []
+    offset = byte_offset
     try:
-        with open(file_path, "r", encoding="utf-8", errors="replace") as f:
-            f.seek(current_offset)
+        with open(file_path, "rb") as fb:
+            fb.seek(byte_offset)
+            data = fb.read()
+    except OSError:
+        return [], byte_offset
 
-            frame_start_pos = current_offset
-            while True:
-                line = f.readline()
-                if not line:
-                    break
+    import io
+    f = io.StringIO(data.decode("utf-8", errors="replace"))
+    consumed_chars = 0
+    while True:
+        line = f.readline()
+        if not line or not line.endswith("\n"):
+            break
+        if not line.startswith("ITEM: TIMESTEP"):
+            consumed_chars = f.tell()
+            continue
+        try:
+            frame = _read_frame(f, columns)
+        except _Incomplete:
+            break
+        frames.append(frame)
+        consumed_chars = f.tell()
 
-                if line.startswith("ITEM: TIMESTEP"):
-                    frame_start_pos = f.tell() - len(line.encode("utf-8"))
+    # convert consumed characters back to bytes for the next incremental call
+    offset = byte_offset + len(f.getvalue()[:consumed_chars].encode("utf-8"))
+    return frames, offset
 
-                    # Read timestep
-                    ts_line = f.readline()
-                    if not ts_line:
-                        f.seek(frame_start_pos)
-                        break
-                    try:
-                        timestep = int(ts_line.strip())
-                    except ValueError:
-                        f.seek(frame_start_pos)
-                        break
 
-                    # ITEM: NUMBER OF ATOMS
-                    natoms_header = f.readline()
-                    if not natoms_header or not natoms_header.startswith("ITEM: NUMBER OF ATOMS"):
-                        f.seek(frame_start_pos)
-                        break
-                    natoms_line = f.readline()
-                    if not natoms_line:
-                        f.seek(frame_start_pos)
-                        break
-                    try:
-                        natoms = int(natoms_line.strip())
-                    except ValueError:
-                        f.seek(frame_start_pos)
-                        break
-
-                    # ITEM: BOX BOUNDS
-                    box_header = f.readline()
-                    if not box_header or not box_header.startswith("ITEM: BOX BOUNDS"):
-                        f.seek(frame_start_pos)
-                        break
-                    box = []
-                    box_complete = True
-                    for _ in range(3):
-                        bline = f.readline()
-                        if not bline:
-                            box_complete = False
-                            break
-                        parts = bline.strip().split()
-                        if len(parts) >= 2:
-                            try:
-                                box.append([float(parts[0]), float(parts[1])])
-                            except ValueError:
-                                box_complete = False
-                                break
-                        else:
-                            box_complete = False
-                            break
-                    if not box_complete or len(box) != 3:
-                        f.seek(frame_start_pos)
-                        break
-
-                    # ITEM: ATOMS id type x y z ...
-                    atoms_header = f.readline()
-                    if not atoms_header or not atoms_header.startswith("ITEM: ATOMS"):
-                        f.seek(frame_start_pos)
-                        break
-                    raw_col_names = atoms_header.strip().split()[2:]
-                    col_names = raw_col_names if raw_col_names else ["id", "type", "x", "y", "z"]
-
-                    # Map column names (case-insensitive) to column indices
-                    col_idx = {name.lower(): idx for idx, name in enumerate(col_names)}
-
-                    id_idx = col_idx.get("id", 0)
-                    type_idx = col_idx.get("type", 1)
-
-                    # Position columns. LAMMPS's default `dump atom` style writes scaled coordinates
-                    # (xs ys zs, 0..1 across the box); those are turned back into box units below,
-                    # or the viewer would draw every atom inside a unit cube.
-                    def position(axis, default):
-                        for name, scaled in ((axis, False), (axis + "u", False), (axis + "s", True), (axis + "su", True)):
-                            if name in col_idx:
-                                return col_idx[name], scaled
-                        return default, False
-
-                    (x_idx, x_scaled), (y_idx, y_scaled), (z_idx, z_scaled) = (
-                        position("x", 2), position("y", 3), position("z", 4))
-                    scaled_axes = ((0, x_scaled), (1, y_scaled), (2, z_scaled))
-
-                    # Kinetic energy column
-                    ke_idx = None
-                    for candidate in ("c_atomke", "atomke", "ke", "c_ke", "ke/atom"):
-                        if candidate in col_idx:
-                            ke_idx = col_idx[candidate]
-                            break
-
-                    # Von Mises stress column
-                    stress_idx = None
-                    for candidate in ("v_vonmises", "vonmises", "stress", "v_stress", "c_atomstress"):
-                        if candidate in col_idx:
-                            stress_idx = col_idx[candidate]
-                            break
-
-                    # Read all declared atoms
-                    atoms = []
-                    atoms_complete = True
-                    min_required_cols = max([i for i in (id_idx, type_idx, x_idx, y_idx, z_idx) if i is not None] + [0]) + 1
-                    for a_i in range(natoms):
-                        aline = f.readline()
-                        if not aline:
-                            atoms_complete = False
-                            break
-                        parts = aline.strip().split()
-                        if len(parts) < min_required_cols:
-                            atoms_complete = False
-                            break
-                        try:
-                            atom_id = int(parts[id_idx]) if id_idx < len(parts) else (a_i + 1)
-                            atom_type = int(parts[type_idx]) if type_idx < len(parts) else 1
-                            x = float(parts[x_idx]) if x_idx < len(parts) else 0.0
-                            y = float(parts[y_idx]) if y_idx < len(parts) else 0.0
-                            z = float(parts[z_idx]) if z_idx < len(parts) else 0.0
-
-                            ke_val = float(parts[ke_idx]) if (ke_idx is not None and ke_idx < len(parts)) else None
-                            stress_val = float(parts[stress_idx]) if (stress_idx is not None and stress_idx < len(parts)) else None
-
-                            xyz = [x, y, z]
-                            for axis, scaled in scaled_axes:
-                                if scaled:
-                                    lo, hi = box[axis]
-                                    xyz[axis] = lo + xyz[axis] * (hi - lo)
-                            atoms.append(AtomRecord([atom_id, atom_type, *xyz, ke_val, stress_val]))
-                        except (ValueError, IndexError):
-                            atoms_complete = False
-                            break
-
-                    if not atoms_complete or len(atoms) != natoms:
-                        # Withhold incomplete frame; seek back to frame start
-                        f.seek(frame_start_pos)
-                        break
-
-                    has_ke = any(a[5] is not None for a in atoms)
-                    has_stress = any(a[6] is not None for a in atoms)
-
-                    # Frame is fully validated
-                    frames.append({
-                        "timestep": timestep,
-                        "natoms": natoms,
-                        "box": box,
-                        "columns": ["id", "type", "x", "y", "z", "ke", "von_mises_stress"],
-                        "has_ke": has_ke,
-                        "has_stress": has_stress,
-                        "atoms": atoms
-                    })
-                    current_offset = f.tell()
-                    frame_start_pos = current_offset
-
-    except Exception:
-        pass
-
-    return frames, current_offset
-
+def frame_payload(frame: Dict[str, Any]) -> Dict[str, Any]:
+    """JSON-ready frame for the SSE stream: Float32 `fields` become little-endian base64 strings."""
+    if "fields" not in frame:
+        return frame
+    import base64
+    import sys
+    enc = {}
+    for name, arr in frame["fields"].items():
+        a = array("f", arr)
+        if sys.byteorder != "little":
+            a.byteswap()
+        enc[name] = base64.b64encode(a.tobytes()).decode("ascii")
+    return {**{k: v for k, v in frame.items() if k != "fields"}, "fields": enc, "fields_encoding": "float32-le-base64"}

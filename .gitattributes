@@ -1,0 +1,8 @@
+# Store and check out text with LF endings (the repo lives on an NTFS drive that
+# Windows tools also touch); never convert binary or LAMMPS data files.
+* text=auto eol=lf
+*.pdf binary
+*.png binary
+*.zip binary
+*.bundle binary
+app/assets/active_liquid/** -text

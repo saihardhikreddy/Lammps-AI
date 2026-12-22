@@ -5,6 +5,8 @@ import time
 import json
 import uuid
 import secrets
+import shutil
+import tempfile
 import urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from pathlib import Path
@@ -14,12 +16,21 @@ from app import config as app_config
 from app.config import HOST, PORT, GENERATED_DIR, RUNS_DIR
 from app.chatbot.router import ChatbotRouter
 from app.lammps.detector import detect_lammps
-from app.lammps.runner import SimulationRunner, get_run_state
-from app.lammps import param_scripts
+from app.lammps.runner import SimulationRunner, get_run_state, cancel_run, live_runs, TERMINAL_STATUSES, ACTIVE_LIQUID_REQUIRED_PACKAGES
+from app.lammps import active_liquid_params
+from app.lammps import active_liquid_config
+from app.lammps import run_files
+from app.generation import builder as script_builder
+from app.lammps import sweep as sweeps
+from app.lammps import accel
+from app.lammps.trajectory_parser import frame_payload
+from app.env_file import update_env_file  # noqa: F401  (re-exported for older imports)
+from app.lammps.active_liquid_script import build_app_script, add_rotational_noise, app_edit_lines, APP_SCRIPT_NAME
 
 # Core singletons
 router = ChatbotRouter()
 runner = SimulationRunner()
+sweep_manager = sweeps.SweepManager(runner)
 STATIC_DIR = Path(__file__).parent / "static"
 
 # Cryptographically secure CSRF session token minted on server startup
@@ -37,6 +48,25 @@ MIME_TYPES = {
     ".ico": "image/x-icon",
     ".txt": "text/plain; charset=utf-8",
 }
+
+
+class _NullWriter:
+    """Swallows the body of a HEAD response after the headers have gone out."""
+    def __init__(self, raw):
+        self._raw = raw
+
+    def write(self, data):
+        return len(data)
+
+    @property
+    def closed(self):
+        return self._raw.closed
+
+    def flush(self):
+        self._raw.flush()
+
+    def close(self):
+        self._raw.close()
 
 
 class LAMMPSRequestHandler(BaseHTTPRequestHandler):
@@ -100,6 +130,21 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
     # ── GET REQUESTS ─────────────────────────────────────────────────────────
 
+    def do_HEAD(self):
+        """Same status and headers as GET, no body (link checkers and preview tools send HEAD)."""
+        real = self.wfile
+        self._head_only = True
+        try:
+            self.do_GET()
+        finally:
+            self._head_only = False
+            self.wfile = real  # the connection may carry more requests (keep-alive)
+
+    def end_headers(self):
+        super().end_headers()
+        if getattr(self, "_head_only", False):
+            self.wfile = _NullWriter(self.wfile)
+
     def do_GET(self):
         if not self._validate_origin():
             self._send_error_json("Forbidden: Invalid Origin or Host", 403)
@@ -151,12 +196,62 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"tree": router.workspace_indexer.get_workspace_tree()})
             return
 
-        # 5b. Lecturer scripts with editable variable lines (Parameter Runs tab)
-        if path == "/api/param-scripts":
+        # 5b. LAMMPS connection and live runs, for the status indicator in the navigation bar
+        if path == "/api/lammps/status":
             if not self._has_valid_token():
                 self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
                 return
-            self._send_json({"scripts": param_scripts.list_scripts()})
+            self._send_json(lammps_status(refresh=qs.get("refresh", ["0"])[0] == "1"))
+            return
+
+        # 5c. Active-liquid mode: parameter schema, derived script and preflight
+        if path == "/api/active-liquid/schema":
+            if not self._has_valid_token():
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            self._handle_active_liquid_schema()
+            return
+
+        # 5d. Parameter sweep status (and CSV export)
+        if path == "/api/active-liquid/sweep":
+            if not self._has_valid_token():
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            sweep_id = qs.get("id", [""])[0]
+            sw = sweep_manager.get(sweep_id) if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", sweep_id or "") else None
+            if not sw:
+                self._send_error_json("Sweep not found", 404)
+                return
+            snap = sw.snapshot()
+            if qs.get("format", [""])[0] == "csv":
+                body = sweeps.results_csv(snap).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{sw.id}.csv"')
+                self._set_cors_headers()
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+            self._send_json(snap)
+            return
+
+        # 5d'. Generated-script builder form (Runner, Generated-script mode)
+        if path == "/api/generate/schema":
+            if not self._has_valid_token():
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            self._send_json({"fields": script_builder.FIELDS})
+            return
+
+        # 5e. Files of a run: list (JSON), one file, or an export (zip / XYZ / extended XYZ).
+        # The download links are plain navigations, so the token may come in the query string.
+        if path in ("/api/run/files", "/api/run/file", "/api/run/export"):
+            if not (self._has_valid_token() or
+                    secrets.compare_digest(str(qs.get("token", [""])[0]), SESSION_TOKEN)):
+                self._send_error_json("Forbidden: Invalid or missing CSRF session token", 403)
+                return
+            self._handle_run_files(path, qs)
             return
 
         # 6. Static Files
@@ -185,7 +280,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             self._send_error_json("Invalid Content-Length", 400)
             return
-        if length > 5_000_000:
+        # a user's data file can be large (50 000 discs is ~8 MB); every other body stays small
+        if length > (25_000_000 if path == "/api/active-liquid/config/upload" else 5_000_000):
             self._send_error_json("Request body too large", 413)
             return
         body_raw = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
@@ -206,10 +302,13 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         # 1. Chatbot Endpoint
         if path in ("/api/chat", "/chat"):
             user_prompt = data.get("message") or data.get("prompt") or data.get("input_text") or ""
+            conv = data.get("conversation_id")
+            if not isinstance(user_prompt, str) or (conv is not None and not isinstance(conv, str)):
+                self._send_error_json("message and conversation_id must be text", 400)
+                return
             if data.get("api_key"):
                 router.set_gemini_api_key(data["api_key"])
-            conv_id = data.get("conversation_id")
-            res = router.process_message(conv_id, user_prompt)
+            res = router.process_message(conv, user_prompt)
             self._send_json(res)
             return
 
@@ -218,9 +317,111 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._handle_post_run(data)
             return
 
-        # 2b. Parameter run of a lecturer script (validated values -> edited copy in the run folder)
-        if path == "/api/param-scripts/run":
-            self._handle_param_run(data)
+        # 2a. Which engine (CPU or GPU) a script would use, and why
+        if path == "/api/run/engine":
+            script = data.get("script", "")
+            requested = data.get("accelerator", "auto")
+            if not isinstance(script, str) or requested not in ("auto", "cpu", "gpu"):
+                self._send_error_json("script must be text and accelerator auto, cpu or gpu", 400)
+                return
+            try:
+                choice, readiness = accel.choose(requested, script)
+            except ValueError as e:
+                self._send_json({"choice": None, "error": str(e), "readiness": accel.gpu_readiness(script)})
+                return
+            self._send_json({"choice": choice, "readiness": readiness or accel.gpu_readiness(script),
+                             "estimated_atoms": accel.estimate_atoms(script)})
+            return
+
+        # 2c. Active-liquid mode (values validated server-side again in the runner)
+        if path == "/api/active-liquid/validate":
+            self._send_json(active_liquid_params.validate(data.get("params")))
+            return
+        if path == "/api/active-liquid/run":
+            self._handle_active_liquid_run(data)
+            return
+
+        # 2f'. Static validation of any script (the script doctor on the home page)
+        if path == "/api/validate":
+            script = data.get("script", "")
+            if not isinstance(script, str) or len(script) > 500_000:
+                self._send_error_json("script must be text (at most 500 kB)", 400)
+                return
+            result = router.validator.validate_static(script)
+            # The runner refuses these outright; say so here too, so the doctor matches the run
+            blocked = []
+            for n, raw in enumerate(script.splitlines(), 1):
+                code = raw.split("#", 1)[0]
+                if any(re.match(pat, code, re.IGNORECASE) for pat in SimulationRunner.FORBIDDEN_PATTERNS):
+                    blocked.append(f"Blocked command on line {n}: '{code.strip().split()[0]}' "
+                                   "(the runner refuses shell, python, system and quit).")
+            if blocked:
+                result["errors"] = blocked + list(result.get("errors", []))
+                result["valid"] = False
+                result["executable"] = False
+            self._send_json(result)
+            return
+
+        # 2g. Generated-script builder: words -> fields, fields -> validated template script
+        if path == "/api/generate/parse":
+            self._send_json(script_builder.parse_text(data.get("text")))
+            return
+        if path == "/api/generate/build":
+            res = script_builder.build(data.get("fields"), router.generator)
+            if res["ok"]:
+                res["validation"] = router.validator.validate_static(res["script"])
+            self._send_json(res, status=200 if res["ok"] else 400)
+            return
+
+        # 2f. Starting states: plain-words description -> parameters, preview, generate a data file
+        if path == "/api/active-liquid/config/parse":
+            self._send_json(active_liquid_config.parse_description(data.get("text")))
+            return
+        if path == "/api/active-liquid/config/resolve":
+            self._send_json(active_liquid_config.resolve(data.get("config")))
+            return
+        if path == "/api/active-liquid/config/generate":
+            try:
+                rec = active_liquid_config.generate(data.get("config"), app_config.CONFIGS_DIR)
+            except active_liquid_config.ConfigError as e:
+                self._send_json({"error": "Invalid starting state", "fields": e.errors}, status=400)
+                return
+            self._send_json({**rec, "choices": active_liquid_params.data_files()})
+            return
+
+        if path == "/api/active-liquid/config/upload":
+            try:
+                rec = active_liquid_config.save_upload(data.get("filename"), data.get("text"), app_config.CONFIGS_DIR)
+            except active_liquid_config.ConfigError as e:
+                self._send_json({"error": "This data file cannot be used", "fields": e.errors}, status=400)
+                return
+            self._send_json({**rec, "choices": active_liquid_params.data_files()})
+            return
+
+        # 2e. Parameter sweeps (grid of a_force x damp, run in parallel)
+        if path == "/api/active-liquid/sweep":
+            try:
+                sw = sweep_manager.start(data.get("params") or {}, data.get("a_force"), data.get("damp"),
+                                         data.get("parallel"))
+            except sweeps.SweepError as e:
+                self._send_json({"error": "Invalid sweep", "fields": e.errors}, status=400)
+                return
+            self._send_json({"sweep_id": sw.id, "total": len(sw.runs), "parallel": sw.parallel})
+            return
+        if path == "/api/active-liquid/sweep/cancel":
+            sweep_id = data.get("sweep_id")
+            ok = isinstance(sweep_id, str) and sweep_manager.cancel(sweep_id)
+            self._send_json({"success": bool(ok)}, status=200 if ok else 409)
+            return
+
+        # 2d. Cancel a running simulation
+        if path == "/api/run/cancel":
+            run_id = data.get("run_id")
+            if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id):
+                self._send_error_json("Invalid run_id format", 400)
+                return
+            res = cancel_run(run_id)
+            self._send_json(res, status=200 if res.get("success") else 409)
             return
 
         # 3. Dynamic Status
@@ -235,8 +436,12 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
         # 4. API Key Configuration
         if path == "/api/key/set":
-            key = data.get("api_key", "").strip()
+            key = data.get("api_key", "")
             model = data.get("model", "gemini-2.5-flash")
+            if not isinstance(key, str) or not isinstance(model, str):
+                self._send_error_json("api_key and model must be text", 400)
+                return
+            key = key.strip()
             if not key or len(key) < 10:
                 self._send_error_json("Invalid API key format", 400)
                 return
@@ -250,7 +455,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                 pass
             self._send_json({
                 "success": True,
-                "gemini_ready": True,
+                "gemini_ready": router.gemini_client.is_available(),
                 "model": router.gemini_client.model_name,
                 "message": f"Gemini API key updated with model {router.gemini_client.model_name}."
             })
@@ -259,6 +464,9 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
         # 5. Conversation Multi-turn History
         if path == "/api/history":
             conv_id = data.get("conversation_id")
+            if conv_id is not None and not isinstance(conv_id, str):
+                self._send_error_json("conversation_id must be text", 400)
+                return
             history = router.memory.get_conversation_history(conv_id) if conv_id else []
             self._send_json({"history": history})
             return
@@ -306,13 +514,15 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
 
     def _handle_get_status(self, refresh: bool = False):
         detection = detect_lammps(force_refresh=refresh)
-        gemini_active = router.gemini_client.is_configured()
+        gemini_active = router.gemini_client.is_available()   # key set AND google-genai importable
         local_active = router.local_llm.is_available()
 
         self._send_json({
             "framework": "Python Standard Library (ThreadingHTTPServer)",
             "lammps": detection,
             "gemini_ready": gemini_active,
+            "gemini_key_set": router.gemini_client.is_configured(),
+            "gemini_sdk_installed": router.gemini_client.sdk_installed(),
             "gemini_model": router.gemini_client.model_name,
             "llm_available": gemini_active or local_active,
             "llm_model": (f"Gemini ({router.gemini_client.model_name})" if gemini_active else (router.local_llm.model_name if local_active else None)),
@@ -323,7 +533,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "workspace_active": router.workspace_indexer.is_active(),
             "workspace_name": router.workspace_indexer.workspace_name,
             "workspace_files_count": len(router.workspace_indexer.files_indexed),
-            "status_text": detection["status_text"]
+            "status_text": detection["status_text"],
+            "gpu": {k: v for k, v in accel.gpu_backend().items() if k != "kk_styles"},
         })
 
     def _handle_preset(self, data: dict):
@@ -401,6 +612,11 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                     "box_size": [15.0, 15.0, 15.0]
                 }
 
+        accelerator = data.get("accelerator", "cpu")
+        if accelerator not in ("auto", "cpu", "gpu"):
+            self._send_error_json("accelerator must be auto, cpu or gpu", 400)
+            return
+
         # Start asynchronous execution in background worker thread
         conv_id = data.get("conversation_id", "default")
         exec_start = runner.run_script(
@@ -408,7 +624,8 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             run_id=run_id,
             visual_metadata=vis_meta,
             conversation_id=conv_id,
-            sync=False
+            sync=False,
+            accelerator=accelerator
         )
 
         if not exec_start.get("success", False):
@@ -421,40 +638,115 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "message": "Simulation started asynchronously. Stream output via /api/run/stream."
         })
 
-    def _handle_param_run(self, data: dict):
-        """Validate {file_id, params}, render the edited copy into a run folder, start the existing runner."""
-        file_id = data.get("file_id")
-        try:
-            prepared = param_scripts.prepare(file_id if isinstance(file_id, str) else "", data.get("params") or {})
-        except KeyError:
-            self._send_error_json(f"Unknown parameter script: {file_id}", 404)
-            return
-        except param_scripts.ParamError as e:
-            self._send_json({"error": "Invalid parameter values", "fields": e.errors}, status=400)
-            return
-        if data.get("dry_run"):
-            self._send_json({"file_id": file_id, "script": prepared["text"],
-                             "changed_lines": prepared["changed_lines"], "viewer": prepared["viewer"]})
-            return
+    def _handle_active_liquid_schema(self):
+        original = (active_liquid_params.ASSETS_DIR / active_liquid_params.ORIGINAL_SCRIPT).read_text(encoding="utf-8")
+        app_text = build_app_script(original)
+        # every reference script, with and without the opt-in edits, for the read-only view
+        scripts = {}
+        for name in active_liquid_params.SCRIPTS:
+            orig = active_liquid_params.original_script_text({"script": name})
+            variants = {}
+            for rot in (False, True):
+                for dt in (False, True):
+                    text = active_liquid_params.derive_script(orig, {"script": name, "rot_noise": rot,
+                                                                     "timestep": 0.001 if dt else None})
+                    variants[f"{int(rot)}{int(dt)}"] = {"script": text, "edited_lines": app_edit_lines(orig, text)}
+            scripts[name] = {**active_liquid_params.SCRIPTS[name], "variants": variants}
+        pre = runner.active_liquid_preflight()
+        self._send_json({
+            "schema": active_liquid_params.schema(),
+            "config_schema": active_liquid_config.SCHEMA,
+            "demo": active_liquid_params.DEMO_VALUES,
+            "script_name": APP_SCRIPT_NAME,
+            "script": app_text,
+            "edited_lines": app_edit_lines(original, app_text),
+            # the same script with the optional rotational-noise edits, for the read-only view
+            "script_rot_noise": add_rotational_noise(app_text),
+            "edited_lines_rot_noise": app_edit_lines(original, add_rotational_noise(app_text)),
+            "preflight": {"ok": pre["ok"], "error": pre.get("error"), "missing_packages": pre.get("missing_packages", [])},
+            "timestep": active_liquid_params.TIMESTEP,
+            "scripts": scripts,
+            "frame_warning": active_liquid_params.FRAME_WARNING,
+            "max_step_displacement": active_liquid_params.MAX_STEP_DISPLACEMENT,
+            "gpu": accel.gpu_readiness(app_text),
+            "sweep": {"cpu_count": sweeps.CPU_COUNT, "default_parallel": sweeps.DEFAULT_PARALLEL,
+                      "max_runs": sweeps.MAX_SWEEP_RUNS, "max_values_per_axis": sweeps.MAX_VALUES_PER_AXIS},
+        })
 
-        run_id = f"param_{int(time.time())}_{uuid.uuid4().hex[:6]}"
-        work_dir = (RUNS_DIR / run_id).resolve()
-        if not work_dir.is_relative_to(RUNS_DIR.resolve()):
-            self._send_error_json("Path traversal detected", 400)
+    def _send_file(self, file_path: Path, download_name: str, content_type: str):
+        size = file_path.stat().st_size
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Disposition", f'attachment; filename="{download_name}"')
+        self._set_cors_headers()
+        self.send_header("Content-Length", str(size))
+        self.end_headers()
+        with open(file_path, "rb") as f:
+            shutil.copyfileobj(f, self.wfile, 1 << 20)
+
+    def _handle_run_files(self, path: str, qs: dict):
+        run_id = qs.get("run_id", [""])[0]
+        work_dir, err = runner._resolve_work_dir(run_id)
+        if err or not work_dir.is_dir():
+            self._send_error_json(err or "Run not found", 404 if not err else 400)
             return
-        script_path = param_scripts.stage_run_folder(prepared, work_dir)
-        vis_meta = {
-            "system": prepared["meta"]["title"],
-            "types": {"1": {"name": "disc", "color": "#38bdf8", "radius": 1.1}},
-            "box_size": [48.35, 48.35, 0.2],
-        }
-        exec_start = runner.run_script(script_path=script_path, run_id=run_id, visual_metadata=vis_meta,
-                                       conversation_id="param-runs", sync=False)
-        if not exec_start.get("success", False):
-            self._send_error_json(exec_start.get("error", "Execution failed to initialize"), 400)
+        state = get_run_state(run_id)
+        running = bool(state) and state.get("status") not in TERMINAL_STATUSES
+        if path == "/api/run/files":
+            self._send_json({"run_id": run_id, "running": running, "files": run_files.list_files(work_dir),
+                             "formats": list(run_files.EXPORT_FORMATS)})
             return
-        self._send_json({"run_id": run_id, "status": "running", "changed_lines": prepared["changed_lines"],
-                         "viewer": prepared["viewer"],
+        if running:
+            self._send_error_json("The run is still going; download its files when it has finished.", 409)
+            return
+        if path == "/api/run/file":
+            f = run_files.safe_file(work_dir, qs.get("name", [""])[0])
+            if f is None:
+                self._send_error_json("No such file in this run", 404)
+                return
+            ctype = "application/json" if f.suffix == ".json" else "text/plain; charset=utf-8"
+            self._send_file(f, f.name, ctype)
+            return
+        fmt = qs.get("format", [""])[0]
+        if fmt not in run_files.EXPORT_FORMATS:
+            self._send_error_json("format must be one of " + ", ".join(run_files.EXPORT_FORMATS), 400)
+            return
+        if fmt == "zip":
+            tmp = run_files.zip_run(work_dir)
+            try:
+                self._send_file(tmp, run_files.export_name(work_dir, "zip"), "application/zip")
+            finally:
+                tmp.unlink(missing_ok=True)
+            return
+        dump_name = qs.get("name", [""])[0] or run_files.find_dump(work_dir)
+        dump = run_files.safe_file(work_dir, dump_name or "")
+        if dump is None or not run_files.is_dump(dump.name):
+            self._send_error_json("This run has no dump file to export", 404)
+            return
+        with tempfile.NamedTemporaryFile("w", suffix="." + fmt, delete=False, encoding="utf-8") as out:
+            frames = run_files.write_xyz(dump, out, extended=(fmt == "extxyz"))
+        tmp = Path(out.name)
+        try:
+            if frames == 0:
+                self._send_error_json("The dump has no complete frame to export", 422)
+                return
+            self._send_file(tmp, run_files.export_name(work_dir, fmt, dump.name), "chemical/x-xyz")
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    def _handle_active_liquid_run(self, data: dict):
+        params = data.get("params")
+        checked = active_liquid_params.validate(params)
+        if not checked["ok"]:
+            self._send_json({"error": "Invalid parameter values", "fields": checked["errors"]}, status=400)
+            return
+        res = runner.run_active_liquid(params, conversation_id="active_liquid", sync=False)
+        if not res.get("success"):
+            self._send_json({"error": res.get("error", "Run failed to start"), "fields": res.get("fields", {}),
+                             "missing_packages": res.get("missing_packages", [])}, status=400)
+            return
+        self._send_json({"run_id": res["run_id"], "status": "running", "warnings": checked["warnings"],
+                         "estimates": checked["estimates"],
                          "message": "Simulation started. Stream output via /api/run/stream."})
 
     def _handle_run_stream(self, qs: dict):
@@ -525,7 +817,13 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             "is_synthetic": state["is_synthetic"],
             "units": units,
             "available_fields": avail,
-            "visual_metadata": state.get("visual_metadata", {})
+            "visual_metadata": state.get("visual_metadata", {}),
+            "mode": state.get("mode", "generated"),
+            "accelerator": state.get("accelerator", "cpu"),
+            "gpu_readiness": state.get("gpu_readiness"),
+            "params": state.get("params"),
+            "total_steps": state.get("total_steps"),
+            "estimates": state.get("estimates"),
         })
 
         # 2. Streaming Loop
@@ -549,12 +847,12 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                 frames = state.get("frames", [])
                 if frame_idx < len(frames):
                     for fr in frames[frame_idx:]:
-                        send_sse("frame", fr)
+                        send_sse("frame", frame_payload(fr))
                     frame_idx = len(frames)
 
                 # Terminal status check
                 status = state.get("status")
-                if status in ("completed", "error", "timeout"):
+                if status in TERMINAL_STATUSES:
                     # Flush any final lines or frames
                     stdout_lines = state.get("stdout_lines", [])
                     if log_idx < len(stdout_lines):
@@ -563,7 +861,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                     frames = state.get("frames", [])
                     if frame_idx < len(frames):
                         for fr in frames[frame_idx:]:
-                            send_sse("frame", fr)
+                            send_sse("frame", frame_payload(fr))
 
                     render_res = state.get("render_result") or {}
                     render_avail = bool(render_res.get("available"))
@@ -573,6 +871,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
                         "status": status,
                         "engine": state.get("engine"),
                         "is_synthetic": state.get("is_synthetic", False),
+                        "accelerator": state.get("accelerator", "cpu"),
                         "runtime_seconds": state.get("runtime_seconds", 0.0),
                         "error": state.get("error"),
                         "thermo": state.get("thermo"),
@@ -630,6 +929,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             body = content.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-cache")   # revalidate, so an update shows without a hard reload
             self._set_cors_headers()
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
@@ -650,6 +950,7 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             content_bytes = target_file.read_bytes()
             self.send_response(200)
             self.send_header("Content-Type", content_type)
+            self.send_header("Cache-Control", "no-cache")
             self._set_cors_headers()
             self.send_header("Content-Length", str(len(content_bytes)))
             self.end_headers()
@@ -658,19 +959,29 @@ class LAMMPSRequestHandler(BaseHTTPRequestHandler):
             self._send_error_json(f"Error reading file: {str(e)}", 500)
 
 
-def update_env_file(env_path: Path, updates: Dict[str, str]) -> None:
-    """Set KEY=VALUE pairs in a .env file, keeping every other line intact."""
-    lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
-    remaining = dict(updates)
-    out = []
-    for line in lines:
-        key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else None
-        if key in remaining:
-            out.append(f"{key}={remaining.pop(key)}")
-        else:
-            out.append(line)
-    out.extend(f"{k}={v}" for k, v in remaining.items())
-    env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+def lammps_status(refresh: bool = False) -> Dict[str, Any]:
+    """Is LAMMPS installed, which version, are the active-liquid packages there, and what is running."""
+    det = detect_lammps(force_refresh=refresh)
+    exe = det.get("executable") or ""
+    packages = sorted({p.upper() for p in det.get("packages") or []})
+    required = {p: p in packages for p in ACTIVE_LIQUID_REQUIRED_PACKAGES}
+    builtin_only = runner.custom_executable == "builtin"
+    return {
+        "lammps": {
+            "detected": bool(det.get("detected") and exe),
+            "executable": exe or None,
+            "name": Path(exe.split(":", 1)[-1]).name if exe else None,
+            "version": det.get("version") if exe else None,
+            "version_short": (m.group(1) if exe and (m := re.search(r"(\d{1,2} \w{3} \d{4}(?: - Update \d+)?)",
+                                                                       det.get("version") or "")) else None),
+            "package_count": len(packages),
+            "required_packages": required,
+            "active_liquid_ready": bool(exe) and all(required.values()) and not builtin_only,
+            "builtin_engine_selected": builtin_only,
+        },
+        "runs": live_runs(),
+        "checked_at": time.time(),
+    }
 
 
 def start_server(host: str = HOST, port: int = PORT):

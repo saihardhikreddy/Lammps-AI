@@ -67,3 +67,6 @@ Thumbs.db
 data/memory.db
 *.zip
 .venv/
+
+# The liquid-glass library shipped with the UI (not a Python build folder)
+!app/ui/static/lib/

@@ -20,6 +20,7 @@ from app.generation.templates import (
 from app.knowledge.retriever import LocalKnowledgeRetriever
 from app.lammps.validator import ScriptValidator, is_escaping_path
 from app.lammps.detector import parse_installed_packages
+from app.lammps.runner import SimulationRunner
 
 
 def production_fix(script: str) -> str:
@@ -204,9 +205,13 @@ class TestRunnerSafety(unittest.TestCase):
 
     def test_timeout_kills_a_hung_process(self):
         import app.lammps.runner as runner_mod
-        fake = self.tmp / "fake_lmp"
-        fake.write_text("#!/bin/sh\necho started\nsleep 60\n", encoding="utf-8")
-        fake.chmod(0o755)
+        if os.name == "nt":   # a batch file stands in for lmp.exe; ping waits ~60 s
+            fake = self.tmp / "fake_lmp.cmd"
+            fake.write_text("@echo started\r\n@ping -n 60 127.0.0.1 >nul\r\n", encoding="utf-8")
+        else:
+            fake = self.tmp / "fake_lmp"
+            fake.write_text("#!/bin/sh\necho started\nsleep 60\n", encoding="utf-8")
+            fake.chmod(0o755)
         script = self.tmp / "x.in"
         script.write_text("units lj\nrun 10\n", encoding="utf-8")
         original = runner_mod.EXECUTION_TIMEOUT_SECONDS
@@ -323,8 +328,12 @@ class TestTemplatesRunInRealLAMMPS(unittest.TestCase):
     def run_lammps(self, script: str):
         d = Path(tempfile.mkdtemp())
         (d / "in.run").write_text(script, encoding="utf-8")
+        env = os.environ.copy()
+        pot_dir = SimulationRunner()._find_potentials_dir(_find_lmp())
+        if pot_dir:
+            env["LAMMPS_POTENTIALS"] = str(pot_dir)
         proc = subprocess.run([_find_lmp(), "-in", "in.run", "-screen", "none", "-log", "log.lammps"],
-                              cwd=d, capture_output=True, text=True, timeout=600)
+                              cwd=d, capture_output=True, text=True, timeout=600, env=env)
         log = (d / "log.lammps").read_text(encoding="utf-8", errors="replace")
         self.assertEqual(proc.returncode, 0, [l for l in log.splitlines() if "ERROR" in l])
         self.assertNotIn("ERROR", log)
@@ -347,6 +356,9 @@ class TestTemplatesRunInRealLAMMPS(unittest.TestCase):
         shutil.rmtree(d)
 
     def test_aluminum_actually_melts(self):
+        pot_dir = SimulationRunner()._find_potentials_dir(_find_lmp())
+        if not (pot_dir and (pot_dir / "Al_zhou.eam.alloy").exists()):
+            self.skipTest("Al_zhou.eam.alloy not found (set LAMMPS_POTENTIALS to the LAMMPS potentials folder)")
         d, log = self.run_lammps(template_molten_metal(
             nsteps=1000, eq_steps=1000, t_stop=1100, t_melt=933.47, compute_msd=True, ensemble="NVE"))
         msd = [float(l.split()[1]) for l in (d / "molten_msd.out").read_text().splitlines()
@@ -362,9 +374,9 @@ class TestTemplatesRunInRealLAMMPS(unittest.TestCase):
         shutil.rmtree(d)
 
     def test_nickel_and_iron_potentials_load(self):
-        pots = os.environ.get("LAMMPS_POTENTIALS", "")
+        pots = SimulationRunner()._find_potentials_dir(_find_lmp())
         if not pots or not Path(pots, "Ni_u3.eam").exists():
-            self.skipTest("LAMMPS_POTENTIALS with Ni_u3.eam not available")
+            self.skipTest("Ni_u3.eam not found (set LAMMPS_POTENTIALS to the LAMMPS potentials folder)")
         for kwargs in [
             dict(material="Nickel", element="Ni", lattice_a=3.52, mass=58.69, pot_file="Ni_u3.eam",
                  pair_style="eam", t_stop=1900, t_melt=1728),

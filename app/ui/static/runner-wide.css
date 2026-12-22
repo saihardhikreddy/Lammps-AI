@@ -1,0 +1,53 @@
+/* Runner in landscape: on wide screens the page uses the width instead of one tall column.
+   The run form lays its fields out in two columns beside the estimates, thermo and script; the
+   console and the thermo chart sit side by side. Narrow windows keep the stacked layout. */
+
+/* wider page than the other tabs; the header lines up with it */
+#tab-runner .app-head > .wrap, #tab-runner .wrap.app-body { max-width: 1680px; }
+
+/* the long notes at the top read as notes, not as the content */
+#tab-runner .liq-intro, #tab-runner #liq-engine-note {
+  max-width: 120ch; font-size: 12.5px; line-height: 1.6; color: var(--dim) !important;
+}
+#tab-runner .liq-intro code { color: var(--mute); font-size: 12px; }
+
+/* form fields: labels, input, then help that stays quiet until the field is in use */
+#liq-fields .liq-help {
+  color: var(--dim) !important; line-height: 1.5;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+#liq-fields .liq-default { display: none; }
+#liq-fields .liq-field:focus-within .liq-help, #liq-fields .liq-field:hover .liq-help { -webkit-line-clamp: unset; color: var(--mute) !important; }
+#liq-fields .liq-field:focus-within .liq-default { display: block; }
+#liq-fields [id^="liq-e-"]:empty, #liq-fields [id^="liq-i-"]:empty { display: none; }
+
+@media (min-width: 1280px) {
+  #liq-main { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) !important; gap: 36px !important; }
+  #liq-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; align-items: start; }
+  #liq-fields > * { margin: 0 !important; }
+  /* switches and the script choice (its note is long) take the full row */
+  #liq-fields .liq-field[data-type="bool"], #liq-fields #liq-w-script { grid-column: 1 / -1; }
+  #liq-script { max-height: 420px !important; }
+  #gen-fields, #liq-state-fields { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+}
+
+/* the console and the thermo chart side by side; the trajectory keeps the full width below */
+@media (min-width: 1440px) {
+  #runner-stack { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; align-items: stretch; }
+  #runner-stack > * { grid-column: 1 / -1; margin: 0 !important; }
+  #runner-stack > #runner-terminal-card { grid-column: 1; display: flex; flex-direction: column; }
+  #runner-stack > #runner-terminal-card > pre { flex: 1 1 auto; }
+  #runner-stack > #runner-thermo-card { grid-column: 2; }
+  #runner-stack > #runner-trajectory-card, #runner-stack > #runner-ovito-card { order: 1; }
+}
+
+/* 3D viewer: the same wide page; a narrow controls column and a large view */
+#tab-visualizer .app-head > .wrap, #tab-visualizer .wrap.app-body { max-width: 1680px; }
+@media (min-width: 1024px) {
+  #tab-visualizer .app-body > .grid-2 { grid-template-columns: minmax(340px, 410px) minmax(0, 1fr); align-items: start; }
+  #vis-dump-canvas, #vis-dump-canvas-2d { height: min(680px, calc(100vh - 260px)); min-height: 460px; }
+}
+/* the dump player: play, frame slider, frame and step, colour */
+#vis-dump-player { flex-wrap: wrap; row-gap: 8px; }
+#vis-dump-player > div:has(> .lg-range), #vis-dump-player > div:has(> #vis-dump-scrub) { flex: 1 1 200px; }
+#vis-dump-player .lg-select-compact { width: 11rem !important; }

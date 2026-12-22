@@ -1,5 +1,8 @@
 """Local LAMMPS Execution Engine with Sandboxing, Trajectory Streaming, and Built-in Physics Engine."""
+import hashlib
 import subprocess
+
+from app.proc import NO_WINDOW
 import threading
 import time
 import os
@@ -8,22 +11,32 @@ import re
 import math
 import random
 from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 
 from app.config import RUNS_DIR, EXECUTION_TIMEOUT_SECONDS
 from app.lammps.detector import detect_lammps
-from app.lammps.trajectory_parser import parse_dump_frames, AtomRecord
+from app.lammps.trajectory_parser import parse_dump_frames, AtomRecord, VIEWER_COLUMNS_2D
 from app.lammps.ovito_renderer import render_final_frame
 from app.lammps.parser import ThermoParser
 from app.chatbot.memory import ConversationMemory
-from app.lammps.validator import is_escaping_path
+from app.lammps.validator import is_escaping_path, ScriptValidator
+from app.lammps import active_liquid_params
+from app.lammps import accel
+from app.lammps.active_liquid_script import build_app_script, add_rotational_noise, APP_SCRIPT_NAME
 
 SYNTHETIC_ENGINE_NAME = "Local MD Physics Engine (100% Offline)"
 MAX_RETAINED_RUNS = 20
+TERMINAL_STATUSES = ("completed", "error", "timeout", "cancelled")
+CANCEL_GRACE_SECONDS = 5.0
+ACTIVE_LIQUID_MODE = "active_liquid"
+ACTIVE_LIQUID_REQUIRED_PACKAGES = ("DIPOLE", "BROWNIAN")
+NO_BINARY_ERROR = "The active-liquid script requires a real LAMMPS binary."
 
 # Global registry for active and completed runs
 _run_states: Dict[str, Dict[str, Any]] = {}
 _run_states_lock = threading.Lock()
+# Live LAMMPS processes by run_id (kept out of _run_states so state snapshots stay plain data)
+_procs: Dict[str, subprocess.Popen] = {}
 
 
 def thermostat_temps(line: str) -> Optional[tuple]:
@@ -47,7 +60,7 @@ def _kill_process_tree(proc: subprocess.Popen) -> None:
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)],
-                           capture_output=True, timeout=10)
+                           capture_output=True, timeout=10, creationflags=NO_WINDOW)
         else:
             import signal
             os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
@@ -62,7 +75,7 @@ def _kill_process_tree(proc: subprocess.Popen) -> None:
 def _evict_old_runs_locked(keep: int = MAX_RETAINED_RUNS) -> None:
     """Drop the oldest finished runs (and their buffered frames) beyond `keep`. Caller holds the lock."""
     finished = [(st.get("start_time", 0.0), rid) for rid, st in _run_states.items()
-                if st.get("status") in ("completed", "error", "timeout")]
+                if st.get("status") in TERMINAL_STATUSES]
     excess = len(_run_states) - keep
     for _, rid in sorted(finished)[:max(0, excess)]:
         _run_states.pop(rid, None)
@@ -80,6 +93,116 @@ def get_run_state(run_id: str) -> Optional[Dict[str, Any]]:
             "stdout_lines": list(state.get("stdout_lines", [])),
             "frames": list(state.get("frames", []))
         }
+
+
+_THERMO_ROW = re.compile(r"^\s*\d+(\s+[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?){2,}\s*$")
+
+
+def _run_progress(mode: str, lines: List[str]) -> Dict[str, Any]:
+    """Stage and latest step of a run, read from its console lines."""
+    step = None
+    for line in reversed(lines):
+        if _THERMO_ROW.match(line):
+            step = int(line.split()[0])
+            break
+    verlet = sum(1 for l in lines if l.startswith("Setting up Verlet run"))
+    if mode == ACTIVE_LIQUID_MODE:
+        if verlet == 0:
+            stage = "Minimize" if any(l.startswith("Setting up cg") for l in lines) else "Starting"
+        else:
+            stage = "Equilibration" if verlet == 1 else "Production"
+    else:
+        stage = "Running" if verlet or step is not None else "Starting"
+    return {"stage": stage, "step": step}
+
+
+def live_runs() -> List[Dict[str, Any]]:
+    """Runs that have not finished yet, with stage, step and elapsed time (for the status indicator)."""
+    with _run_states_lock:
+        snap = [(rid, st.get("mode", "generated"), st.get("engine"), st.get("is_synthetic"), st.get("start_time"),
+                 st.get("total_steps"), list(st.get("stdout_lines", [])), len(st.get("frames", [])))
+                for rid, st in _run_states.items() if st.get("status") not in TERMINAL_STATUSES]
+    out = []
+    now = time.time()
+    for rid, mode, engine, synthetic, started, total, lines, frames in snap:
+        prog = _run_progress(mode, lines)
+        pct = None
+        if total and prog["step"] is not None:
+            pct = max(0.0, min(100.0, 100.0 * prog["step"] / total))
+        out.append({"run_id": rid, "mode": mode, "engine": engine, "is_synthetic": bool(synthetic),
+                    "elapsed_seconds": round(now - (started or now), 1), "stage": prog["stage"],
+                    "step": prog["step"], "total_steps": total, "percent": pct, "frames": frames})
+    return sorted(out, key=lambda r: -r["elapsed_seconds"])
+
+
+def cancel_run(run_id: str, grace_seconds: float = CANCEL_GRACE_SECONDS) -> Dict[str, Any]:
+    """Terminate a running LAMMPS process, kill it if it is still alive after grace_seconds."""
+    with _run_states_lock:
+        state = _run_states.get(run_id)
+        proc = _procs.get(run_id)
+        if state is None:
+            return {"success": False, "error": "Run not found."}
+        if state.get("status") in TERMINAL_STATUSES:
+            return {"success": False, "error": f"Run already {state['status']}.", "status": state["status"]}
+        state["cancel_requested"] = True
+    if proc is None:
+        return {"success": False, "error": "Run has no cancellable process."}
+    try:
+        if os.name == "nt":
+            proc.terminate()
+        else:
+            import signal
+            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except Exception:
+        pass
+    try:
+        proc.wait(timeout=grace_seconds)
+    except subprocess.TimeoutExpired:
+        _kill_process_tree(proc)
+    with _run_states_lock:
+        if run_id in _run_states:
+            _run_states[run_id]["status"] = "cancelled"
+            _run_states[run_id]["error"] = "Run cancelled by the user."
+    return {"success": True, "status": "cancelled"}
+
+
+def drop_pair_coeffs(text: str) -> str:
+    """Copy of a data file without its Pair Coeffs section.
+
+    LAMMPS write_data adds `Pair Coeffs # lj/cut`; read_data then needs a pair_style first, which the
+    active-liquid script defines only afterwards ("Must define pair_style before Pair Coeffs"). The
+    script sets `pair_coeff * *` itself, so the section has no effect on the run.
+    """
+    out, skipping = [], False
+    for line in text.split("\n"):
+        head = line.split("#", 1)[0].strip()
+        if head and not head[0].isdigit() and head[0] not in "+-.":
+            skipping = head.split() == ["Pair", "Coeffs"]
+        if not skipping:
+            out.append(line)
+    return "\n".join(out)
+
+
+def zero_z_data_copy(text: str) -> str:
+    """Copy of a 2D data file with the z coordinate of every Atoms line set to 0.
+
+    LAMMPS since 2023 refuses 2D data files whose atoms have z != 0 ("Read_data atom z coord is
+    non-zero for 2d simulation"); mips.ss.1000.2026 has z = -0.1 for every disc. In 2D with
+    enforce2d all discs share one z, so the value has no effect on the dynamics. Only the z token
+    (5th column: id type x y z ...) of lines in the Atoms section is rewritten.
+    """
+    out = []
+    section = None
+    for line in text.split("\n"):
+        head = line.split("#", 1)[0].strip()
+        if head and not head[0].isdigit() and not head[0] in "+-.":
+            section = head.split()[0]
+        elif section == "Atoms" and head:
+            m = re.match(r"^(\s*(?:\S+\s+){4})(\S+)(.*)$", line, re.DOTALL)
+            if m and float(m.group(2)) != 0.0:
+                line = m.group(1) + "0.0" + m.group(3)
+        out.append(line)
+    return "\n".join(out)
 
 
 class SimulationRunner:
@@ -103,6 +226,32 @@ class SimulationRunner:
         detection = detect_lammps(self.custom_executable)
         return detection.get("executable")
 
+    _wsl_pot_cache: Dict[str, Optional[str]] = {}
+
+    @classmethod
+    def _wsl_potentials_dir(cls, wsl_bin: str) -> Optional[str]:
+        """The potentials folder inside WSL for this lmp (LAMMPS_POTENTIALS is not passed through wsl.exe)."""
+        if wsl_bin in cls._wsl_pot_cache:
+            return cls._wsl_pot_cache[wsl_bin]
+        probe = (
+            'b=$(command -v "$1" || echo "$1"); '
+            'r=$(readlink -f "$b" 2>/dev/null || echo "$b"); '
+            'w=$(sed -n "s/^exec \\([^ ]*\\) .*/\\1/p" "$r" 2>/dev/null | head -n1); '
+            'for d in "$LAMMPS_POTENTIALS" "${w%/bin/*}/share/lammps/potentials" "${r%/bin/*}/share/lammps/potentials" '
+            '"$CONDA_PREFIX/share/lammps/potentials" /usr/share/lammps/potentials /usr/local/share/lammps/potentials; do '
+            '[ -n "$d" ] && [ -d "$d" ] && { echo "$d"; exit 0; }; done'
+        )
+        found = None
+        try:
+            out = subprocess.run(["wsl", "-d", "Ubuntu", "--exec", "sh", "-c", probe, "sh", wsl_bin],
+                                 capture_output=True, text=True, timeout=15, creationflags=NO_WINDOW)
+            line = (out.stdout or "").strip().splitlines()
+            found = line[0].strip() if line and line[0].startswith("/") else None
+        except Exception:
+            found = None
+        cls._wsl_pot_cache[wsl_bin] = found
+        return found
+
     def _find_potentials_dir(self, lmp_exe: str) -> Optional[Path]:
         """Finds the installed Potentials directory relative to LAMMPS executable."""
         exe_path = Path(lmp_exe)
@@ -115,8 +264,28 @@ class SimulationRunner:
             exe_path.parent / "Potentials",
             exe_path.parent.parent / "share" / "lammps" / "potentials",  # Linux / conda / pip
             exe_path.parent / "share" / "lammps" / "potentials",
-            Path("/usr/share/lammps/potentials"),
         ])
+        # lmp is often a symlink (e.g. ~/.local/bin/lmp -> <env>/bin/lmp): check the real install too
+        real = exe_path.resolve() if exe_path.exists() else exe_path
+        if real != exe_path:
+            candidates.extend([real.parent.parent / "share" / "lammps" / "potentials",
+                               real.parent / "share" / "lammps" / "potentials"])
+        if os.environ.get("CONDA_PREFIX"):
+            candidates.append(Path(os.environ["CONDA_PREFIX"]) / "share" / "lammps" / "potentials")
+        candidates.append(Path("/usr/share/lammps/potentials"))
+        # pip-installed LAMMPS ("pip install lammps") ships the potentials inside the package; the
+        # desktop launcher does not set LAMMPS_POTENTIALS, so look in this Python and in user venvs
+        try:
+            import importlib.util
+            spec = importlib.util.find_spec("lammps")
+            if spec and spec.origin:
+                candidates.append(Path(spec.origin).parent / "share" / "lammps" / "potentials")
+        except (ImportError, ValueError):
+            pass
+        for pattern in (".venvs/*/lib/python3*/site-packages/lammps/share/lammps/potentials",
+                        ".venv/lib/python3*/site-packages/lammps/share/lammps/potentials",
+                        ".local/lib/python3*/site-packages/lammps/share/lammps/potentials"):
+            candidates.extend(sorted(Path.home().glob(pattern)))
         for c in candidates:
             if c.exists() and c.is_dir():
                 return c
@@ -149,9 +318,14 @@ class SimulationRunner:
         run_id: str,
         visual_metadata: Optional[Dict[str, Any]] = None,
         conversation_id: str = "default",
-        sync: bool = False
+        sync: bool = False,
+        accelerator: str = "cpu"
     ) -> Dict[str, Any]:
-        """Validates and executes a LAMMPS input script asynchronously or synchronously."""
+        """Validates and executes a LAMMPS input script asynchronously or synchronously.
+
+        accelerator: "cpu" (default), "gpu" (KOKKOS/CUDA build, see app/lammps/accel.py) or "auto"
+        (GPU only when every per-step style has a GPU version and the system is large enough).
+        """
         # 1. Security validation: run_id regex
         if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id):
             return {
@@ -230,11 +404,39 @@ class SimulationRunner:
         if has_stress:
             avail.append("von_mises_stress")
 
-        # Initialize run state in registry
+        launch = None
+        accel_info: Dict[str, Any] = {"accelerator": "cpu"}
+        if accelerator != "cpu" and self.custom_executable != "builtin":
+            try:
+                choice, readiness = accel.choose(accelerator, script_text)
+            except ValueError as e:
+                return {"success": False, "error": str(e), "stdout": "", "stderr": str(e), "log_file": None,
+                        "runtime_seconds": 0.0}
+            accel_info = {"accelerator": choice, "requested": accelerator,
+                          "gpu_readiness": {k: readiness.get(k) for k in ("recommended", "reason", "cpu_per_step",
+                                                                           "cpu_output_only", "estimated_atoms",
+                                                                           "auto_note", "gpu_name")}}
+            if choice == "gpu":
+                backend = accel.gpu_backend()
+                launch = {"mode": "generated", "executable": backend["executable"], "write_in_run": True,
+                          "lmp_args": ["-in", "in.run", "-log", "log.lammps", *accel.KOKKOS_GPU_ARGS],
+                          "engine_label": f"Local Binary ({Path(backend['executable']).name}, GPU: KOKKOS/CUDA"
+                                          f"{', ' + backend['gpu_name'].split(',')[0] if backend.get('gpu_name') else ''})"}
+
+        return self._launch(run_id, work_dir, script_path, script_text, units_val, avail,
+                            visual_metadata, conversation_id, sync, launch=launch, extra_state=accel_info)
+
+    def _launch(self, run_id: str, work_dir: Path, script_path: Path, script_text: str, units_val: str,
+                avail: List[str], visual_metadata: Optional[Dict[str, Any]], conversation_id: str, sync: bool,
+                launch: Optional[Dict[str, Any]] = None, extra_state: Optional[Dict[str, Any]] = None
+                ) -> Dict[str, Any]:
+        """Register the run state and start the worker thread (shared by every run mode)."""
+        dump_name = (launch or {}).get("dump_name", "dump.lammpstrj")
         with _run_states_lock:
             _evict_old_runs_locked()
             _run_states[run_id] = {
                 "run_id": run_id,
+                "mode": (launch or {}).get("mode", "generated"),
                 "status": "running",
                 "engine": "Initializing...",
                 "is_synthetic": False,
@@ -244,7 +446,7 @@ class SimulationRunner:
                 "work_dir": str(work_dir),
                 "script_path": str(script_path),
                 "log_file": str(work_dir / "log.lammps"),
-                "dump_file": str(work_dir / "dump.lammpstrj"),
+                "dump_file": str(work_dir / dump_name),
                 "render_file": str(work_dir / "render.png"),
                 "render_result": None,
                 "stdout_lines": [],
@@ -256,12 +458,14 @@ class SimulationRunner:
                 "thermo": None,
                 "visual_metadata": visual_metadata or {},
                 "start_time": time.time(),
-                "conversation_id": conversation_id
+                "conversation_id": conversation_id,
+                "cancel_requested": False,
+                **(extra_state or {})
             }
 
         worker_thread = threading.Thread(
             target=self._execute_worker,
-            args=(script_path, script_text, run_id, work_dir, visual_metadata, conversation_id),
+            args=(script_path, script_text, run_id, work_dir, visual_metadata, conversation_id, launch),
             daemon=True
         )
         worker_thread.start()
@@ -276,6 +480,7 @@ class SimulationRunner:
                     "status": st.get("status"),
                     "engine": st.get("engine"),
                     "is_synthetic": st.get("is_synthetic"),
+                    "accelerator": st.get("accelerator", "cpu"),
                     "returncode": st.get("returncode", 0),
                     "stdout": "\n".join(st.get("stdout_lines", [])),
                     "stderr": st.get("error") or "",
@@ -294,6 +499,105 @@ class SimulationRunner:
             "work_dir": str(work_dir)
         }
 
+    def _resolve_work_dir(self, run_id: str):
+        """(work_dir, None) for a valid run_id inside RUNS_DIR, else (None, error message)."""
+        if not isinstance(run_id, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", run_id):
+            return None, "Security restriction: Invalid run_id format."
+        runs_dir_resolved = RUNS_DIR.resolve()
+        runs_dir_resolved.mkdir(parents=True, exist_ok=True)
+        work_dir = (RUNS_DIR / run_id).resolve()
+        if not work_dir.is_relative_to(runs_dir_resolved):
+            return None, "Security restriction: Invalid run_id path traversal."
+        return work_dir, None
+
+    def active_liquid_preflight(self) -> Dict[str, Any]:
+        """Binary + package check for the active-liquid script, from the cached `lmp -h`. Never synthetic."""
+        if self.custom_executable == "builtin":
+            return {"ok": False, "error": NO_BINARY_ERROR}
+        det = detect_lammps(self.custom_executable)
+        exe = det.get("executable")
+        if not exe:
+            return {"ok": False, "error": NO_BINARY_ERROR}
+        installed = {p.upper() for p in det.get("packages") or []}
+        missing = [p for p in ACTIVE_LIQUID_REQUIRED_PACKAGES if p not in installed]
+        if missing:
+            return {"ok": False, "executable": exe, "missing_packages": missing,
+                    "error": (f"The installed LAMMPS ({Path(exe.split(':', 1)[-1]).name}) lacks the "
+                              f"{' and '.join(missing)} package{'s' if len(missing) > 1 else ''}, which the "
+                              f"active-liquid script needs (atom_style dipole, fix propel/self). Install or build "
+                              f"LAMMPS with {', '.join(missing)} enabled.")}
+        return {"ok": True, "executable": exe}
+
+    def run_active_liquid(self, params: Dict[str, Any], run_id: Optional[str] = None,
+                     conversation_id: str = "active_liquid", sync: bool = False,
+                     stream_frames: bool = True, render: bool = True) -> Dict[str, Any]:
+        """Run mode active_liquid: validated params -> sandbox -> real LAMMPS only."""
+        checked = active_liquid_params.validate(params)
+        if not checked["ok"]:
+            return {"success": False, "error": "Invalid parameter values", "fields": checked["errors"]}
+        values = checked["values"]
+
+        run_id = run_id or f"active_liquid_{int(time.time())}_{random.getrandbits(24):06x}"
+        work_dir, err = self._resolve_work_dir(run_id)
+        if err:
+            return {"success": False, "error": err}
+
+        pre = self.active_liquid_preflight()
+        if not pre["ok"]:
+            return {"success": False, "error": pre["error"], "missing_packages": pre.get("missing_packages", [])}
+
+        assets = active_liquid_params.ASSETS_DIR
+        original = active_liquid_params.original_script_text(values)
+        # opt-in edits (rotational noise, timestep) change the dynamics; without them only output control
+        app_text = active_liquid_params.derive_script(original, values)
+
+        # Sandbox: helper lists unchanged, data file as a z = 0 run copy, derived script
+        work_dir.mkdir(parents=True, exist_ok=True)
+        for name in active_liquid_params.HELPER_FILES:
+            shutil.copy2(assets / name, work_dir / name)
+        data_src = active_liquid_params.data_path(values["input"])
+        data_text = data_src.read_text(encoding="utf-8")
+        data_copy = zero_z_data_copy(drop_pair_coeffs(data_text))
+        data_name = values["input"] + ".z0" if data_copy != data_text else values["input"]
+        (work_dir / data_name).write_text(data_copy, encoding="utf-8")
+        script_path = work_dir / APP_SCRIPT_NAME
+        script_path.write_text(app_text, encoding="utf-8")
+
+        cmd = active_liquid_params.build_command(pre["executable"], values, input_name=data_name)
+        var_values = {cmd[i + 1]: cmd[i + 2] for i, a in enumerate(cmd) if a == "-var"}
+        check = ScriptValidator().validate_active_liquid_script(
+            app_text, allowed_inputs={data_name, *active_liquid_params.HELPER_FILES}, variables=var_values)
+        if not check["valid"]:
+            return {"success": False, "error": "Active-liquid script failed the security scan: " + "; ".join(check["errors"])}
+
+        script_sha = hashlib.sha256(app_text.encode("utf-8")).hexdigest()
+        (work_dir / "params.json").write_text(active_liquid_params.params_record(values, script_sha, {
+            "original_sha256": hashlib.sha256(original.encode("utf-8")).hexdigest(),
+            "model": ("reference model" + (" + optional rotational noise" if values.get("rot_noise") else "")
+                      + (f" + timestep {values['timestep']:g}" if values.get("timestep") else "")
+                      + (" (dynamics changed)" if values.get("rot_noise") or values.get("timestep")
+                         else " (dynamics unchanged)")),
+            "input_asset": values["input"], "input_run_copy": data_name,
+            "input_info": active_liquid_params.data_info(values["input"]),
+            "input_run_copy_note": ("z coordinate set to 0 (2D; LAMMPS rejects non-zero z in 2D data files)"
+                                    " and any Pair Coeffs section left out (the script sets pair_coeff itself)"
+                                    if data_name != values["input"] else "unchanged copy"),
+            "command": cmd[1:], "estimates": checked["estimates"]}) + "\n", encoding="utf-8")
+
+        launch = {"mode": ACTIVE_LIQUID_MODE, "executable": pre["executable"], "lmp_args": cmd[1:],
+                  "dump_name": active_liquid_params.DUMP_FILE, "no_synthetic": True, "columns": VIEWER_COLUMNS_2D,
+                  "stream_frames": stream_frames, "render": render}
+        extra = {"params": values, "estimates": checked["estimates"], "warnings": checked["warnings"],
+                 "total_steps": checked["estimates"].get("total_steps")}
+        res = self._launch(run_id, work_dir, script_path, app_text, "lj", ["element"],
+                           {"system": ("Active liquid (reference model + rotational noise)" if values.get("rot_noise")
+                                       else "Active liquid (reference model)"),
+                            "types": {"1": {"name": "disc", "color": "#38bdf8", "radius": 0.5}},
+                            "dimension": 2},
+                           conversation_id, sync, launch=launch, extra_state=extra)
+        res.setdefault("warnings", checked["warnings"])
+        return res
+
     def _execute_worker(
         self,
         script_path: Path,
@@ -301,23 +605,33 @@ class SimulationRunner:
         run_id: str,
         work_dir: Path,
         visual_metadata: Optional[Dict[str, Any]],
-        conversation_id: str
+        conversation_id: str,
+        launch: Optional[Dict[str, Any]] = None
     ):
-        """Worker thread executing the real binary or built-in engine."""
+        """Worker thread executing the real binary or built-in engine.
+
+        launch (active-liquid mode): {"executable", "lmp_args", "dump_name", "no_synthetic"}; the script
+        and its inputs are already in work_dir and the synthetic engine is never used.
+        """
         start_time = time.time()
         log_file = work_dir / "log.lammps"
-        dump_file = work_dir / "dump.lammpstrj"
+        dump_file = work_dir / (launch or {}).get("dump_name", "dump.lammpstrj")
         render_file = work_dir / "render.png"
 
         units_match = re.search(r"^\s*units\s+([a-zA-Z0-9_]+)", script_text, re.MULTILINE | re.IGNORECASE)
         units = units_match.group(1).lower() if units_match else None
 
-        executable = self._get_executable()
+        executable = launch["executable"] if launch else self._get_executable()
+        lmp_args = launch["lmp_args"] if launch else ["-in", "in.run", "-log", "log.lammps"]
+        dump_columns = (launch or {}).get("columns")  # None: legacy atom records
+        stream_frames = (launch or {}).get("stream_frames", True)  # sweeps skip in-memory frames
+        do_render = (launch or {}).get("render", True)
 
         if executable:
             is_wsl = executable.startswith("wsl:")
             wsl_bin = executable.split(":", 1)[1].replace("\x00", "").strip() if is_wsl else executable
-            engine_name = f"WSL2 Ubuntu ({Path(wsl_bin).name})" if is_wsl else f"Local Binary ({Path(executable).name})"
+            engine_name = f"WSL2 Ubuntu ({Path(wsl_bin).name})" if is_wsl else \
+                (launch or {}).get("engine_label") or f"Local Binary ({Path(executable).name})"
 
             # Native LAMMPS executable available
             with _run_states_lock:
@@ -325,8 +639,9 @@ class SimulationRunner:
                     _run_states[run_id]["engine"] = engine_name
                     _run_states[run_id]["is_synthetic"] = False
 
-            work_script = work_dir / "in.run"
-            work_script.write_text(script_text.replace("\r\n", "\n"), encoding="utf-8")
+            if not launch or launch.get("write_in_run"):
+                work_script = work_dir / "in.run"
+                work_script.write_text(script_text.replace("\r\n", "\n"), encoding="utf-8")
 
             if is_wsl:
                 # Ensure the Windows drive is mounted in WSL
@@ -336,7 +651,8 @@ class SimulationRunner:
                         subprocess.run(
                             ["wsl", "-d", "Ubuntu", "-u", "root", "--cd", "~", "bash", "-c", f"mkdir -p /mnt/{drive_letter} && mount -t drvfs {drive_letter.upper()}: /mnt/{drive_letter} 2>/dev/null || true"],
                             capture_output=True,
-                            timeout=5
+                            timeout=5,
+                            creationflags=NO_WINDOW
                         )
                     except Exception:
                         pass
@@ -346,18 +662,27 @@ class SimulationRunner:
                     posix_sub = posix_sub.split(":", 1)[1]
                 wsl_work_dir = f"/mnt/{drive_letter}{posix_sub}"
 
-                cmd = ["wsl", "-d", "Ubuntu", "--cd", wsl_work_dir, wsl_bin, "-in", "in.run", "-log", "log.lammps"]
+                cmd = ["wsl", "-d", "Ubuntu", "--cd", wsl_work_dir, wsl_bin, *lmp_args]
+                # EAM / Tersoff files: LAMMPS inside WSL looks in LAMMPS_POTENTIALS, which wsl.exe does not pass on
+                if re.search(r"^\s*pair_coeff\b.*\.(eam|alloy|fs|tersoff|sw|meam|adp|bop|table)\b",
+                             script_text, re.MULTILINE):
+                    wsl_pot = self._wsl_potentials_dir(wsl_bin)
+                    if wsl_pot:
+                        cmd = ["wsl", "-d", "Ubuntu", "--cd", wsl_work_dir, "env",
+                               f"LAMMPS_POTENTIALS={wsl_pot}", wsl_bin, *lmp_args]
                 proc_cwd = None
                 env = None
             else:
-                potentials_dir = self._find_potentials_dir(executable)
+                # the GPU build ships no potentials: fall back to the CPU install's folder
+                potentials_dir = self._find_potentials_dir(executable) or \
+                    self._find_potentials_dir(self._get_executable() or executable)
                 self._auto_link_potentials(script_text, work_dir, potentials_dir)
 
                 env = os.environ.copy()
                 if potentials_dir:
                     env["LAMMPS_POTENTIALS"] = str(potentials_dir.resolve())
 
-                cmd = [executable, "-in", "in.run", "-log", "log.lammps"]
+                cmd = [executable, *lmp_args]
                 proc_cwd = str(work_dir)
 
             try:
@@ -371,8 +696,10 @@ class SimulationRunner:
                     bufsize=1,
                     # own process group, so a timeout can kill LAMMPS together with any children
                     start_new_session=(os.name != "nt"),
-                    creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0)
+                    creationflags=(subprocess.CREATE_NEW_PROCESS_GROUP | NO_WINDOW if os.name == "nt" else 0)
                 )
+                with _run_states_lock:
+                    _procs[run_id] = proc
 
                 # Watchdog: readline() blocks, so the timeout must be enforced from another thread
                 timed_out = threading.Event()
@@ -399,10 +726,10 @@ class SimulationRunner:
                                 _run_states[run_id]["stdout_lines"].append(cleaned)
 
                     # Check for new trajectory frames
-                    if dump_file.exists():
+                    if stream_frames and dump_file.exists():
                         with _run_states_lock:
                             last_off = _run_states[run_id]["last_dump_offset"] if run_id in _run_states else 0
-                        new_frames, new_off = parse_dump_frames(dump_file, last_off)
+                        new_frames, new_off = parse_dump_frames(dump_file, last_off, columns=dump_columns)
                         if new_frames:
                             with _run_states_lock:
                                 if run_id in _run_states:
@@ -417,15 +744,18 @@ class SimulationRunner:
                     pass
                 ret_code = proc.wait(timeout=30)
                 watchdog.cancel()
+                with _run_states_lock:
+                    _procs.pop(run_id, None)
+                    cancelled = bool(_run_states.get(run_id, {}).get("cancel_requested"))
                 elapsed = time.time() - start_time
                 if timed_out.is_set():
                     raise subprocess.TimeoutExpired(cmd, EXECUTION_TIMEOUT_SECONDS)
 
                 # Parse any remaining trajectory frames
-                if dump_file.exists():
+                if stream_frames and dump_file.exists():
                     with _run_states_lock:
                         last_off = _run_states[run_id]["last_dump_offset"] if run_id in _run_states else 0
-                    new_frames, new_off = parse_dump_frames(dump_file, last_off)
+                    new_frames, new_off = parse_dump_frames(dump_file, last_off, columns=dump_columns)
                     if new_frames:
                         with _run_states_lock:
                             if run_id in _run_states:
@@ -436,7 +766,10 @@ class SimulationRunner:
                 thermo_data = self.thermo_parser.parse_log(log_file) if log_file.exists() else {}
 
                 # OVITO rendering
-                render_res = render_final_frame(dump_file, render_file, units=units) if dump_file.exists() else {"available": False, "reason": "No dump file"}
+                if not do_render:
+                    render_res = {"available": False, "reason": "Rendering skipped for this run (parameter sweep)."}
+                else:
+                    render_res = render_final_frame(dump_file, render_file, units=units) if dump_file.exists() else {"available": False, "reason": "No dump file"}
 
                 # Check for errors
                 with _run_states_lock:
@@ -451,10 +784,13 @@ class SimulationRunner:
                     if not err_msg:
                         err_msg = f"Process exited with code {ret_code}."
 
+                status = "cancelled" if cancelled else ("error" if has_error else "completed")
+                if cancelled:
+                    err_msg = "Run cancelled by the user."
                 with _run_states_lock:
                     if run_id in _run_states:
                         _run_states[run_id].update({
-                            "status": "error" if has_error else "completed",
+                            "status": status,
                             "returncode": ret_code,
                             "error": err_msg,
                             "runtime_seconds": round(elapsed, 3),
@@ -478,6 +814,7 @@ class SimulationRunner:
             except subprocess.TimeoutExpired:
                 _kill_process_tree(proc)
                 with _run_states_lock:
+                    _procs.pop(run_id, None)
                     if run_id in _run_states:
                         _run_states[run_id].update({
                             "status": "timeout",
@@ -487,6 +824,7 @@ class SimulationRunner:
                         })
             except Exception as e:
                 with _run_states_lock:
+                    _procs.pop(run_id, None)
                     if run_id in _run_states:
                         _run_states[run_id].update({
                             "status": "error",
@@ -495,6 +833,11 @@ class SimulationRunner:
                             "runtime_seconds": round(time.time() - start_time, 3)
                         })
 
+        elif launch and launch.get("no_synthetic"):
+            # Never reached through run_active_liquid (it checks first); kept as a hard stop
+            with _run_states_lock:
+                if run_id in _run_states:
+                    _run_states[run_id].update({"status": "error", "returncode": -1, "error": NO_BINARY_ERROR})
         else:
             # Built-in MD Physics Engine (100% Offline fallback)
             self._run_builtin_md_engine(

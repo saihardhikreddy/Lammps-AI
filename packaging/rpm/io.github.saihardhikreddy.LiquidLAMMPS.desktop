@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=γLAMMPS
+GenericName=Molecular dynamics assistant
+Comment=Describe a system, run a validated LAMMPS simulation and watch it live
+Exec=liquidlammps
+Icon=io.github.saihardhikreddy.LiquidLAMMPS
+Terminal=false
+Categories=Science;Physics;Education;
+Keywords=LAMMPS;molecular dynamics;simulation;MD;gamma;
+StartupWMClass=liquidlammps

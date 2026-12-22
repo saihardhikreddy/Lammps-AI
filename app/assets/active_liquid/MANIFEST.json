@@ -1,0 +1,35 @@
+{
+  "description": "The reference active-liquid LAMMPS files, byte for byte. Used unmodified; the app derives run copies inside each run sandbox and never writes here. original_name is the file name as received.",
+  "files": {
+    "in.activeliquid": {
+      "sha256": "0ac5125ab8da0b1cf2a740cc197878d9d9b2c7469af42124428fd0a197b07202",
+      "size": 3889,
+      "original_name": "in.activeliquid"
+    },
+    "mips.ss.1000.2026": {
+      "sha256": "b511045fe3776a2ce3bb33e5723c1e187ba601958b9b161fb3b346b56a99aaee",
+      "size": 172395,
+      "original_name": "mips.ss.1000.2026"
+    },
+    "xlog.dt": {
+      "sha256": "35efcc30c7f7fca9d931ddf97f21bd92688ec7513eba7029b5fcfe06b81f6aa7",
+      "size": 3081,
+      "original_name": "xlog.dt"
+    },
+    "xl2": {
+      "sha256": "35efcc30c7f7fca9d931ddf97f21bd92688ec7513eba7029b5fcfe06b81f6aa7",
+      "size": 3081,
+      "original_name": "xl2"
+    },
+    "in.activeliquid.long": {
+      "sha256": "279bdba4a57eb2b42aa393833c64f1681a5989514c552c4792817fc9f436597c",
+      "size": 2428,
+      "original_name": "in (1).activeliquid"
+    },
+    "input.file": {
+      "sha256": "907bb37c006456ebf8e22eb94f3fa814f72f45ad02131e1c07d1643f4ea59ff3",
+      "size": 13924698,
+      "original_name": "input (1).file"
+    }
+  }
+}

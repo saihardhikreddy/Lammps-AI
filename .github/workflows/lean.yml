@@ -1,0 +1,25 @@
+# Checks the formal proofs of the app's maths (lean/) on every push and pull request:
+# `lake build` fails if any proof breaks, and tests/test_lean_constants.py fails if the Lean
+# constants or formulas no longer match the Python code.
+name: Lean proofs
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  proofs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the proofs (Mathlib from its cache)
+        uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: lean
+          use-mathlib-cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lean constants match the app
+        run: python -m unittest -v tests.test_lean_constants

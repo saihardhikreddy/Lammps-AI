@@ -13,7 +13,8 @@ Every template follows the same liquid protocol:
 Every analysis block (RDF, MSD, Green-Kubo) is written so LAMMPS itself reports the
 result in the thermo output; nothing is inferred after the fact.
 """
-from typing import Optional, Dict, Tuple
+import math
+from typing import Optional, Dict, Sequence, Tuple, Union
 
 # Integrators that thermostat or barostat the system during production.
 THERMOSTATTED_ENSEMBLES = {"NVT", "NPT", "LANGEVIN"}
@@ -34,6 +35,19 @@ _GK_UNITS: Dict[str, Tuple[float, float, str]] = {
 
 # Diffusion coefficient units reported by the MSD slope in each unit system.
 MSD_D_UNITS = {"lj": "sigma^2/tau", "real": "A^2/fs", "metal": "A^2/ps"}
+
+
+def cell_counts(n_cells: Union[int, Sequence[int]]) -> Tuple[int, int, int]:
+    """Lattice repetitions per axis: one int (cubic box) or (nx, ny, nz)."""
+    if isinstance(n_cells, int):
+        return (n_cells, n_cells, n_cells)
+    nx, ny, nz = (int(n) for n in n_cells)
+    return (nx, ny, nz)
+
+
+def _region(n_cells: Union[int, Sequence[int]]) -> str:
+    nx, ny, nz = cell_counts(n_cells)
+    return f"region          box block 0 {nx} 0 {ny} 0 {nz}"
 
 
 def gk_window(units: str) -> Tuple[int, int]:
@@ -145,9 +159,9 @@ def template_lj_fluid(
     compute_rdf: bool = False,
     compute_msd: bool = False,
     compute_viscosity: bool = False,
-    n_cells: int = 6
+    n_cells: Union[int, Sequence[int]] = 6
 ) -> str:
-    """3D Lennard-Jones liquid in reduced units (4 * n_cells^3 atoms)."""
+    """3D Lennard-Jones liquid in reduced units (4 * nx * ny * nz atoms)."""
     df = dump_freq if dump_freq else max(10, nsteps // 50)
     is_npt = ensemble.upper() == "NPT"
     eq_steps = max(1000, (eq_steps // 1000) * 1000)
@@ -160,14 +174,15 @@ def template_lj_fluid(
         compute_rdf, compute_msd, compute_viscosity, "1 1", "",
         pressure_expr="${P_eq}" if is_npt else None)
 
-    return f"""# 3D Lennard-Jones Liquid ({4 * n_cells ** 3} atoms)
+    nx, ny, nz = cell_counts(n_cells)
+    return f"""# 3D Lennard-Jones Liquid ({4 * nx * ny * nz} atoms)
 # Units: reduced LJ units (sigma = 1, epsilon = 1, m = 1)
 units           lj
 atom_style      atomic
 boundary        p p p
 
 lattice         fcc {rho}
-region          box block 0 {n_cells} 0 {n_cells} 0 {n_cells}
+{_region(n_cells)}
 create_box      1 box
 create_atoms    1 box
 mass            1 1.0
@@ -245,15 +260,15 @@ def template_water_liquid(
     compute_rdf: bool = False,
     compute_msd: bool = False,
     compute_viscosity: bool = False,
-    n_cells: int = 6
+    n_cells: Union[int, Sequence[int]] = 6
 ) -> str:
-    """Rigid SPC/E water: n_cells^3 molecules on a simple-cubic grid at 1.0 g/cm^3.
+    """Rigid SPC/E water: nx * ny * nz molecules on a simple-cubic grid at 1.0 g/cm^3.
 
     Each molecule is placed from a molecule template (so it carries its charges, bonds
     and angle), randomly oriented, then relaxed, constrained with SHAKE and equilibrated.
     """
     df = dump_freq if dump_freq else max(10, nsteps // 50)
-    n_mol = n_cells ** 3
+    n_mol = math.prod(cell_counts(n_cells))
     # 1 molecule per sc cell at 0.997 g/cm^3 -> 29.9 A^3 per molecule -> a = 3.1034 A
     spacing = 3.1034
 
@@ -297,7 +312,7 @@ boundary        p p p
 
 # Simple-cubic grid, one randomly oriented molecule per site (density 1.0 g/cm^3)
 lattice         sc {spacing}
-region          box block 0 {n_cells} 0 {n_cells} 0 {n_cells}
+{_region(n_cells)}
 create_box      2 box bond/types 1 angle/types 1 extra/bond/per/atom 2 extra/angle/per/atom 1 extra/special/per/atom 2
 molecule        h2o spce.mol
 create_atoms    0 box mol h2o 45585
@@ -360,7 +375,7 @@ def template_molten_metal(
     compute_rdf: bool = False,
     compute_msd: bool = False,
     compute_viscosity: bool = False,
-    n_cells: int = 5
+    n_cells: Union[int, Sequence[int]] = 5
 ) -> str:
     """Molten metal: melt the crystal well above T_m, bring the liquid to t_stop, then produce.
 
@@ -378,7 +393,7 @@ def template_molten_metal(
         pair_lines = f"pair_style      {pair_style}\npair_coeff      * * {pot_file} {element}"
 
     atoms_per_cell = 4 if lattice_style == "fcc" else 2
-    n_atoms = atoms_per_cell * n_cells ** 3
+    n_atoms = atoms_per_cell * math.prod(cell_counts(n_cells))
 
     production = _production_section(
         "metal", t_stop, ensemble, nsteps, df, thermo_freq,
@@ -391,7 +406,7 @@ boundary        p p p
 atom_style      atomic
 
 lattice         {lattice_style} {lattice_a}
-region          box block 0 {n_cells} 0 {n_cells} 0 {n_cells}
+{_region(n_cells)}
 create_box      1 box
 create_atoms    1 box
 mass            1 {mass}

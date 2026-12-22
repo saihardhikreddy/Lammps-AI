@@ -1,0 +1,15 @@
+/* The home page's spotlit grid behind every other page (the app tabs, Install and Docs), zoomed in
+   to 96 px boxes (four of the home grid's 24 px) and fainter, so it frames the page without pulling
+   the eye. It stays still while the page scrolls; cards keep their own fill over it. The home page
+   keeps its own animated grid. */
+html body .app-tab::before,
+html body .iview::before {
+  content: ""; position: fixed; inset: 0; height: auto; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, .07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, .07) 1px, transparent 1px);
+  background-size: 96px 96px;
+  background-position: center top;
+  -webkit-mask-image: radial-gradient(ellipse 75% 70% at 50% 35%, #000 25%, transparent 85%);
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 35%, #000 25%, transparent 85%);
+}

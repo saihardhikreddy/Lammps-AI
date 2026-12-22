@@ -19,6 +19,46 @@ UNIT_DEFAULT_CUTOFFS = {
 }
 DEFAULT_CUTOFF = 3.5
 
+_OVITO_PYTHON_CACHE: Dict[str, Optional[str]] = {}
+
+
+def _has_ovito(python: str) -> bool:
+    try:
+        return subprocess.run([python, "-c", "import importlib.util, sys; "
+                               "sys.exit(0 if importlib.util.find_spec('ovito') else 1)"],
+                              capture_output=True, timeout=20).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def ovito_python() -> str:
+    """Interpreter for the OVITO worker.
+
+    The desktop app runs on the system Python (PyGObject), while OVITO is often installed in a
+    virtualenv. Order: LAMMPS_ASSISTANT_OVITO_PYTHON, this interpreter if it has OVITO, then
+    ~/.venv/bin/python. Falls back to this interpreter (the worker then reports OVITO missing).
+    """
+    if "python" in _OVITO_PYTHON_CACHE:
+        return _OVITO_PYTHON_CACHE["python"]
+    import importlib.util
+    candidates = []
+    env = os.environ.get("LAMMPS_ASSISTANT_OVITO_PYTHON", "").strip()
+    if getattr(sys, "frozen", False):
+        # Packaged app (.exe): sys.executable is the app itself, not a Python. Only an
+        # interpreter named in LAMMPS_ASSISTANT_OVITO_PYTHON can run the worker; "" = no OVITO.
+        _OVITO_PYTHON_CACHE["python"] = env if env and Path(env).exists() else ""
+        return _OVITO_PYTHON_CACHE["python"]
+    if env:
+        candidates.append(env)
+    chosen = None
+    if not env and importlib.util.find_spec("ovito") is not None:
+        chosen = sys.executable
+    else:
+        candidates.append(str(Path.home() / ".venv" / "bin" / "python"))
+        chosen = next((c for c in candidates if Path(c).exists() and _has_ovito(c)), None)
+    _OVITO_PYTHON_CACHE["python"] = chosen or sys.executable
+    return _OVITO_PYTHON_CACHE["python"]
+
 
 def detect_units(dump_path: Path, units: Optional[str] = None) -> str:
     """Detects the LAMMPS unit style (e.g. 'lj', 'metal', 'real') for a given trajectory.
@@ -193,7 +233,7 @@ def _render_direct(
             coord_mod.number_of_bins = 50
 
         # Modifier: Color coding by coordination number
-        color_mod = ColorCodingModifier(property="Coordination")
+        color_mod = ColorCodingModifier(property="Coordination", gradient=ColorCodingModifier.Viridis())
         pipeline.modifiers.append(color_mod)
 
         # Evaluate last frame
@@ -207,24 +247,34 @@ def _render_direct(
                 bin_val = int(round(float(c)))
                 coord_hist[bin_val] = coord_hist.get(bin_val, 0) + 1
 
-        # Render viewport to PNG using CPU TachyonRenderer (avoids GPU Vulkan/OpenGL driver crashes)
-        pipeline.add_to_scene()
-        output_png.parent.mkdir(parents=True, exist_ok=True)
-        vp = Viewport(type=Viewport.Type.Perspective)
-        vp.zoom_all()
-        renderer = TachyonRenderer()
-        vp.render_image(filename=str(output_png.resolve()), size=(800, 600), frame=last_frame_idx, renderer=renderer)
-
-        return {
-            "available": True,
-            "image_path": str(output_png.resolve()),
+        is_2d = bool(getattr(data.cell, "is2D", False))
+        analysis = {
             "coordination_histogram": coord_hist,
             "coordination_cutoff": effective_cutoff,
             "cutoff_source": cutoff_source,
             "units": detected_units,
+            "dimension": 2 if is_2d else 3,
             "num_particles": data.particles.count if hasattr(data, "particles") else 0,
-            "rendered_frame": last_frame_idx
+            "rendered_frame": last_frame_idx,
         }
+
+        # Render with the CPU TachyonRenderer. A failure here (graphics backend) keeps the analysis.
+        try:
+            if is_2d and detected_units == "lj":
+                # discs of diameter 1.0 sigma (`set group all diameter 1.0`), seen from above
+                pipeline.source.data.particles_.vis.radius = 0.5
+            pipeline.add_to_scene()
+            output_png.parent.mkdir(parents=True, exist_ok=True)
+            vp = Viewport(type=Viewport.Type.Top if is_2d else Viewport.Type.Perspective)
+            vp.zoom_all()
+            vp.render_image(filename=str(output_png.resolve()), size=(800, 800 if is_2d else 600),
+                            frame=last_frame_idx, renderer=TachyonRenderer())
+        except Exception as e:
+            return {"available": False, "analysis_available": True, **analysis,
+                    "reason": f"OVITO image rendering failed ({type(e).__name__}): {e}. "
+                              f"The coordination analysis above is still valid."}
+
+        return {"available": True, "analysis_available": True, "image_path": str(output_png.resolve()), **analysis}
 
     except ImportError:
         return {
@@ -271,28 +321,26 @@ def render_final_frame(
     if not isolate_process or os.environ.get("OVITO_ISOLATED_WORKER") == "1":
         return _render_direct(dump_path, output_png, coordination_cutoff, units)
 
-    # Spawn isolated worker process
-    cutoff_param = repr(coordination_cutoff)
-    units_param = repr(units)
-    worker_script = f"""
-import os, sys, json
-from pathlib import Path
-os.environ['OVITO_ISOLATED_WORKER'] = '1'
-from app.lammps.ovito_renderer import _render_direct
-res = _render_direct(Path({repr(str(dump_path.resolve()))}), Path({repr(str(output_png.resolve()))}), coordination_cutoff={cutoff_param}, units={units_param})
-print("__OVITO_RESULT__" + json.dumps(res))
-"""
+    # Spawn the isolated worker process (app/lammps/ovito_render_worker.py)
+    if not ovito_python():
+        return {"available": False,
+                "reason": "OVITO rendering needs a Python with the ovito package; set "
+                          "LAMMPS_ASSISTANT_OVITO_PYTHON to it (packaged app)."}
+    from app.lammps.ovito_render_worker import RESULT_MARKER, qt_platform
+    args = json.dumps({"dump_path": str(dump_path.resolve()), "output_png": str(output_png.resolve()),
+                       "coordination_cutoff": coordination_cutoff, "units": units})
     try:
         proc = subprocess.run(
-            [sys.executable, "-c", worker_script],
+            [ovito_python(), "-m", "app.lammps.ovito_render_worker", args],
             capture_output=True,
             text=True,
             timeout=40,
-            env={**os.environ, "OVITO_ISOLATED_WORKER": "1"}
+            cwd=str(Path(__file__).resolve().parent.parent.parent),  # repo root, so `app` is importable
+            env={**os.environ, "OVITO_ISOLATED_WORKER": "1", "QT_QPA_PLATFORM": qt_platform()}
         )
         for line in proc.stdout.splitlines():
-            if line.startswith("__OVITO_RESULT__"):
-                return json.loads(line[len("__OVITO_RESULT__"):])
+            if line.startswith(RESULT_MARKER):
+                return json.loads(line[len(RESULT_MARKER):])
 
         if proc.returncode != 0:
             return {
