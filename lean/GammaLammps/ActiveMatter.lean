@@ -122,6 +122,5 @@ theorem translational_side_effect (dR m d damp : ℝ) (hm : m ≠ 0) (hd : damp 
     rotTemp dR m d damp * damp / m = dR * d ^ 2 / 3 := by
   unfold rotTemp rotFrictionFactor
   field_simp
-  ring
 
 end GammaLammps.ActiveMatter

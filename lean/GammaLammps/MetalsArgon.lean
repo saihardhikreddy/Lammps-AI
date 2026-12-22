@@ -39,7 +39,7 @@ theorem target_not_below_melt (T Tm : ℝ) : Tm ≤ liquidTarget T Tm := by
 /-- A temperature at or above the melting point is used as requested. -/
 theorem target_as_requested (T Tm : ℝ) (h : Tm ≤ T) : liquidTarget T Tm = T := by
   unfold liquidTarget
-  rw [if_neg (not_lt.mpr h)]
+  simp [not_lt.mpr h]
 
 /-- The melt stage is at least 300 K above the liquid target and at least 1.5 Tm, so above the
 melting point by at least 50 % (the crystal really melts before it is cooled to the target). -/
@@ -58,7 +58,7 @@ theorem rounded_tHot_above_target (T Tm r : ℝ) (hr : |r - tHot T Tm| ≤ 0.05)
   have h1 := le_max_right (superheatFactor * Tm) (liquidTarget T Tm + superheatMargin)
   have h2 := (abs_le.mp hr).1
   unfold tHot at h2
-  unfold superheatMargin at h1
+  unfold superheatMargin at h1 h2
   linarith
 
 /-! ### Argon in reduced Lennard-Jones units -/
@@ -89,12 +89,12 @@ theorem argon_tau_value :
   have hsq := Real.sq_sqrt hq.le
   constructor
   · by_contra h
-    push_neg at h
+    rw [not_lt] at h
     have : √(m / ε) ≤ 2.1555e-12 / σ := by rw [le_div_iff₀ (by norm_num)]; linarith
     have h2 : m / ε ≤ (2.1555e-12 / σ) ^ 2 := by rw [← hsq]; gcongr
     norm_num [σ, m, ε] at h2
   · by_contra h
-    push_neg at h
+    rw [not_lt] at h
     have : 2.1565e-12 / σ ≤ √(m / ε) := by rw [div_le_iff₀ (by norm_num)]; linarith
     have h2 : (2.1565e-12 / σ) ^ 2 ≤ m / ε := by rw [← hsq]; gcongr
     norm_num [σ, m, ε] at h2

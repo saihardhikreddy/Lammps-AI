@@ -68,11 +68,11 @@ noncomputable def msdSample (c D dt : ℝ) (k : ℕ) : ℝ := c + einsteinFactor
 whatever its offset, from two stored values on. -/
 theorem D_fit_exact (n : ℕ) (hn : 2 ≤ n) (c D dt : ℝ) (hdt : dt ≠ 0) :
     lsSlope n (msdSample c D dt) / (einsteinFactor * msdSampleEvery * dt) = D := by
-  have h : msdSample c D dt = fun k => c + (einsteinFactor * D * msdSampleEvery * dt) * k := by
+  have h : msdSample c D dt = fun k : ℕ => c + (einsteinFactor * D * msdSampleEvery * dt) * (k : ℝ) := by
     funext k; unfold msdSample; ring
   rw [h, lsSlope_linear n hn]
   unfold einsteinFactor msdSampleEvery
   field_simp
-  ring
+  try ring
 
 end GammaLammps.Diffusion
