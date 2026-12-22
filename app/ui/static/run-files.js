@@ -136,6 +136,10 @@
         return { frames, dim, truncated, capped: frames.length >= MAX_FRAMES };
     }
 
+    // the 3D viewer tab reads dumps with the same parser (vis-dump.js)
+    window.parseLammpsDump = parseDump;
+    window.LAMMPS_DUMP_MAX_FRAMES = MAX_FRAMES;
+
     window.trajOpenDump = async function (event) {
         const file = event.target.files && event.target.files[0];
         event.target.value = "";  // choosing the same file again fires change again

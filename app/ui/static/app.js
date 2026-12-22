@@ -1032,20 +1032,8 @@ async function executeFromChat(script, startRun) {
         if (playIcon) playIcon.innerText = "Play";
     }
 
-    outContainer.innerHTML = `
-        <div class="molecular-loader-stage flex flex-col items-center justify-center py-8 space-y-4">
-            <div class="molecular-skeleton-spinner relative w-20 h-20 flex items-center justify-center">
-                <div class="mol-ring ring-1"></div>
-                <div class="mol-ring ring-2"></div>
-                <div class="mol-ring ring-3"></div>
-                </div>
-            <div class="text-center space-y-1">
-                <div class="text-xs font-bold text-white font-mono flex items-center justify-center gap-2">
-                    <span id="runner-stage-text">Starting LAMMPS…</span>
-                </div>
-            </div>
-        </div>
-    `;
+    // the progress card (run-progress.js) shows the run while it goes; results replace this when it ends
+    outContainer.innerHTML = "";
 
     try {
         const sessionToken = window.__SESSION_TOKEN__ || "";

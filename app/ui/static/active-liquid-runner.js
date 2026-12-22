@@ -64,7 +64,7 @@
             <input id="${id}" type="checkbox"${e.default ? " checked" : ""} class="accent-blue-500">
             <span>${escapeHtml(e.label)} <span class="font-mono text-gray-500 font-normal">${escapeHtml(e.name)}</span></span>
           </label>
-          <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}</div>
+          <div class="liq-help text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}</div>
           ${warn}
           <div id="liq-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
         }
@@ -80,7 +80,7 @@
         }
         const hasDefault = e.default !== null && e.default !== undefined;
         const unconfirmed = e.default_confirmed || e.requires ? "" : hasDefault
-            ? `<div class="text-[11px] text-gray-500 mt-1">Default ${escapeHtml(defaultText(e))}</div>`
+            ? `<div class="liq-default text-[11px] text-gray-500 mt-1">Default ${escapeHtml(defaultText(e))}</div>`
             : `<div class="text-[11px] text-amber-300 mt-1">default unconfirmed. Enter a value.</div>`;
         return `
           <label class="flex justify-between gap-2 text-xs font-bold text-gray-200 mb-1" for="${id}" title="${escapeHtml(e.help)}">
@@ -89,7 +89,7 @@
             <span class="text-gray-500 font-normal font-mono">${escapeHtml(e.units || "")}</span>
           </label>
           ${input}
-          <div class="text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}${range ? ` <span class="font-mono text-gray-500">(${escapeHtml(range)})</span>` : ""}</div>
+          <div class="liq-help text-[11px] text-gray-400 mt-1">${escapeHtml(e.help)}${range ? ` <span class="font-mono text-gray-500">(${escapeHtml(range)})</span>` : ""}</div>
           ${unconfirmed}
           ${e.type === "enum" ? `<div id="liq-i-${e.name}" class="text-[11px] font-mono text-sky-200 mt-1"></div>` : ""}
           <div id="liq-e-${e.name}" class="text-[11px] text-red-300 mt-1" role="alert"></div>`;
@@ -132,6 +132,8 @@
         for (const e of info.schema) {
             const wrap = document.createElement("div");
             wrap.id = `liq-w-${e.name}`;
+            wrap.className = "liq-field";
+            wrap.dataset.type = e.type;
             wrap.innerHTML = fieldHtml(e);
             box.appendChild(wrap);
             const el = $(`liq-f-${e.name}`);

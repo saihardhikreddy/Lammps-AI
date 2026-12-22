@@ -1,12 +1,195 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2a0f45"/><stop offset="1" stop-color="#0b0614"/>
+    <!-- Squircle background -->
+    <linearGradient id="bg" x1="0.08" y1="0" x2="0.92" y2="1">
+      <stop offset="0%" stop-color="#2a114d"/>
+      <stop offset="50%" stop-color="#110824"/>
+      <stop offset="100%" stop-color="#061b2d"/>
     </linearGradient>
+
+    <!-- Rim gradient -->
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f266ff" stop-opacity="0.82"/>
+      <stop offset="48%" stop-color="#8b5cf6" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#00ecff" stop-opacity="0.84"/>
+    </linearGradient>
+
+    <!-- Top glass sheen -->
+    <linearGradient id="sheen" x1="0.5" y1="0" x2="0.5" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.20"/>
+      <stop offset="55%" stop-color="#ffffff" stop-opacity="0.03"/>
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Ambient liquid glows -->
+    <radialGradient id="glowMag" cx="22%" cy="32%" r="48%">
+      <stop offset="0%" stop-color="#e040fb" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#e040fb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowCyan" cx="78%" cy="70%" r="50%">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowCenter" cx="50%" cy="56%" r="34%">
+      <stop offset="0%" stop-color="#7c4dff" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#7c4dff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Gamma liquid-glass gradient (horizontal+diagonal so both magenta and cyan shine!) -->
+    <linearGradient id="gammaGrad" x1="36" y1="34" x2="88" y2="86" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ff78ff"/>
+      <stop offset="34%" stop-color="#b44dff"/>
+      <stop offset="68%" stop-color="#4e7bff"/>
+      <stop offset="100%" stop-color="#19f3ff"/>
+    </linearGradient>
+
+    <!-- Specular highlight gradient along gamma -->
+    <linearGradient id="gammaHi" x1="36" y1="32" x2="88" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.78"/>
+      <stop offset="50%" stop-color="#f6e6ff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#e0fcff" stop-opacity="0.68"/>
+    </linearGradient>
+
+    <!-- Orbital ring gradients -->
+    <linearGradient id="orbitA" x1="18" y1="88" x2="110" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#e84cff" stop-opacity="0.90"/>
+      <stop offset="48%" stop-color="#9e6dff" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#00eeff" stop-opacity="0.92"/>
+    </linearGradient>
+    <linearGradient id="orbitB" x1="20" y1="38" x2="108" y2="90" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#00e5ff" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#7c4dff" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#f062ff" stop-opacity="0.76"/>
+    </linearGradient>
+
+    <!-- 3D particle radial gradients -->
+    <radialGradient id="pMag" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#ffe0ff"/>
+      <stop offset="30%" stop-color="#f257ff"/>
+      <stop offset="76%" stop-color="#9e12cc"/>
+      <stop offset="100%" stop-color="#530675"/>
+    </radialGradient>
+    <radialGradient id="pCyan" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#e2feff"/>
+      <stop offset="32%" stop-color="#2cf0ff"/>
+      <stop offset="76%" stop-color="#009ac9"/>
+      <stop offset="100%" stop-color="#00496e"/>
+    </radialGradient>
+    <radialGradient id="pViolet" cx="34%" cy="30%" r="68%">
+      <stop offset="0%" stop-color="#f0eaff"/>
+      <stop offset="34%" stop-color="#a285ff"/>
+      <stop offset="78%" stop-color="#5230cc"/>
+      <stop offset="100%" stop-color="#261075"/>
+    </radialGradient>
+
+    <!-- Soft ambient halos for atoms (pure radial gradients — zero filter bbox clipping!) -->
+    <radialGradient id="haloMag" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#f055ff" stop-opacity="0.60"/>
+      <stop offset="45%" stop-color="#e040fb" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#e040fb" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="haloCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#26eeff" stop-opacity="0.62"/>
+      <stop offset="45%" stop-color="#00e5ff" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#00e5ff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="haloViolet" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#9e7dff" stop-opacity="0.56"/>
+      <stop offset="45%" stop-color="#7c4dff" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#7c4dff" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- User-space filter for gamma halo (never clips!) -->
+    <filter id="gammaBlur" filterUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <feGaussianBlur stdDeviation="5.2"/>
+    </filter>
+    <filter id="arcGlow" filterUnits="userSpaceOnUse" x="0" y="0" width="128" height="128">
+      <feGaussianBlur stdDeviation="2.0" result="b"/>
+      <feMerge>
+        <feMergeNode in="b"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <clipPath id="squircleClip">
+      <rect x="8" y="8" width="112" height="112" rx="26"/>
+    </clipPath>
   </defs>
+
+  <!-- Base rounded square -->
   <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
-  <rect x="8.5" y="8.5" width="111" height="111" rx="25.5" fill="none" stroke="#e040fb" stroke-opacity="0.35"/>
-  <circle cx="38" cy="64" r="13" fill="#e040fb"/>
-  <circle cx="64" cy="64" r="13" fill="#7c4dff"/>
-  <circle cx="90" cy="64" r="13" fill="#00e5ff"/>
+
+  <!-- Clipped interior -->
+  <g clip-path="url(#squircleClip)">
+    <rect x="8" y="8" width="112" height="112" fill="url(#glowMag)"/>
+    <rect x="8" y="8" width="112" height="112" fill="url(#glowCyan)"/>
+    <rect x="8" y="8" width="112" height="112" fill="url(#glowCenter)"/>
+
+    <!-- Subtle top glass reflection -->
+    <ellipse cx="64" cy="14" rx="66" ry="26" fill="url(#sheen)"/>
+
+    <!-- Back orbital rings -->
+    <g fill="none" stroke-linecap="round">
+      <ellipse cx="64" cy="64" rx="45" ry="19" transform="rotate(-26 64 64)"
+               stroke="url(#orbitA)" stroke-width="1.9" opacity="0.46"/>
+      <ellipse cx="64" cy="64" rx="43" ry="18" transform="rotate(32 64 64)"
+               stroke="url(#orbitB)" stroke-width="1.7" opacity="0.40"/>
+    </g>
+
+    <!-- Atom glow halos behind gamma/orbits -->
+    <circle cx="23.87" cy="84.31" r="18" fill="url(#haloMag)"/>
+    <circle cx="104.86" cy="51.3" r="20" fill="url(#haloCyan)"/>
+    <circle cx="101.08" cy="78.2" r="14" fill="url(#haloViolet)"/>
+
+    <!-- Luminous halo behind gamma -->
+    <path d="M 38 38 C 48 38 54 48 61.5 66 C 67 79.5 68 91.5 61.5 96.5 C 55.5 101 50.5 94 54.5 82 C 59 68.5 72 54.5 85 38"
+          fill="none" stroke="url(#gammaGrad)" stroke-width="16" stroke-linecap="round"
+          stroke-linejoin="round" opacity="0.38" filter="url(#gammaBlur)"/>
+
+    <!-- Main stylized gamma (smooth solid liquid-glass ribbon) -->
+    <path d="M 38 38 C 48 38 54 48 61.5 66 C 67 79.5 68 91.5 61.5 96.5 C 55.5 101 50.5 94 54.5 82 C 59 68.5 72 54.5 85 38"
+          fill="none" stroke="url(#gammaGrad)" stroke-width="11.5" stroke-linecap="round"
+          stroke-linejoin="round"/>
+
+    <!-- Crisp liquid-glass specular highlights (left shoulder + right arm) -->
+    <path d="M 38.5 34.8 C 46.8 34.8 52.4 42.5 58.6 56.5"
+          fill="none" stroke="#ffffff" stroke-opacity="0.62" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 67.8 58.2 C 73.2 50.8 78.6 44.2 83.2 38.5"
+          fill="none" stroke="#e3fdff" stroke-opacity="0.58" stroke-width="2.3" stroke-linecap="round"/>
+    <!-- Subtle bottom-loop rim catchlight -->
+    <path d="M 60.2 94.0 C 57.5 95.8 55.4 93.8 55.8 89.0"
+          fill="none" stroke="#ccf9ff" stroke-opacity="0.45" stroke-width="1.6" stroke-linecap="round"/>
+
+    <!-- Front half of Orbit A (exact same ellipse, lower front segment via dasharray!) -->
+    <ellipse cx="64" cy="64" rx="45" ry="19" transform="rotate(-26 64 64)"
+             fill="none" stroke="url(#orbitA)" stroke-width="2.3" stroke-linecap="round"
+             stroke-dasharray="92 125" stroke-dashoffset="-4" opacity="0.95" filter="url(#arcGlow)"/>
+
+    <!-- Primary glowing liquid-glass atoms positioned accurately on the orbits -->
+    <!-- Magenta atom (left on Orbit A) -->
+    <circle cx="23.87" cy="84.31" r="7.4" fill="url(#pMag)"/>
+    <circle cx="21.57" cy="81.91" r="2.1" fill="#ffffff" opacity="0.88"/>
+
+    <!-- Cyan atom (right-lower on Orbit A) -->
+    <circle cx="104.86" cy="51.3" r="8.2" fill="url(#pCyan)"/>
+    <circle cx="102.26" cy="48.599999999999994" r="2.3" fill="#ffffff" opacity="0.90"/>
+
+    <!-- Violet atom (upper-right on Orbit B) -->
+    <circle cx="101.08" cy="78.2" r="5.6" fill="url(#pViolet)"/>
+    <circle cx="99.38" cy="76.4" r="1.6" fill="#ffffff" opacity="0.86"/>
+
+    <!-- Small satellite droplets -->
+    <circle cx="32.51" cy="60.1" r="3.4" fill="url(#pViolet)"/>
+    <circle cx="31.509999999999998" cy="59.0" r="1.0" fill="#ffffff" opacity="0.80"/>
+
+    <circle cx="68.58" cy="41.66" r="2.6" fill="url(#pCyan)" opacity="0.92"/>
+    <circle cx="67.78" cy="40.86" r="0.8" fill="#ffffff" opacity="0.80"/>
+  </g>
+
+  <!-- Outer glass rim border -->
+  <rect x="8.75" y="8.75" width="110.5" height="110.5" rx="25.25"
+        fill="none" stroke="url(#rim)" stroke-width="1.6"/>
+  <!-- Inner subtle highlight rim -->
+  <rect x="10.2" y="10.2" width="107.6" height="107.6" rx="23.8"
+        fill="none" stroke="#ffffff" stroke-opacity="0.09" stroke-width="1"/>
 </svg>

@@ -16,6 +16,9 @@
 <link rel="stylesheet" href="vendor/liquid-glass-ui-full/liquid-glass-ui.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="app-skin.css">
+<link rel="stylesheet" href="cards.css">
+<link rel="stylesheet" href="runner-wide.css">
+<link rel="stylesheet" href="page-grid.css">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="lgDefs"></defs></svg>
@@ -305,29 +308,41 @@
               Ask for a simulation (system, temperature, property), paste an error log, or ask a LAMMPS question.
             </p>
             <div class="grid-2">
-              <button class="quick-prompt-card" onclick="askPredefined('Simulate molten aluminum at 1000 K using an NVT ensemble')">
-                <div class="text-left">
+              <button class="quick-prompt-card qp qp-metal" onclick="askPredefined('Simulate molten aluminum at 1000 K using an NVT ensemble')">
+                <canvas class="qp-thumb" data-thumb="metal" width="120" height="120" aria-hidden="true"></canvas>
+                <div class="qp-text text-left">
                   <div class="text-xs font-bold text-white">Molten aluminium</div>
                   <div class="text-[11px] text-gray-400">Post-melt NVT equilibration</div>
+                  <div class="qp-tag">metal · EAM · 1000 K</div>
                 </div>
+                <span class="qp-go" aria-hidden="true">→</span>
               </button>
-              <button class="quick-prompt-card" onclick="askPredefined('Simulate rigid SPC/E water at 300 K in NVT ensemble')">
-                <div class="text-left">
+              <button class="quick-prompt-card qp qp-water" onclick="askPredefined('Simulate rigid SPC/E water at 300 K in NVT ensemble')">
+                <canvas class="qp-thumb" data-thumb="water" width="120" height="120" aria-hidden="true"></canvas>
+                <div class="qp-text text-left">
                   <div class="text-xs font-bold text-white">SPC/E Water</div>
                   <div class="text-[11px] text-gray-400">Rigid SHAKE + Coulombic solver</div>
+                  <div class="qp-tag">real · PPPM · 300 K</div>
                 </div>
+                <span class="qp-go" aria-hidden="true">→</span>
               </button>
-              <button class="quick-prompt-card" onclick="askPredefined('Create a simple Lennard-Jones liquid simulation')">
-                <div class="text-left">
+              <button class="quick-prompt-card qp qp-lj" onclick="askPredefined('Create a simple Lennard-Jones liquid simulation')">
+                <canvas class="qp-thumb" data-thumb="lj" width="120" height="120" aria-hidden="true"></canvas>
+                <div class="qp-text text-left">
                   <div class="text-xs font-bold text-white">Lennard-Jones fluid</div>
                   <div class="text-[11px] text-gray-400">Equilibration in reduced units</div>
+                  <div class="qp-tag">lj · ρ* 0.8442 · T* 1.0</div>
                 </div>
+                <span class="qp-go" aria-hidden="true">→</span>
               </button>
-              <button class="quick-prompt-card" onclick="askPredefined('Calculate shear viscosity using Green-Kubo for Lennard-Jones liquid')">
-                <div class="text-left">
+              <button class="quick-prompt-card qp qp-gk" onclick="askPredefined('Calculate shear viscosity using Green-Kubo for Lennard-Jones liquid')">
+                <canvas class="qp-thumb" data-thumb="gk" width="120" height="120" aria-hidden="true"></canvas>
+                <div class="qp-text text-left">
                   <div class="text-xs font-bold text-white">Green-Kubo viscosity</div>
                   <div class="text-[11px] text-gray-400">Stress tensor autocorrelation</div>
+                  <div class="qp-tag">lj · NVE · ⟨P<sub>xy</sub>(0)P<sub>xy</sub>(t)⟩</div>
                 </div>
+                <span class="qp-go" aria-hidden="true">→</span>
               </button>
             </div>
           </div>
@@ -534,7 +549,7 @@
 <section class="tab-view app-tab" id="tab-runner">
   <header class="band app-head"><div class="wrap"><p class="kick">Runner</p><h2>Run it in LAMMPS. Watch it as it runs.</h2><p class="lede">Generated scripts and the active-matter model run on your LAMMPS, with the console, thermo charts, the live trajectory and exports of every file.</p></div></header>
   <div class="wrap app-body">
-      <div class="space-y-6">
+      <div id="runner-stack" class="space-y-6">
         <!-- Persistent Synthetic Data Banner -->
         <div id="runner-synthetic-banner" class="hidden p-4 rounded-xl border border-amber-500/40 bg-amber-950/40 text-amber-300 flex items-center justify-between">
           <div class="flex items-center gap-3">
@@ -546,7 +561,7 @@
           <span class="text-xs font-mono px-3 py-1 rounded bg-amber-500/20 text-amber-300 font-bold border border-amber-500/40 tracking-wider">Offline</span>
         </div>
 
-        <div class="glass-card">
+        <div class="glass-card" id="runner-run-card">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-4">
             <h3 class="text-base font-bold text-white">Run</h3>
             <div class="flex items-center gap-3 flex-wrap">
@@ -603,7 +618,7 @@
           <div id="liq-panel" class="hidden space-y-4 mb-4">
             <div id="liq-preflight" class="hidden p-3 rounded-lg border border-red-500/40 bg-red-950/30 text-xs font-mono text-red-200"></div>
             <div id="liq-engine-note" class="hidden text-[11px] font-mono text-gray-400"></div>
-            <p class="text-xs text-gray-400">Active matter (reference model): choose one of the two reference scripts (<code>in.activeliquid</code>, or the earlier
+            <p class="liq-intro text-xs text-gray-400">Active matter (reference model): choose one of the two reference scripts (<code>in.activeliquid</code>, or the earlier
               <code>in.activeliquid.long</code>) and a reference data file (<code>mips.ss.1000.2026</code>, 1000 discs, or
               <code>input.file</code>, 80 000 discs), or a starting state of your own. The script runs unmodified except for the marked
               lines in <code>in.activeliquid.app</code>. Requires a real LAMMPS binary with DIPOLE and BROWNIAN; there is no synthetic fallback in this mode.</p>
@@ -631,7 +646,7 @@
                 </div>
               </div>
             </details>
-            <div class="grid grid-cols-1 lg:grid-cols-[minmax(300px,420px)_1fr] gap-6">
+            <div id="liq-main" class="grid grid-cols-1 lg:grid-cols-[minmax(300px,420px)_1fr] gap-6">
               <form id="liq-form" class="space-y-3" onsubmit="event.preventDefault(); liqRun();" novalidate>
                 <div id="liq-fields" class="space-y-3"></div>
                 <div id="liq-error" class="hidden text-xs font-mono text-red-300 bg-red-950/30 border border-red-500/30 rounded-lg p-2"></div>
@@ -642,7 +657,7 @@
                   <button type="button" id="liq-cancel-btn" class="btn btn-secondary hidden" onclick="liqCancel()">Cancel run</button>
                 </div>
               </form>
-              <div class="space-y-4">
+              <div id="liq-side" class="space-y-4">
                 <div id="liq-estimates" class="text-xs font-mono text-gray-300 bg-black/40 p-3 rounded-lg border border-white/5 space-y-1"></div>
                 <div>
                   <div class="flex items-center gap-1.5 text-[11px] font-mono" id="liq-stages">
@@ -723,6 +738,8 @@
               </div>
             </details>
           </div>
+          <!-- Stages and percentage of the current run (run-progress.js) -->
+          <div id="run-progress" class="run-progress hidden" aria-live="polite"></div>
           <!-- Files of the last finished run: downloads and exports (run-files.js) -->
           <div id="runner-files" class="hidden mb-4 rounded-xl border border-white/10 bg-black/30 p-3"></div>
           <div id="runner-output-container" class="text-sm text-gray-400 font-mono">
@@ -915,7 +932,7 @@
           </div>
         </div>
 
-        <div class="glass-card">
+        <div class="glass-card" id="runner-thermo-card">
           <div class="flex items-center justify-between border-b border-white/[0.06] pb-3 mb-4">
             <h3 class="text-sm font-bold text-white">Thermo output</h3>
             <div class="flex items-center gap-2" id="runner-chart-modes">
@@ -941,6 +958,18 @@
             <span class="step-title">Structure</span>
           </div>
 
+          <!-- Dump file: show a LAMMPS dump from disk here instead of a built-in structure (vis-dump.js) -->
+          <div id="vis-dump-section" class="space-y-2">
+            <label class="block text-xs font-semibold text-gray-300">Source</label>
+            <input type="file" id="vis-dump-input" class="hidden" accept=".lammpstrj,.dump,.txt,.atom,application/octet-stream,text/plain" onchange="visOpenDump(event)">
+            <div class="flex gap-2">
+              <button id="vis-dump-open-btn" class="btn btn-secondary btn-sm flex-1" onclick="document.getElementById('vis-dump-input').click()" title="A LAMMPS text dump (ITEM: TIMESTEP …) from your computer; read in the browser, nothing is uploaded">Open dump file…</button>
+              <button id="vis-dump-close-btn" class="btn btn-secondary btn-sm hidden" onclick="visCloseDump()">Built-in structure</button>
+            </div>
+            <p id="vis-dump-info" class="text-[11px] text-gray-500">Open a LAMMPS dump (.lammpstrj, .dump) or drop it on the view. No LAMMPS run needed.</p>
+          </div>
+
+          <div id="vis-builtin-controls" class="space-y-5 pt-4 border-t border-white/[0.06]">
           <div class="form-group">
             <label class="block text-xs font-semibold text-gray-300 mb-2">System</label>
             <select id="vis-mat-select" class="input-glass w-full" onchange="updateStandalone3D()">
@@ -969,18 +998,19 @@
             </div>
             <input type="range" id="vis-grid-slider" min="2" max="6" step="1" value="4" class="range-slider w-full" oninput="updateStandalone3D()">
           </div>
+          </div>
 
           <div class="space-y-2 pt-2 border-t border-white/[0.06]">
             <label class="block text-xs font-semibold text-gray-400">Camera</label>
             <div class="grid grid-cols-2 gap-2">
-              <button class="btn btn-secondary btn-sm" onclick="toggleStandaloneAutoRotate()">Auto-rotate</button>
+              <button id="vis-autorotate-btn" class="btn btn-secondary btn-sm" onclick="toggleStandaloneAutoRotate()">Auto-rotate</button>
               <button class="btn btn-secondary btn-sm" onclick="resetStandaloneView()">Reset view</button>
               <button class="btn btn-secondary btn-sm" onclick="adjustStandaloneZoom(1.25)">Zoom in</button>
               <button class="btn btn-secondary btn-sm" onclick="adjustStandaloneZoom(0.8)">Zoom out</button>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-white/[0.06] space-y-2">
+          <div id="vis-runner-launch" class="pt-3 border-t border-white/[0.06] space-y-2">
             <button class="btn btn-primary w-full py-2.5 font-bold flex items-center justify-center gap-2 hover:brightness-110 text-white text-xs" onclick="launchVisualizerInWebGLRunner()">
               <span>Open in Runner</span>
             </button>
@@ -988,12 +1018,20 @@
           </div>
         </div>
 
-        <div class="glass-card p-3 relative flex flex-col justify-center items-center">
-          <div class="w-full flex items-center justify-between px-3 py-2 text-xs text-gray-400 border-b border-white/[0.06] mb-2">
-            <span></span>
-            <span class="text-gray-400">Drag to rotate · scroll to zoom</span>
+        <div id="vis-view-card" class="glass-card p-3 relative flex flex-col justify-center items-center">
+          <div class="w-full flex items-center justify-between gap-3 px-3 py-2 text-xs text-gray-400 border-b border-white/[0.06] mb-2">
+            <span id="vis-view-title" class="truncate min-w-0"></span>
+            <span id="vis-view-hint" class="text-gray-400 whitespace-nowrap">Drag to rotate · scroll to zoom</span>
           </div>
           <canvas id="standalone-vis-canvas" width="850" height="520" class="w-full rounded-xl cursor-grab bg-[#080410]/80"></canvas>
+          <canvas id="vis-dump-canvas" class="hidden w-full h-[520px] block rounded-xl cursor-grab active:cursor-grabbing" aria-label="Dump file, 3D view: drag to rotate, scroll to zoom"></canvas>
+          <canvas id="vis-dump-canvas-2d" class="hidden w-full h-[520px] block rounded-xl cursor-move touch-none" aria-label="Dump file, 2D view: drag to pan, scroll to zoom"></canvas>
+          <div id="vis-dump-player" class="hidden w-full flex items-center gap-3 px-2 pt-3">
+            <button id="vis-dump-play-btn" class="btn btn-secondary btn-sm" onclick="visDumpTogglePlay()"><span id="vis-dump-play-label">Play</span></button>
+            <div class="flex-1 min-w-0"><input type="range" id="vis-dump-scrub" min="0" max="0" value="0" step="1" class="w-full" aria-label="Frame" oninput="visDumpSeek(this.value)"></div>
+            <span id="vis-dump-frame" class="text-[11px] font-mono text-gray-400 whitespace-nowrap">–</span>
+            <select id="vis-dump-color" class="input-glass text-xs py-1 px-2" aria-label="Colour by" onchange="visDumpColor(this.value)"></select>
+          </div>
         </div>
       </div>
     
@@ -1025,22 +1063,26 @@
 
         <!-- Summary Stats Cards -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="ws-stats-grid">
-          <div class="glass-card p-4">
+          <div class="glass-card p-4 ws-stat ws-files">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3.5h6l3 3V16a.5.5 0 0 1-.5.5h-8.5A.5.5 0 0 1 3.5 16V4a.5.5 0 0 1 .5-.5Z"/><path d="M10 3.5V7h3"/></svg>
             <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Indexed files</div>
             <div class="text-2xl font-black text-white font-mono" id="ws-stat-files">0</div>
             <div class="text-[10px] text-gray-500 mt-1" id="ws-stat-root">No folder open</div>
           </div>
-          <div class="glass-card p-4">
+          <div class="glass-card p-4 ws-stat ws-chunks">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1"/></svg>
             <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Code chunks</div>
             <div class="text-2xl font-black text-accent font-mono" id="ws-stat-chunks">0</div>
             
           </div>
-          <div class="glass-card p-4">
+          <div class="glass-card p-4 ws-stat ws-scripts">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 6-4 4 4 4M13 6l4 4-4 4M11.5 4l-3 12"/></svg>
             <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">LAMMPS scripts</div>
             <div class="text-2xl font-black text-emerald-400 font-mono" id="ws-stat-scripts">0</div>
             <div class="text-[10px] text-gray-500 mt-1">.in / .lmp files</div>
           </div>
-          <div class="glass-card p-4">
+          <div class="glass-card p-4 ws-stat ws-potentials">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="2.2"/><ellipse cx="10" cy="10" rx="7.5" ry="3"/><ellipse cx="10" cy="10" rx="7.5" ry="3" transform="rotate(60 10 10)"/><ellipse cx="10" cy="10" rx="7.5" ry="3" transform="rotate(120 10 10)"/></svg>
             <div class="text-[11px] font-mono text-gray-400 uppercase tracking-wider mb-1">Potentials and data</div>
             <div class="text-2xl font-black text-white font-mono" id="ws-stat-potentials">0</div>
             <div class="text-[10px] text-gray-500 mt-1">.eam, .tersoff, .data</div>
@@ -1112,19 +1154,23 @@
 
         <!-- Official Links Cards -->
         <div class="grid-4">
-          <a href="https://www.lammps.org" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
+          <a href="https://www.lammps.org" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card link-card link-web">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c2.2 2 3.2 4.4 3.2 7S12.2 15 10 17M10 3C7.8 5 6.8 7.4 6.8 10s1 5 3.2 7"/></svg>
             <div class="text-xs font-bold text-white">LAMMPS website</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">lammps.org</div>
           </a>
-          <a href="https://docs.lammps.org" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
+          <a href="https://docs.lammps.org" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card link-card link-book">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5c2.5-1 4.5-.8 6.5.5v11c-2-1.3-4-1.5-6.5-.5zM16.5 4.5c-2.5-1-4.5-.8-6.5.5v11c2-1.3 4-1.5 6.5-.5z"/></svg>
             <div class="text-xs font-bold text-white">LAMMPS manual</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">docs.lammps.org</div>
           </a>
-          <a href="https://rpm.lammps.org/windows/" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
+          <a href="https://rpm.lammps.org/windows/" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card link-card link-win">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4.8 9 4v5.5H3zM10.5 3.8 17 3v6.5h-6.5zM3 10.5h6V16l-6-.8zM10.5 10.5H17V17l-6.5-.9z"/></svg>
             <div class="text-xs font-bold text-white">Windows installers</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">rpm.lammps.org/windows</div>
           </a>
-          <a href="https://github.com/lammps/lammps" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card">
+          <a href="https://github.com/lammps/lammps" target="_blank" class="glass-card text-center hover:border-accent/40 transition-all group tilt-card link-card link-git">
+            <svg class="card-ico" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="4.5" r="1.8"/><circle cx="6" cy="15.5" r="1.8"/><circle cx="14" cy="8" r="1.8"/><path d="M6 6.3v7.4M14 9.8c0 3-3 3.2-8 4"/></svg>
             <div class="text-xs font-bold text-white">Source on GitHub</div>
             <div class="text-[10px] text-gray-500 font-mono mt-0.5">github.com/lammps</div>
           </a>
@@ -1492,6 +1538,9 @@ Simulate molten copper at 1450 K</div>
 <script src="app.js"></script>
 <script src="active-liquid-runner.js"></script>
 <script src="run-files.js"></script>
+<script src="vis-dump.js"></script>
+<script src="run-progress.js"></script>
+<script src="cards.js"></script>
 <script src="script-builder.js"></script>
 <script src="lammps-status.js"></script>
 <script src="gif-encoder.js"></script>
