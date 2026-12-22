@@ -2,7 +2,7 @@
 import unittest
 from app.lammps.viscosity import calculate_green_kubo_viscosity, generate_green_kubo_commands
 from app.lammps.diffusion import calculate_diffusion_coefficient, generate_msd_commands
-from app.generation.templates import template_water_liquid, template_lj_fluid, template_molten_metal
+from app.generation.templates import template_water_liquid, template_molten_metal
 from app.lammps.validator import ScriptValidator
 
 
@@ -35,12 +35,91 @@ class TestLiquidStateModules(unittest.TestCase):
         self.assertEqual(res["components_averaged"], 3)
         self.assertIn("scientific_note", res)
 
+    def test_green_kubo_integral_matches_closed_form(self):
+        # integral of exp(-t/100) from 0 to 395 fs (80% cutoff of 100 points) = 100 * (1 - e^-3.95)
+        import math
+        time_pts = [float(i * 5) for i in range(100)]
+        acf = [math.exp(-t / 100.0) for t in time_pts]
+        res = calculate_green_kubo_viscosity(time_pts, acf, units="lj", volume=2.0, temp=4.0)
+        expected = 100.0 * (1.0 - math.exp(-3.95))
+        self.assertAlmostEqual(res["integrated_integral"], expected, delta=expected * 1e-3)
+        self.assertAlmostEqual(res["viscosity_pa_s"], res["integrated_integral"] * 2.0 / 4.0)
+        running = res["running_integral"]
+        self.assertEqual(len(running), res["data_points_integrated"])
+        self.assertEqual(running[-1], res["integrated_integral"])
+        self.assertEqual(running, sorted(running))  # positive ACF: the integral only grows
+
+    def test_green_kubo_rejects_mismatched_lengths(self):
+        # Used to raise IndexError while averaging the components.
+        res = calculate_green_kubo_viscosity([0.0, 1.0, 2.0], [1.0, 0.5])
+        self.assertFalse(res["converged"])
+        self.assertEqual(res["viscosity_pa_s"], 0.0)
+
+    def test_green_kubo_real_and_metal_units_agree(self):
+        # The same physical ACF in real units (atm, fs) and metal units (bar, ps) is one viscosity.
+        import math
+        t_fs = [float(i * 2) for i in range(400)]
+        acf_atm2 = [1.0e4 * math.exp(-t / 150.0) for t in t_fs]
+        real = calculate_green_kubo_viscosity(t_fs, acf_atm2, units="real", volume=27000.0, temp=300.0)
+        metal = calculate_green_kubo_viscosity([t / 1000.0 for t in t_fs], [a * 1.01325 ** 2 for a in acf_atm2],
+                                               units="metal", volume=27000.0, temp=300.0)
+        self.assertAlmostEqual(metal["viscosity_pa_s"], real["viscosity_pa_s"], delta=real["viscosity_pa_s"] * 1e-9)
+        self.assertAlmostEqual(real["viscosity_cp"], real["viscosity_pa_s"] * 1000.0)
+
+    def test_green_kubo_refuses_non_physical_volume_and_temperature(self):
+        # volume=0 used to return 0 Pa·s, a negative volume a negative viscosity, and NaN a NaN.
+        t, acf = [0.0, 1.0, 2.0], [1.0, 0.5, 0.2]
+        for volume in (0.0, -8000.0, float("nan"), float("inf")):
+            res = calculate_green_kubo_viscosity(t, acf, volume=volume)
+            self.assertFalse(res["converged"])
+            self.assertEqual(res["viscosity_pa_s"], 0.0)
+            self.assertIn("volume", res["warning"])
+        res = calculate_green_kubo_viscosity(t, acf, temp=float("nan"))
+        self.assertFalse(res["converged"])
+        self.assertEqual(res["viscosity_pa_s"], 0.0)
+
+    def test_green_kubo_refuses_unsupported_units(self):
+        # 'si', 'cgs' or a typo used to be treated as LJ and reported as Pa·s.
+        for units in ("si", "cgs", "Real"):
+            res = calculate_green_kubo_viscosity([0.0, 1.0, 2.0], [1.0, 0.5, 0.2], units=units)
+            self.assertFalse(res["converged"])
+            self.assertEqual(res["viscosity_pa_s"], 0.0)
+            self.assertIn("not supported", res["warning"])
+
     def test_green_kubo_commands_generation(self):
         cmds = generate_green_kubo_commands(sample_interval=1, num_samples=50, corr_length=50)
         self.assertIn("variable        pxy equal pxy", cmds)
         self.assertIn("variable        pxz equal pxz", cmds)
         self.assertIn("variable        pyz equal pyz", cmds)
         self.assertIn("fix             fGK all ave/correlate", cmds)
+
+    def test_read_correlate_file_takes_the_last_block(self):
+        import math
+        import os
+        import tempfile
+        from app.lammps.viscosity import read_correlate_file
+
+        def block(step, scale):
+            rows = "".join(f"{i + 1} {i * 2} {50 - i} {scale * math.exp(-i / 4)} {scale} {scale}\n"
+                           for i in range(5))
+            return f"{step} 5\n" + rows
+
+        text = ("# Time-correlated data for fix fGK\n# Timestep Number-of-time-windows\n"
+                "# Index TimeDelta Ncount v_pxy*v_pxy v_pxz*v_pxz v_pyz*v_pyz\n"
+                + block(100, 9.0) + block(200, 1.0) + "300 5\n1 0 50 nan 1 1\n")   # cut off mid-write
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "profile.gk.2d")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            time, acfs = read_correlate_file(path, timestep=2.0)
+            with self.assertRaises(ValueError):
+                read_correlate_file(path, timestep=0)
+        self.assertEqual(time, [0.0, 4.0, 8.0, 12.0, 16.0])   # delta in steps x 2 fs
+        self.assertEqual(len(acfs), 3)
+        self.assertAlmostEqual(acfs[0][0], 1.0)                # the last complete block, not 9.0
+        res = calculate_green_kubo_viscosity(time, *acfs, units="real", volume=8000.0, temp=300.0)
+        self.assertEqual(res["components_averaged"], 3)
+        self.assertGreater(res["viscosity_pa_s"], 0)
 
     # ── Diffusion Module Tests (Einstein MSD) ────────────────────────
     def test_core_diffusion_calculation(self):
@@ -59,6 +138,42 @@ class TestLiquidStateModules(unittest.TestCase):
         cmds = generate_msd_commands(group="all", compute_id="cMSD")
         self.assertIn("compute         cMSD all msd", cmds)
         self.assertIn("fix             fMSD all ave/time", cmds)
+        self.assertIn('title1 "# TimeStep MSD_total"', cmds)   # the column is a step, not a time
+
+    def test_msd_file_steps_become_picoseconds(self):
+        import tempfile
+        from app.lammps.diffusion import read_msd_file
+        # fix ave/time output: 1 fs steps every 10 steps, MSD growing 1.5 A^2 per ps
+        lines = ["# TimeStep MSD_total", ""] + [f"{s} {1.5 * s * 0.001}" for s in range(0, 50010, 10)]
+        with tempfile.NamedTemporaryFile("w", suffix=".out", delete=False) as f:
+            f.write("\n".join(lines))
+        t, msd = read_msd_file(f.name, timestep_ps=0.001)
+        self.assertAlmostEqual(t[-1], 50.0)
+        res = calculate_diffusion_coefficient(t, msd)
+        self.assertAlmostEqual(res["diffusion_coefficient_m2_s"], 2.5e-9, places=12)
+        # Fitting against the raw step numbers would have given a D 1000x too small.
+        steps = [float(line.split()[0]) for line in lines[2:]]
+        self.assertAlmostEqual(calculate_diffusion_coefficient(steps, msd)["diffusion_coefficient_m2_s"], 2.5e-12, places=15)
+        for bad in (0, -0.001, float("nan"), float("inf"), None, "0.001"):
+            with self.assertRaises(ValueError, msg=repr(bad)):
+                read_msd_file(f.name, timestep_ps=bad)
+
+    def test_msd_fit_refuses_a_bad_start_fraction_and_skips_nan_rows(self):
+        import tempfile
+        from app.lammps.diffusion import read_msd_file
+        t = [i * 0.01 for i in range(100)]
+        msd = [6.0 * x for x in t]
+        for bad in (-0.5, 1.0, float("nan")):
+            with self.assertRaises(ValueError):
+                calculate_diffusion_coefficient(t, msd, fit_start_fraction=bad)
+        self.assertAlmostEqual(calculate_diffusion_coefficient(t, msd, fit_start_fraction=0.0)["slope_angstrom2_ps"], 6.0)
+        lines = ["0 0.0", "10 0.06", "20 nan", "30 0.18", "40 -inf", "50 0.30"]
+        with tempfile.NamedTemporaryFile("w", suffix=".out", delete=False) as f:
+            f.write("\n".join(lines))
+        times, values = read_msd_file(f.name, timestep_ps=0.001)
+        self.assertEqual(len(times), 4)
+        res = calculate_diffusion_coefficient(times, values, fit_start_fraction=0.0)
+        self.assertAlmostEqual(res["slope_angstrom2_ps"], 6.0)
 
     # ── Template & Protocol Tests ────────────────────────────────────
     def test_spce_water_template_syntax(self):

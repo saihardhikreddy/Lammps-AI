@@ -59,7 +59,7 @@ class _Incomplete(Exception):
 
 
 def _position_columns(col_idx: Dict[str, int], box: List[List[float]], dims: int):
-    """For each axis: (column index, scale (lo, hi) or None). Wrapped > scaled > unwrapped."""
+    """For each axis: (column index, scale (lo, hi) or None). Wrapped > scaled > unwrapped > scaled unwrapped."""
     out = []
     for axis, name in enumerate(("x", "y", "z")[:dims]):
         if name in col_idx:
@@ -68,6 +68,8 @@ def _position_columns(col_idx: Dict[str, int], box: List[List[float]], dims: int
             out.append((col_idx[name + "s"], (box[axis][0], box[axis][1])))
         elif name + "u" in col_idx:
             out.append((col_idx[name + "u"], None))
+        elif name + "su" in col_idx and axis < len(box):     # scaled and unwrapped
+            out.append((col_idx[name + "su"], (box[axis][0], box[axis][1])))
         else:
             out.append((None, None))
     return out

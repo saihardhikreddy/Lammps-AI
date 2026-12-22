@@ -1,7 +1,23 @@
 """Deterministic Thermodynamic and Simulation Output Parser with Time-Series Extraction."""
 from pathlib import Path
-from typing import Dict, List, Any, Optional
+from typing import Dict, List, Any
 import math
+
+def _round(x: float) -> float:
+    """4 decimals, like before, but at least 4 significant figures for small values.
+
+    Plain round(x, 4) turned a water self-diffusion coefficient in real units
+    (v_D_fit ~ 2.3e-05 A^2/fs) into 0.0, and small pressures or MSD slopes likewise.
+    """
+    if x == 0 or not math.isfinite(x):
+        return x
+    return round(x, max(4, 3 - math.floor(math.log10(abs(x)))))
+
+
+def _json_number(x: float):
+    """x, or None for nan/inf, which JSON can't carry (the browser's JSON.parse rejects NaN)."""
+    return x if math.isfinite(x) else None
+
 
 class ThermoParser:
     """Parses LAMMPS log files, computes statistics, and extracts time-series for visualization."""
@@ -41,7 +57,11 @@ class ThermoParser:
                 continue
 
             if in_thermo:
-                if "Loop time of" in line_str or "ERROR" in line_str or "WARNING" in line_str or line_str.startswith("---"):
+                # LAMMPS prints warnings in the middle of a run (e.g. lost atoms, neighbor list
+                # rebuilds); the table carries on after them, so only note them.
+                if line_str.startswith("WARNING:"):
+                    continue
+                if "Loop time of" in line_str or "ERROR" in line_str or line_str.startswith("---"):
                     in_thermo = False
                     if headers and current_rows:
                         thermo_blocks.append({"headers": headers, "rows": current_rows})
@@ -78,6 +98,23 @@ class ThermoParser:
         stability = self._check_stability(latest["headers"], latest["rows"])
         time_series = self._extract_time_series(latest["headers"], latest["rows"])
 
+        # A run that blows up prints nan/inf. Those rows used to be averaged in (NaN means),
+        # sent to the browser as bare NaN (not valid JSON), and a short blown-up run was even
+        # reported as "Equilibrated".
+        bad_rows = sum(1 for r in latest["rows"] if not all(math.isfinite(v) for v in r))
+        if bad_rows:
+            stability["non_finite_rows"] = bad_rows
+            stability["temperature_stabilized"] = False
+            verdict = f"Unstable ({bad_rows} thermo row(s) with nan/inf: the run blew up)"
+        elif len(latest["rows"]) < 8:
+            # Too few rows to judge; this used to fall through to "Equilibrated".
+            verdict = "Inconclusive (short run)"
+        elif "temperature_stabilized" not in stability:
+            # No Temp column, so nothing was checked; also used to say "Equilibrated".
+            verdict = "Inconclusive (no Temp column)"
+        else:
+            verdict = "Equilibrated" if stability["temperature_stabilized"] else "Fluctuating"
+
         return {
             "parsed": True,
             "stage_count": len(thermo_blocks),
@@ -85,18 +122,18 @@ class ThermoParser:
             "headers": latest["headers"],
             "row_count": len(latest["rows"]),
             "summary": summary,
-            "stability": "Equilibrated" if stability.get("temperature_stabilized", True) else "Fluctuating",
+            "stability": verdict,
             "stability_analysis": stability,
             "time_series": time_series,
             "warnings": warnings_found,
             "errors": errors_found,
-            "raw_rows": latest["rows"]
+            "raw_rows": [[_json_number(v) for v in r] for r in latest["rows"]]
         }
 
     def _extract_time_series(self, headers: List[str], rows: List[List[float]]) -> Dict[str, List[float]]:
         series = {}
         for idx, col in enumerate(headers):
-            series[col] = [r[idx] for r in rows]
+            series[col] = [_json_number(r[idx]) for r in rows]   # nan/inf -> None (a gap)
         return series
 
     def _compute_summary(self, headers: List[str], rows: List[List[float]]) -> Dict[str, Any]:
@@ -104,7 +141,11 @@ class ThermoParser:
             return {}
         summary = {}
         for idx, col in enumerate(headers):
-            values = [r[idx] for r in rows]
+            values = [r[idx] for r in rows if math.isfinite(r[idx])]
+            skipped = len(rows) - len(values)
+            if not values:
+                summary[col] = {"non_finite": skipped}
+                continue
             n = len(values)
             mean_val = sum(values) / n
             variance = sum((x - mean_val) ** 2 for x in values) / n
@@ -112,14 +153,16 @@ class ThermoParser:
             drift = values[-1] - values[0]
 
             summary[col] = {
-                "initial": round(values[0], 4),
-                "final": round(values[-1], 4),
-                "min": round(min(values), 4),
-                "max": round(max(values), 4),
-                "mean": round(mean_val, 4),
-                "std_dev": round(std_dev, 4),
-                "drift": round(drift, 4)
+                "initial": _round(values[0]),
+                "final": _round(values[-1]),
+                "min": _round(min(values)),
+                "max": _round(max(values)),
+                "mean": _round(mean_val),
+                "std_dev": _round(std_dev),
+                "drift": _round(drift)
             }
+            if skipped:
+                summary[col]["non_finite"] = skipped   # stats above use the finite values only
         return summary
 
     def _check_stability(self, headers: List[str], rows: List[List[float]]) -> Dict[str, Any]:
@@ -132,7 +175,10 @@ class ThermoParser:
 
         if "Temp" in headers:
             t_idx = headers.index("Temp")
-            recent_temps = [r[t_idx] for r in recent_rows]
+            recent_temps = [r[t_idx] for r in recent_rows if math.isfinite(r[t_idx])]
+            if not recent_temps:
+                res["temperature_stabilized"] = False
+                return res
             recent_mean = sum(recent_temps) / len(recent_temps)
             recent_std = math.sqrt(sum((x - recent_mean) ** 2 for x in recent_temps) / len(recent_temps))
             fluctuation_pct = (recent_std / max(abs(recent_mean), 1e-4)) * 100

@@ -217,7 +217,7 @@
       </div>
       <div class="stack" id="stack">
         <span class="packet" id="packet"></span>
-        <div class="layer glass"><h3>Web chatbot UI <small>/api/chat · /api/run · /api/run/stream · /api/preset</small></h3><p>Chat, confirmation modal with the script and validation result, trajectory player.</p><div class="files"><code>index.html</code><code>app.js</code><code>trajectory-viewer.js</code><code>param-runs.js</code></div></div>
+        <div class="layer glass"><h3>Web chatbot UI <small>/api/chat · /api/run · /api/run/stream · /api/preset</small></h3><p>Chat, confirmation modal with the script and validation result, trajectory player.</p><div class="files"><code>index.html</code><code>app.js</code><code>trajectory-viewer.js</code></div></div>
         <div class="layer glass"><h3>Chatbot router <small>templates first, model optional</small></h3><p>Parses intent (temperatures in K or °C, "32k atoms", timesteps in fs or ps) and picks a path.</p><div class="files"><code>router.py</code><code>intent.py</code><code>gemini_adapter.py</code><code>llm_adapter.py</code></div></div>
         <div class="layer glass"><h3>Knowledge, generation, validation</h3><p>Retriever over built-in LAMMPS knowledge; script generator and planner; static validator and error diagnostics.</p><div class="files"><code>retriever.py</code><code>generator.py</code><code>planner.py</code><code>validator.py</code><code>error_analyzer.py</code></div></div>
         <div class="layer glass"><h3>Transport core</h3><p>Einstein MSD diffusion, Green-Kubo viscosity, thermo and dump parsers.</p><div class="files"><code>diffusion.py</code><code>viscosity.py</code><code>parser.py</code><code>trajectory_parser.py</code></div></div>

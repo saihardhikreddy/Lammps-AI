@@ -17,7 +17,8 @@ of thousands to millions of timesteps) or averaging over multiple independent ru
 The long-time tail of the autocorrelation function accumulates statistical noise;
 short runs will not yield physically converged viscosity values.
 """
-from typing import List, Dict, Any, Optional
+import math
+from typing import List, Dict, Any, Optional, Tuple
 
 # Boltzmann constant in SI units (J / K)
 KB_SI = 1.380649e-23
@@ -77,14 +78,37 @@ def calculate_green_kubo_viscosity(
         Dictionary with integrated shear viscosity in Pa·s and cP (mPa·s),
         running integral, and scientific convergence notes.
     """
-    n = len(time_pts)
-    if n < 2 or len(acf_pxy) < 2 or temp <= 0:
+    if units not in ("real", "metal", "lj"):
+        # Any other style used to fall through to the LJ branch: a reduced-unit number labelled
+        # as Pa·s. Only these three have their pressure and time units converted here.
         return {
             "viscosity_pa_s": 0.0,
             "viscosity_cp": 0.0,
             "units": units,
             "converged": False,
-            "warning": "Insufficient autocorrelation data points or non-physical temperature."
+            "warning": f"Units '{units}' are not supported; use 'real', 'metal' or 'lj'.",
+        }
+
+    # A zero or negative box volume used to give a viscosity of 0 or below 0 Pa·s with no
+    # warning, and a NaN volume or temperature slipped past "temp <= 0" and returned NaN.
+    if not (isinstance(volume, (int, float)) and math.isfinite(volume) and volume > 0):
+        return {
+            "viscosity_pa_s": 0.0,
+            "viscosity_cp": 0.0,
+            "units": units,
+            "converged": False,
+            "warning": f"Box volume must be a positive number, got {volume!r}.",
+        }
+
+    n = len(time_pts)
+    if n < 2 or len(acf_pxy) != n or not (math.isfinite(temp) and temp > 0):
+        return {
+            "viscosity_pa_s": 0.0,
+            "viscosity_cp": 0.0,
+            "units": units,
+            "converged": False,
+            "warning": ("Insufficient autocorrelation data points, P_xy ACF length does not match "
+                        "the time points, or non-physical temperature."),
         }
 
     # Average over available off-diagonal stress components
@@ -138,6 +162,9 @@ def calculate_green_kubo_viscosity(
         "viscosity_pa_s": viscosity_pa_s,
         "viscosity_cp": viscosity_cp,
         "integrated_integral": integral,
+        # Running integral of the ACF (raw units) at each time point up to the cutoff;
+        # plot it to check that it has reached a plateau.
+        "running_integral": running_integral,
         "components_averaged": m,
         "data_points_integrated": max_idx,
         "units": units,
@@ -146,3 +173,40 @@ def calculate_green_kubo_viscosity(
             "with noise filtering or block-averaging to ensure the stress correlation integral reaches a stable plateau."
         )
     }
+
+
+def read_correlate_file(path: str, timestep: float) -> Tuple[List[float], List[List[float]]]:
+    """(time, [acf per column]) from a fix ave/correlate file such as profile.gk.2d, ready for
+    calculate_green_kubo_viscosity(time, *acfs, ...).
+
+    The file holds one block per output step: a "<timestep> <rows>" line, then rows of
+    "<index> <delta> <count> <value> ...", where delta counts timesteps. With "ave running"
+    every block averages everything so far, so only the last complete block is returned.
+    `timestep` is the run's timestep in the units calculate_green_kubo_viscosity expects
+    (fs for real, ps for metal, tau for lj). Rows with nan or inf values are skipped.
+    """
+    if not timestep or not timestep > 0:
+        raise ValueError(f"timestep must be positive, got {timestep!r}")
+    blocks: List[List[List[float]]] = []
+    expected = 0
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            parts = line.split()
+            if not parts or parts[0].startswith("#"):
+                continue
+            try:
+                nums = [float(x) for x in parts]
+            except ValueError:
+                continue
+            if len(nums) == 2:                      # block header: timestep, number of rows
+                blocks.append([])
+                expected = int(nums[1])
+            elif len(nums) >= 4 and blocks:
+                blocks[-1].append(nums)
+    complete = [b for b in blocks if len(b) == expected] or blocks
+    if not complete or not complete[-1]:
+        raise ValueError(f"no correlation data in {path}")
+    rows = [r for r in complete[-1] if all(math.isfinite(v) for v in r)]
+    time = [r[1] * timestep for r in rows]
+    acfs = [[r[c] for r in rows] for c in range(3, len(rows[0]))] if rows else []
+    return time, acfs

@@ -108,18 +108,30 @@ class IntentExtractor:
         target_temp = None
         start_temp = None
 
+        # A "k" after a number is kelvin unless it is a thousand of something: "32k atoms" used to
+        # be read as 32 K (and the atom count was lost).
+        # A "k" followed by "/" is a rate unit (K/s, K/ps), not a temperature: "cooling rate of
+        # 1e12 K/s" used to set the temperature to 12 K, and "0.5 K/ps" to 0.5 K.
+        kelvin = r'(?:k\b(?!\s*(?:atoms|particles|molecules)\b)(?!\s*/)|kelvin)'
+
         # Check for range: "from 2000 K to 300 K" or "quench 2000 to 300 K"
-        range_match = re.search(r'(?:from|quench|cool(?:ing)?)\s*(\d+(?:\.\d+)?)\s*(?:k)?\s*(?:to|down to)\s*(\d+(?:\.\d+)?)\s*(?:k\b|kelvin)', lower)
+        range_match = re.search(r'(?:from|quench|cool(?:ing)?)\s*(\d+(?:\.\d+)?)\s*(?:k)?\s*(?:to|down to)\s*(\d+(?:\.\d+)?)\s*' + kelvin, lower)
         if range_match:
             start_temp = float(range_match.group(1))
             target_temp = float(range_match.group(2))
             user_temp_specified = True
         else:
-            # "2k atoms" is a count, not 2 K
-            temp_match = re.search(r'(\d+(?:\.\d+)?)\s*(?:k\b|kelvin)(?!\s*(?:atoms|particles|molecules)\b)', lower)
+            temp_match = re.search(r'(?<![\w.+-])(\d+(?:\.\d+)?)\s*' + kelvin, lower)
+            # "25 °C" or "1200 degrees Celsius" used to be ignored, and the run quietly got the
+            # material's default temperature instead.
+            celsius_match = re.search(
+                r'(-?\d+(?:\.\d+)?)\s*(?:°\s*c\b|º\s*c\b|degrees?\s*c(?:elsius)?\b|celsius\b)', lower)
             reduced_match = re.search(r't\*\s*(?:=|of|:)?\s*(\d+(?:\.\d+)?)', lower)   # reduced LJ temperature
             if temp_match:
                 target_temp = float(temp_match.group(1))
+                user_temp_specified = True
+            elif celsius_match:
+                target_temp = round(float(celsius_match.group(1)) + 273.15, 2)
                 user_temp_specified = True
             elif reduced_match:
                 target_temp = float(reduced_match.group(1))
@@ -172,14 +184,14 @@ class IntentExtractor:
         else:
             ensemble_specified = False
 
-        # Atom count (e.g., "5000 atoms", "32000 particles", "N=10000")
+        # Atom count (e.g., "5000 atoms", "32000 particles", "32k atoms", "N=10000")
         atom_count = None
         atom_match = re.search(r'(?<![-\d.])\b(\d+(?:\.\d+)?)\s*(k)?\s*(?:atoms|particles|molecules)\b|\bn\s*=\s*(\d+)\b', lower)
         if atom_match:
-            if atom_match.group(3):
-                atom_count = int(atom_match.group(3))
+            if atom_match.group(1):
+                atom_count = int(round(float(atom_match.group(1)) * (1000 if atom_match.group(2) else 1)))
             else:
-                atom_count = int(float(atom_match.group(1)) * (1000 if atom_match.group(2) else 1))
+                atom_count = int(atom_match.group(3))
         box, box_unit = parse_box(lower)
 
         # Quench Rate (e.g. "quench rate 1e12 K/s", "cooling rate of 0.5 K/ps")

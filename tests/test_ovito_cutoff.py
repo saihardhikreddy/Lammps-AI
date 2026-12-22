@@ -3,7 +3,12 @@ import unittest
 import tempfile
 import shutil
 from pathlib import Path
-import numpy as np
+
+try:
+    import numpy as np
+except ImportError:
+    # OVITO rendering is optional (requirements-visualization.txt); the core needs no numpy.
+    raise unittest.SkipTest("OVITO cutoff tests need numpy")
 
 from app.lammps.ovito_renderer import (
     detect_units,
