@@ -677,7 +677,7 @@ $('#secGrid').innerHTML=SEC.map(([h,p])=>`<div class="sec"><h3>${esc(h)}</h3><p>
 /* ---------- Roadmap ---------- */
 const TL=[
   ['done','Done','Research scaffolding and documentation','Repository layout and the MLIP research plan.'],
-  ['done','Done','Local simulation research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 315 tests in CI.'],
+  ['done','Done','Local simulation research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 387 tests in CI.'],
   ['next','Planned','Parameter templates for in.* scripts','Automated input generation from parameter templates.'],
   ['next','Planned','Dump files to ASE and NetworkX graphs','A pipeline from LAMMPS .dump output to graph datasets.'],
   ['next','Planned','EAM vs MLIP benchmark','FCC copper tensile deformation, comparing a classical potential with a learned one.'],

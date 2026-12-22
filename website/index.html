@@ -742,7 +742,7 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
     <p class="lede">One sentence in. A validated LAMMPS simulation, a live 3D trajectory and real diffusion and viscosity numbers out, on your own machine, without writing a single line of input script.</p>
     <div class="hero-slide" id="heroSlide"><button class="getbtn big" type="button" data-open-install><span class="lvl" aria-hidden="true"><svg class="wave" viewBox="0 0 240 24" preserveAspectRatio="none"><path d="M0 12C20 4 40 4 60 12S100 20 120 12S160 4 180 12S220 20 240 12V24H0Z"/></svg></span><svg class="dl" viewBox="0 0 24 24" aria-hidden="true"><path class="tray" d="M5 19h14"/><path class="shaft" d="M12 4v8"/><path class="arrow" d="M8 9l4 4 4-4"/><circle class="drip" cx="12" cy="14.5" r="1.5"/></svg>Install <span class="gm">γ</span>LAMMPS</button></div>
     <div class="hero-sub"><button class="cmdpill glass" id="heroCmd" aria-label="Copy the install command"><code>git clone https://github.com/saihardhikreddy/Lammps-AI.git &amp;&amp; cd Lammps-AI &amp;&amp; ./run.sh</code><b>Copy</b></button><a class="btn ghost" href="#architecture">See how it works</a></div>
-    <div class="trust"><span>184 tests in CI</span><span>No cloud needed</span><span>Python standard library only</span></div>
+    <div class="trust"><span>387 tests in CI</span><span>No cloud needed</span><span>Python standard library only</span></div>
   </div>
   <figure class="demo glass" aria-label="Replay of the γLAMMPS workflow">
       <div class="dbar"><i></i><i></i><i></i><span><span class="gm">γ</span>LAMMPS · 127.0.0.1:8000</span><span class="live" style="flex:none;margin:0">Live</span></div>
@@ -760,7 +760,7 @@ html.wgl .hero :is(.lmpbtn,.cmdpill,.btn.ghost):hover{background-image:radial-gr
 </header>
 
 <section class="stats" aria-label="Project in numbers">
-  <div class="stat"><b>184</b><span>automated tests, run in CI on Python 3.9 and 3.12</span></div>
+  <div class="stat"><b>387</b><span>automated tests, run in CI on Python 3.9 and 3.12</span></div>
   <div class="stat"><b><em>0</em></b><span>third-party packages needed by the core: Python standard library only</span></div>
   <div class="stat"><b>6</b><span>liquids with validated templates: LJ fluid or argon, SPC/E water, molten Al, Cu, Ni and Fe</span></div>
   <div class="stat"><b>22 Jul 2025</b><span>LAMMPS release every template was run against</span></div>
@@ -1902,7 +1902,7 @@ $('#secGrid').innerHTML=SEC.map(([h,p])=>`<div class="sec"><h3>${esc(h)}</h3><p>
 /* ---------- Roadmap ---------- */
 const TL=[
   ['done','Done','Research scaffolding and documentation','Repository layout and the MLIP research plan.'],
-  ['done','Done','Local liquid research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 184 tests in CI.'],
+  ['done','Done','Local liquid research assistant','Script generation, validator, runner with live streaming, trajectory viewer, 387 tests in CI.'],
   ['next','Planned','Parameter templates for in.* scripts','Automated input generation from parameter templates.'],
   ['next','Planned','Dump files to ASE and NetworkX graphs','A pipeline from LAMMPS .dump output to graph datasets.'],
   ['next','Planned','EAM vs MLIP benchmark','FCC copper tensile deformation, comparing a classical potential with a learned one.'],
