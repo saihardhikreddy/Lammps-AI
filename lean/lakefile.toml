@@ -1,0 +1,12 @@
+# Formal proofs of the maths behind γLAMMPS (Lean 4 + Mathlib). Not used by the app at run time:
+# `lake build` here checks every proof. See README.md.
+name = "GammaLammpsProofs"
+defaultTargets = ["GammaLammps"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.37.1"
+
+[[lean_lib]]
+name = "GammaLammps"
