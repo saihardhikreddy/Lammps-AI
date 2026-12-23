@@ -223,5 +223,24 @@ class TestRealActiveLiquidRun(_TmpRuns):
         self.assertGreater(changes["liq_rotating"]["mean"], 20.0)
 
 
+class TestActiveLiquidAnalysis(unittest.TestCase):
+    def test_summarize_run_matches_headings_by_atom_id(self):
+        from app.lammps.active_liquid_analysis import summarize_run
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        (d / "params.json").write_text(json.dumps({"values": {"a_force": 1.0, "damp": 1.0, "input": "init.data"}}))
+        (d / "log.lammps").write_text("Step c_msd[4]\n0 0.0\n10 1.2\n")
+        # Atom rows swap order between frame 0 and frame 10 while headings stay unchanged.
+        dump = ("ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n2\nITEM: BOX BOUNDS pp pp pp\n0 10\n0 10\n-0.1 0.1\n"
+                "ITEM: ATOMS id x y vx vy mux muy f_f5[1] f_f5[2]\n"
+                "1 1 1 1 0 1 0 0 0\n2 2 2 -1 0 -1 0 0 0\n"
+                "ITEM: TIMESTEP\n10\nITEM: NUMBER OF ATOMS\n2\nITEM: BOX BOUNDS pp pp pp\n0 10\n0 10\n-0.1 0.1\n"
+                "ITEM: ATOMS id x y vx vy mux muy f_f5[1] f_f5[2]\n"
+                "2 2 2 -1 0 -1 0 0 0\n1 1 1 1 0 1 0 0 0\n")
+        (d / lp.DUMP_FILE).write_text(dump, encoding="utf-8")
+        res = summarize_run(d, with_headings=True)
+        self.assertEqual(res["heading_first_to_last_deg"], {"max": 0.0, "mean": 0.0})
+
+
 if __name__ == "__main__":
     unittest.main()

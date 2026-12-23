@@ -105,6 +105,20 @@ class TestWriters(unittest.TestCase):
         self.assertIn('pbc="T T F"', lines[1])
         self.assertEqual(lines[2].split()[:4], ["Cu", "5.0", "2.5", "2.0"])
 
+    def test_scaled_unwrapped_positions_exported(self):
+        p = self.dir / "dump.su"
+        p.write_text("ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n1\nITEM: BOX BOUNDS pp pp pp\n"
+                     "0 10\n0 20\n0 4\nITEM: ATOMS id type xsu ysu zsu\n1 1 1.5 -0.25 0.5\n")
+        out = io.StringIO()
+        self.assertEqual(run_files.write_xyz(p, out), 1)
+        self.assertEqual(out.getvalue().splitlines()[2].split(), ["X", "15.0", "-5.0", "2.0"])
+
+    def test_iter_dump_stops_cleanly_on_truncated_box_bounds(self):
+        for suffix in ("", "0 10\n", "0 10\n\n"):
+            p = self.dir / "dump.trunc"
+            p.write_text(f"ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n1\nITEM: BOX BOUNDS pp pp pp\n{suffix}")
+            self.assertEqual(list(run_files.iter_dump(p)), [])
+
 
 class TestEndpoints(unittest.TestCase):
     @classmethod

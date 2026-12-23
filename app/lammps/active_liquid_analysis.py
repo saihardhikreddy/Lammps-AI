@@ -83,14 +83,20 @@ def summarize_run(run_dir: Path, with_headings: bool = True) -> Dict[str, Any]:
         "final_msd_total": thermo and thermo["c_msd[4]"],
     }
     if with_headings:
-        def mu(fr):
-            return [(fr["fields"]["mux"][i], fr["fields"]["muy"][i]) for i in range(fr["natoms"])]
-        ids = [int(v) for v in first["fields"]["id"]]
-        d_fl = angle_change(mu(first), mu(last))
-        res["heading_first_to_last_deg"] = {"max": max(d_fl), "mean": sum(d_fl) / len(d_fl)}
+        def mu_by_id(fr):
+            f_ = fr["fields"]
+            return {int(f_["id"][i]): (f_["mux"][i], f_["muy"][i]) for i in range(fr["natoms"])}
+        first_mu = mu_by_id(first)
+        last_mu = mu_by_id(last)
+        common_ids = [i for i in first_mu if i in last_mu]
+        d_fl = angle_change([first_mu[i] for i in common_ids], [last_mu[i] for i in common_ids])
+        if d_fl:
+            res["heading_first_to_last_deg"] = {"max": max(d_fl), "mean": sum(d_fl) / len(d_fl)}
         copy = run_dir / params.get("input_run_copy", values["input"])
         if copy.exists():
             init = data_file_headings(copy)
-            d_il = angle_change([init[i] for i in ids], mu(last))
-            res["heading_initial_data_to_last_deg"] = {"max": max(d_il), "mean": sum(d_il) / len(d_il)}
+            init_ids = [i for i in last_mu if i in init]
+            d_il = angle_change([init[i] for i in init_ids], [last_mu[i] for i in init_ids])
+            if d_il:
+                res["heading_initial_data_to_last_deg"] = {"max": max(d_il), "mean": sum(d_il) / len(d_il)}
     return res

@@ -116,6 +116,16 @@ class TestLegacy3D(unittest.TestCase):
         self.assertTrue(fr["has_ke"])
         self.assertEqual(fr["columns"], ["id", "type", "x", "y", "z", "ke", "von_mises_stress"])
 
+    def test_3d_scaled_unwrapped_dump_detected_as_3d(self):
+        d = Path(tempfile.mkdtemp())
+        dump = d / "dump.lammpstrj"
+        dump.write_text("ITEM: TIMESTEP\n0\nITEM: NUMBER OF ATOMS\n1\nITEM: BOX BOUNDS pp pp pp\n0 10\n0 10\n0 10\n"
+                        "ITEM: ATOMS id type xsu ysu zsu\n1 1 0.25 0.5 0.75\n", encoding="utf-8")
+        frames, _ = parse_dump_frames(dump, 0)
+        self.assertEqual(frames[0]["dimension"], 3)
+        atom = frames[0]["atoms"][0]
+        self.assertEqual((atom["x"], atom["y"], atom["z"]), (2.5, 5.0, 7.5))
+
 
 if __name__ == "__main__":
     unittest.main()

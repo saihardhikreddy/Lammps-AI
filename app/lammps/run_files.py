@@ -55,9 +55,13 @@ def zip_run(work_dir: Path) -> Path:
     """Zip every listed file into a temporary file (caller deletes it). Stored under <run_id>/."""
     tmp = tempfile.NamedTemporaryFile(prefix="run_", suffix=".zip", delete=False)
     tmp.close()
-    with zipfile.ZipFile(tmp.name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for f in list_files(work_dir):
-            z.write(work_dir / f["name"], arcname=f"{work_dir.name}/{f['name']}")
+    try:
+        with zipfile.ZipFile(tmp.name, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as z:
+            for f in list_files(work_dir):
+                z.write(work_dir / f["name"], arcname=f"{work_dir.name}/{f['name']}")
+    except Exception:
+        Path(tmp.name).unlink(missing_ok=True)
+        raise
     return Path(tmp.name)
 
 
@@ -81,8 +85,11 @@ def iter_dump(path: Path) -> Iterator[Tuple[int, List[List[float]], List[str], L
                 flags = bh.split()[3:]
                 box = []
                 line = f.readline()
-                while not line.startswith("ITEM:"):
-                    box.append([float(x) for x in line.split()[:2]])
+                while line and not line.startswith("ITEM:"):
+                    parts = line.split()
+                    if len(parts) < 2:
+                        return
+                    box.append([float(parts[0]), float(parts[1])])
                     line = f.readline()
                 assert line.startswith("ITEM: ATOMS") and len(box) in (2, 3)
             except (ValueError, AssertionError, IndexError):
@@ -118,7 +125,7 @@ def write_xyz(dump: Path, out: IO[str], extended: bool = False) -> int:
         pos = []
         used = set()
         for axis, a in enumerate("xyz"):
-            for name, scaled in ((a, False), (a + "s", True), (a + "u", False)):
+            for name, scaled in ((a, False), (a + "s", True), (a + "u", False), (a + "su", True)):
                 if name in idx:
                     pos.append((idx[name], box[axis] if scaled else None))
                     used.add(name)

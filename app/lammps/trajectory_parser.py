@@ -118,7 +118,7 @@ def _read_frame(f, columns: Optional[Sequence[str]]) -> Dict[str, Any]:
     col_names = line.split()[2:] or ["id", "type", "x", "y", "z"]
     col_idx = {name.lower(): i for i, name in enumerate(col_names)}
 
-    has_z = any(c in col_idx for c in ("z", "zs", "zu"))
+    has_z = any(c in col_idx for c in ("z", "zs", "zu", "zsu"))
     z_extent = (box[2][1] - box[2][0]) if len(box) == 3 else 0.0
     dimension = 3 if (has_z and z_extent >= FLAT_Z_EXTENT) else 2
 
