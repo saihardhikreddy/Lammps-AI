@@ -1,5 +1,6 @@
 """Scientific and Syntax Validation Engine for LAMMPS Scripts."""
 from typing import List, Dict, Any, Optional
+import math
 import re
 
 def is_escaping_path(token: str) -> bool:
@@ -10,7 +11,7 @@ def is_escaping_path(token: str) -> bool:
     if re.match(r"^[A-Za-z]:[\\/]", t):
         return True
     parts = t.replace("\\", "/").split("/")
-    return len(parts) > 1 and ".." in parts
+    return t == ".." or (len(parts) > 1 and ".." in parts)
 
 
 FORBIDDEN_COMMANDS = ("shell", "python", "system")
@@ -67,9 +68,11 @@ class ScriptValidator:
                                   f"({', '.join(sorted(allowed_inputs))}); got '{tok}' ({where})")
             idx = FILE_TOKEN_INDEX.get(cmd)
             if idx is not None and cmd != "include" and len(toks) > idx:
-                name = resolve(toks[idx])
-                if name is None or re.search(r"[\\/]", name) or name in (".", ".."):
-                    errors.append(f"'{cmd}' must write a plain file name inside the run folder ({where})")
+                indices = (idx, idx + 1) if cmd == "restart" and len(toks) > idx + 1 else (idx,)
+                for j in indices:
+                    name = resolve(toks[j])
+                    if name is None or re.search(r"[\\/]", name) or name in (".", ".."):
+                        errors.append(f"'{cmd}' must write a plain file name inside the run folder ({where})")
         return {"valid": not errors, "executable": not errors, "errors": errors, "warnings": [],
                 "assumptions": [], "mode": "active_liquid_script"}
 
@@ -152,9 +155,11 @@ class ScriptValidator:
             elif cmd == "thermo" and len(tokens) > 1:
                 # Only "thermo N" sets how often thermo is printed; thermo_style just picks columns.
                 try:
-                    has_thermo = int(float(tokens[1])) > 0
+                    thermo_n = float(tokens[1])
                 except ValueError:
                     has_thermo = True   # a variable (thermo v_n): assume it is set sensibly
+                else:
+                    has_thermo = math.isfinite(thermo_n) and int(thermo_n) > 0
             elif cmd == "run":
                 has_run = True
             elif cmd == "minimize":
@@ -165,6 +170,10 @@ class ScriptValidator:
                     timestep_val = float(tokens[1])
                 except ValueError:
                     errors.append(f"Invalid timestep value: '{tokens[1]}'")
+                else:
+                    if not math.isfinite(timestep_val) or timestep_val <= 0:
+                        errors.append(f"Timestep must be a positive finite number, got '{tokens[1]}'")
+                        timestep_val = None
 
         # 1. Structural requirements
         if not units_style:

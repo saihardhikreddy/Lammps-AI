@@ -97,3 +97,22 @@ run 100"""
         res = self.validator.validate_static(script)
         self.assertTrue(len(res["warnings"]) > 0)
         self.assertTrue(any("timestep" in w.lower() for w in res["warnings"]))
+
+    def test_invalid_timestep_and_non_finite_thermo(self):
+        base = "units lj\natom_style atomic\nregion box block 0 4 0 4 0 4\ncreate_box 1 box\n" \
+               "create_atoms 1 box\npair_style lj/cut 2.5\npair_coeff 1 1 1.0 1.0 2.5\nfix 1 all nve\n"
+        for bad_dt in ("0", "-0.001", "nan", "inf"):
+            with self.subTest(timestep=bad_dt):
+                res = self.validator.validate_static(base + f"timestep {bad_dt}\nthermo 10\nrun 10")
+                self.assertFalse(res["valid"])
+                self.assertTrue(any("positive finite" in e for e in res["errors"]))
+        for bad_thermo in ("nan", "inf", "-5"):
+            with self.subTest(thermo=bad_thermo):
+                res = self.validator.validate_static(base + f"timestep 0.001\nthermo {bad_thermo}\nrun 10")
+                self.assertTrue(res["valid"])
+                self.assertTrue(any("thermo N" in w for w in res["warnings"]))
+
+    def test_active_liquid_restart_checks_second_filename(self):
+        res = self.validator.validate_active_liquid_script("restart 100 a.rst sub/b.rst\n", set())
+        self.assertFalse(res["valid"])
+        self.assertTrue(any("restart" in e for e in res["errors"]))

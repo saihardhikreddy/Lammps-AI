@@ -55,3 +55,19 @@ Loop time of 0.2 on 1 procs
         # Larger numbers are rounded as before.
         self.assertEqual(summary["Temp"]["mean"], 299.9)
         self.assertEqual(summary["c_cMSD[4]"]["final"], 0.281)
+
+    def test_back_to_back_thermo_blocks_and_mpi_errors_preserved(self):
+        log = ("Step Temp PotEng\n"
+               "0 300.0 -1.0\n"
+               "10 301.0 -1.1\n"
+               "Step Temp PotEng\n"
+               "10 301.0 -1.1\n"
+               "20 302.0 -1.2\n"
+               "ERROR on proc 0: Lost atoms (src/thermo.cpp:100)\n")
+        res = self.parser.parse_log_text(log)
+        self.assertEqual(res["stage_count"], 2)
+        self.assertEqual(len(res["all_stages"]), 2)
+        self.assertEqual(res["all_stages"][0]["Temp"]["initial"], 300.0)
+        self.assertEqual(res["all_stages"][1]["Temp"]["final"], 302.0)
+        self.assertEqual(len(res["errors"]), 1)
+        self.assertIn("ERROR on proc 0", res["errors"][0])

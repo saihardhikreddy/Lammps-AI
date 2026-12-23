@@ -157,7 +157,7 @@ class TestGeneratorScience(unittest.TestCase):
 
 class TestValidatorAndSandbox(unittest.TestCase):
     def test_escaping_paths(self):
-        for bad in ["/etc/passwd", "~/x", "../a", "a/../../b", "C:\\x", "\\\\server\\share"]:
+        for bad in ["/etc/passwd", "~/x", "..", "../a", "a/../../b", "C:\\x", "\\\\server\\share"]:
             self.assertTrue(is_escaping_path(bad), bad)
         for ok in ["/", "spce.mol", "v_a", "...", "Cu_zhou.eam.alloy", "dump.lammpstrj"]:
             self.assertFalse(is_escaping_path(ok), ok)

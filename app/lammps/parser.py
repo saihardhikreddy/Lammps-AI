@@ -46,11 +46,13 @@ class ThermoParser:
 
             if line_str.startswith("WARNING:"):
                 warnings_found.append(line_str)
-            elif line_str.startswith("ERROR:"):
+            elif line_str.startswith("ERROR:") or line_str.startswith("ERROR on proc"):
                 errors_found.append(line_str)
 
             # Detect start of thermo table
             if "Step" in line_str and any(col in line_str for col in ["Temp", "TotEng", "E_total", "PotEng", "Press", "E_pair", "Pzz"]):
+                if in_thermo and headers and current_rows:
+                    thermo_blocks.append({"headers": headers, "rows": current_rows})
                 in_thermo = True
                 headers = line_str.split()
                 current_rows = []
