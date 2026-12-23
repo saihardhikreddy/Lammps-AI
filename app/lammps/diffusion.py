@@ -31,7 +31,7 @@ def calculate_diffusion_coefficient(
     """
     # A negative fraction used to slice from the END of the series (-0.5 fitted only the last
     # half, silently), and NaN crashed int(); anything outside [0, 1) is a caller error.
-    if not (isinstance(fit_start_fraction, (int, float)) and 0 <= fit_start_fraction < 1):
+    if isinstance(fit_start_fraction, bool) or not (isinstance(fit_start_fraction, (int, float)) and 0 <= fit_start_fraction < 1):
         raise ValueError(f"fit_start_fraction must be in [0, 1), got {fit_start_fraction!r}")
     if len(time_ps) < 2 or len(msd_angstrom2) < 2 or len(time_ps) != len(msd_angstrom2):
         return {
@@ -114,7 +114,7 @@ def read_msd_file(path: str, timestep_ps: float) -> Tuple[List[float], List[floa
     inf are skipped.
     """
     # NaN slipped past "<= 0" (every comparison with NaN is False) and turned every time into NaN.
-    if not (isinstance(timestep_ps, (int, float)) and math.isfinite(timestep_ps) and timestep_ps > 0):
+    if isinstance(timestep_ps, bool) or not (isinstance(timestep_ps, (int, float)) and math.isfinite(timestep_ps) and timestep_ps > 0):
         raise ValueError(f"timestep_ps must be positive, got {timestep_ps!r}")
     time_ps: List[float] = []
     msd: List[float] = []

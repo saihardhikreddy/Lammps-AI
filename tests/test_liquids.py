@@ -69,14 +69,24 @@ class TestLiquidStateModules(unittest.TestCase):
     def test_green_kubo_refuses_non_physical_volume_and_temperature(self):
         # volume=0 used to return 0 Pa·s, a negative volume a negative viscosity, and NaN a NaN.
         t, acf = [0.0, 1.0, 2.0], [1.0, 0.5, 0.2]
-        for volume in (0.0, -8000.0, float("nan"), float("inf")):
+        for volume in (0.0, -8000.0, float("nan"), float("inf"), True):
             res = calculate_green_kubo_viscosity(t, acf, volume=volume)
             self.assertFalse(res["converged"])
             self.assertEqual(res["viscosity_pa_s"], 0.0)
             self.assertIn("volume", res["warning"])
-        res = calculate_green_kubo_viscosity(t, acf, temp=float("nan"))
+        for temp in (float("nan"), True, "300"):
+            res = calculate_green_kubo_viscosity(t, acf, temp=temp)
+            self.assertFalse(res["converged"])
+            self.assertEqual(res["viscosity_pa_s"], 0.0)
+        res = calculate_green_kubo_viscosity(t, acf, upper_cutoff_fraction=float("nan"))
         self.assertFalse(res["converged"])
-        self.assertEqual(res["viscosity_pa_s"], 0.0)
+        self.assertIn("upper_cutoff_fraction", res["warning"])
+        res = calculate_green_kubo_viscosity(t, acf, acf_pxz=[1.0, 0.5])
+        self.assertFalse(res["converged"])
+        self.assertIn("P_xz", res["warning"])
+        res = calculate_green_kubo_viscosity(t, [1.0, float("nan"), 0.2])
+        self.assertFalse(res["converged"])
+        self.assertIn("finite", res["warning"])
 
     def test_green_kubo_refuses_unsupported_units(self):
         # 'si', 'cgs' or a typo used to be treated as LJ and reported as Pa·s.
@@ -112,14 +122,29 @@ class TestLiquidStateModules(unittest.TestCase):
             with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
             time, acfs = read_correlate_file(path, timestep=2.0)
-            with self.assertRaises(ValueError):
-                read_correlate_file(path, timestep=0)
+            for bad_dt in (0, -1.0, float("nan"), float("inf"), True, False, "2.0"):
+                with self.assertRaises(ValueError, msg=repr(bad_dt)):
+                    read_correlate_file(path, timestep=bad_dt)
         self.assertEqual(time, [0.0, 4.0, 8.0, 12.0, 16.0])   # delta in steps x 2 fs
         self.assertEqual(len(acfs), 3)
         self.assertAlmostEqual(acfs[0][0], 1.0)                # the last complete block, not 9.0
         res = calculate_green_kubo_viscosity(time, *acfs, units="real", volume=8000.0, temp=300.0)
         self.assertEqual(res["components_averaged"], 3)
         self.assertGreater(res["viscosity_pa_s"], 0)
+
+    def test_read_correlate_file_handles_ragged_rows(self):
+        import os
+        import tempfile
+        from app.lammps.viscosity import read_correlate_file
+
+        text = "100 2\n1 0 10 1.0 2.0 3.0\n2 1 10 0.5 1.0\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "profile.gk.2d")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            time, acfs = read_correlate_file(path, timestep=1.0)
+        self.assertEqual(time, [0.0, 1.0])
+        self.assertEqual(acfs, [[1.0, 0.5], [2.0, 1.0]])
 
     # ── Diffusion Module Tests (Einstein MSD) ────────────────────────
     def test_core_diffusion_calculation(self):
@@ -154,7 +179,7 @@ class TestLiquidStateModules(unittest.TestCase):
         # Fitting against the raw step numbers would have given a D 1000x too small.
         steps = [float(line.split()[0]) for line in lines[2:]]
         self.assertAlmostEqual(calculate_diffusion_coefficient(steps, msd)["diffusion_coefficient_m2_s"], 2.5e-12, places=15)
-        for bad in (0, -0.001, float("nan"), float("inf"), None, "0.001"):
+        for bad in (0, -0.001, float("nan"), float("inf"), True, None, "0.001"):
             with self.assertRaises(ValueError, msg=repr(bad)):
                 read_msd_file(f.name, timestep_ps=bad)
 
@@ -163,7 +188,7 @@ class TestLiquidStateModules(unittest.TestCase):
         from app.lammps.diffusion import read_msd_file
         t = [i * 0.01 for i in range(100)]
         msd = [6.0 * x for x in t]
-        for bad in (-0.5, 1.0, float("nan")):
+        for bad in (-0.5, 1.0, float("nan"), False):
             with self.assertRaises(ValueError):
                 calculate_diffusion_coefficient(t, msd, fit_start_fraction=bad)
         self.assertAlmostEqual(calculate_diffusion_coefficient(t, msd, fit_start_fraction=0.0)["slope_angstrom2_ps"], 6.0)

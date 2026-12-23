@@ -54,6 +54,17 @@ class TestPlan(unittest.TestCase):
         with self.assertRaises(sw.SweepError):
             sw.plan(BASE, "x", "1")
 
+    def test_zero_runtime_terminal_run_is_not_stuck_running(self):
+        mgr = sw.SweepManager(SimulationRunner())
+        run = {"run_id": "sweep_zero_rt", "status": "running", "error": None,
+               "runtime_seconds": None, "started": time.time(), "metrics": None}
+        fake_state = {"status": "error", "error": "boom", "runtime_seconds": 0.0}
+        with mock.patch.object(sw, "get_run_state", return_value=fake_state):
+            mgr._check(run)
+        self.assertEqual(run["status"], "error")
+        self.assertEqual(run["error"], "boom")
+        self.assertEqual(run["runtime_seconds"], 0.0)
+
 
 class TestEndpoints(unittest.TestCase):
     @classmethod

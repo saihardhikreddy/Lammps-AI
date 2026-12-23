@@ -212,7 +212,7 @@ class SweepManager:
             # evicted from the in-memory registry: fall back to what is on disk
             done = (RUNS_DIR / r["run_id"] / active_liquid_params.OUTPUT_FILE).exists()
             status, err, runtime = ("completed", None, None) if done else ("error", "run state lost", None)
-        elif st.get("status") in TERMINAL_STATUSES and st.get("runtime_seconds"):
+        elif st.get("status") in TERMINAL_STATUSES and st.get("runtime_seconds") is not None:
             status, err, runtime = st["status"], st.get("error"), st.get("runtime_seconds")
         else:
             return

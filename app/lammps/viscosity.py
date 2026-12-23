@@ -24,6 +24,10 @@ from typing import List, Dict, Any, Optional, Tuple
 KB_SI = 1.380649e-23
 
 
+def _is_positive_finite(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value > 0
+
+
 def generate_green_kubo_commands(
     sample_interval: int = 1,
     num_samples: int = 50,
@@ -91,7 +95,7 @@ def calculate_green_kubo_viscosity(
 
     # A zero or negative box volume used to give a viscosity of 0 or below 0 Pa·s with no
     # warning, and a NaN volume or temperature slipped past "temp <= 0" and returned NaN.
-    if not (isinstance(volume, (int, float)) and math.isfinite(volume) and volume > 0):
+    if not _is_positive_finite(volume):
         return {
             "viscosity_pa_s": 0.0,
             "viscosity_cp": 0.0,
@@ -100,8 +104,19 @@ def calculate_green_kubo_viscosity(
             "warning": f"Box volume must be a positive number, got {volume!r}.",
         }
 
+    if isinstance(upper_cutoff_fraction, bool) or not (
+        isinstance(upper_cutoff_fraction, (int, float)) and math.isfinite(upper_cutoff_fraction)
+    ):
+        return {
+            "viscosity_pa_s": 0.0,
+            "viscosity_cp": 0.0,
+            "units": units,
+            "converged": False,
+            "warning": f"upper_cutoff_fraction must be a finite number, got {upper_cutoff_fraction!r}.",
+        }
+
     n = len(time_pts)
-    if n < 2 or len(acf_pxy) != n or not (math.isfinite(temp) and temp > 0):
+    if n < 2 or len(acf_pxy) != n or not _is_positive_finite(temp):
         return {
             "viscosity_pa_s": 0.0,
             "viscosity_cp": 0.0,
@@ -113,10 +128,28 @@ def calculate_green_kubo_viscosity(
 
     # Average over available off-diagonal stress components
     components = [acf_pxy]
-    if acf_pxz and len(acf_pxz) == n:
-        components.append(acf_pxz)
-    if acf_pyz and len(acf_pyz) == n:
-        components.append(acf_pyz)
+    for name, extra in (("P_xz", acf_pxz), ("P_yz", acf_pyz)):
+        if extra is not None and len(extra) > 0:
+            if len(extra) != n:
+                return {
+                    "viscosity_pa_s": 0.0,
+                    "viscosity_cp": 0.0,
+                    "units": units,
+                    "converged": False,
+                    "warning": f"{name} ACF length ({len(extra)}) does not match time points ({n}).",
+                }
+            components.append(extra)
+
+    if any(not math.isfinite(t) for t in time_pts) or any(
+        not math.isfinite(v) for comp in components for v in comp
+    ):
+        return {
+            "viscosity_pa_s": 0.0,
+            "viscosity_cp": 0.0,
+            "units": units,
+            "converged": False,
+            "warning": "Time points and ACF values must be finite numbers.",
+        }
 
     m = len(components)
     acf_avg = [sum(components[c][i] for c in range(m)) / m for i in range(n)]
@@ -185,7 +218,7 @@ def read_correlate_file(path: str, timestep: float) -> Tuple[List[float], List[L
     `timestep` is the run's timestep in the units calculate_green_kubo_viscosity expects
     (fs for real, ps for metal, tau for lj). Rows with nan or inf values are skipped.
     """
-    if not timestep or not timestep > 0:
+    if not _is_positive_finite(timestep):
         raise ValueError(f"timestep must be positive, got {timestep!r}")
     blocks: List[List[List[float]]] = []
     expected = 0
@@ -208,5 +241,6 @@ def read_correlate_file(path: str, timestep: float) -> Tuple[List[float], List[L
         raise ValueError(f"no correlation data in {path}")
     rows = [r for r in complete[-1] if all(math.isfinite(v) for v in r)]
     time = [r[1] * timestep for r in rows]
-    acfs = [[r[c] for r in rows] for c in range(3, len(rows[0]))] if rows else []
+    ncols = min(len(r) for r in rows) if rows else 0
+    acfs = [[r[c] for r in rows] for c in range(3, ncols)] if rows else []
     return time, acfs
