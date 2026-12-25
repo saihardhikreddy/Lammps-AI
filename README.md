@@ -525,7 +525,7 @@ WebKit inspector, and `--screenshot DIR` saves every tab as a PNG and quits.
 
 ## License
 
-Copyright (C) 2026 Sai Hardhik Reddy.
+Copyright (C) 2026 Team γLAMMPS.
 
 γLAMMPS is free software: you can redistribute it and/or modify it under the terms of the
 GNU General Public License as published by the Free Software Foundation, either version 3 of the
