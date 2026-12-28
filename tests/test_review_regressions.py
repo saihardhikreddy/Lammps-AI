@@ -264,6 +264,15 @@ class TestEnvHandling(unittest.TestCase):
         self.assertNotIn("old", text)
         shutil.rmtree(d)
 
+    def test_update_env_file_rewrites_duplicate_and_export_lines(self):
+        from app.env_file import update_env_file
+        d = Path(tempfile.mkdtemp())
+        env = d / ".env"
+        env.write_text("GEMINI_API_KEY=old1\nX=1\nexport GEMINI_API_KEY=old2\n", encoding="utf-8")
+        update_env_file(env, {"GEMINI_API_KEY": "new\n"})
+        self.assertEqual(env.read_text(encoding="utf-8"), "GEMINI_API_KEY=new\nX=1\n")
+        shutil.rmtree(d)
+
     def test_core_has_no_pydantic_dependency(self):
         root = Path(__file__).resolve().parent.parent / "app"
         for py in root.rglob("*.py"):
