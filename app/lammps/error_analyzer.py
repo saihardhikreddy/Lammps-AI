@@ -90,6 +90,31 @@ comm_modify     cutoff 12.0"""
 read_data       system.data"""
     },
     {
+        # e.g. "All pair coeffs are not set (src/pair.cpp:243)": raised at the first run or
+        # minimize, so it used to fall through to the generic "consult the documentation".
+        "pattern": r"all pair coeffs are not set",
+        "command": "pair_coeff",
+        "cause": "At least one pair of atom types has no pair_coeff, so LAMMPS cannot compute the forces between them.",
+        "scientific_reason": "Every type pair i,j needs interaction parameters. Mixing rules only fill in i,j from i,i and j,j when both of those are set; a type added to the data file (or 'create_box N' with more types than you gave coefficients for) has none.",
+        "suggested_fix": "1. Count the atom types in the data file header or create_box.\n2. Give each type its own 'pair_coeff i i ...' line, or use wildcards: 'pair_coeff * * 1.0 1.0'.\n3. For manybody potentials (EAM, Tersoff) use one 'pair_coeff * * file Element...' line naming an element for every type.",
+        "patch_example": """# Lennard-Jones: one line per type, mixing fills in the cross terms
+pair_style      lj/cut 2.5
+pair_coeff      1 1 1.0 1.0
+pair_coeff      2 2 0.5 1.2
+# or all type pairs at once
+pair_coeff      * * 1.0 1.0"""
+    },
+    {
+        # e.g. "Neighbor list overflow, boost neigh_modify one (src/npair_half_bin_atomonly.cpp:98)"
+        "pattern": r"neighbor list overflow",
+        "command": "neigh_modify",
+        "cause": "An atom has more neighbours than the per-atom limit of the neighbour list.",
+        "scientific_reason": "The limit (2000 by default) is exceeded when the system is much denser than expected, atoms pile up after a bad start, or the cutoff plus skin is very large.",
+        "suggested_fix": "1. Check the density and starting geometry first: an overlap or a collapsed box causes this too.\n2. If the density is right, raise the limits: 'neigh_modify one 10000 page 100000' (page must be at least 10 x one).",
+        "patch_example": """neighbor        2.0 bin
+neigh_modify    delay 0 every 1 check yes one 10000 page 100000"""
+    },
+    {
         "pattern": r"non-numeric.*atom.*coords|\bnan\b",
         "command": "minimize",
         "cause": "Atom coordinates became NaN (Not a Number) or Infinite.",

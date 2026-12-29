@@ -54,6 +54,17 @@ class TestErrorAnalyzer(unittest.TestCase):
         diag = self.analyzer.analyze("ERROR: Did not assign all atoms correctly (src/read_data.cpp:1050)")
         self.assertEqual(diag["identified_command"], "read_data")
 
+    def test_pair_coeffs_not_set(self):
+        diag = self.analyzer.analyze("ERROR: All pair coeffs are not set (src/pair.cpp:243)")
+        self.assertEqual(diag["identified_command"], "pair_coeff")
+        self.assertIn("pair_coeff * *", diag["suggested_fix"])
+
+    def test_neighbor_list_overflow(self):
+        diag = self.analyzer.analyze(
+            "ERROR on proc 0: Neighbor list overflow, boost neigh_modify one (src/npair_half_bin_atomonly.cpp:98)")
+        self.assertEqual(diag["identified_command"], "neigh_modify")
+        self.assertIn("neigh_modify one", diag["suggested_fix"])
+
     def test_fallback_names_the_command_in_longer_messages(self):
         diag = self.analyzer.analyze("ERROR: Illegal compute msd command (src/compute_msd.cpp:41)")
         self.assertEqual(diag["identified_command"], "compute")
