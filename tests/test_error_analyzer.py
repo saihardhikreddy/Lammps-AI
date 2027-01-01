@@ -65,6 +65,17 @@ class TestErrorAnalyzer(unittest.TestCase):
         self.assertEqual(diag["identified_command"], "neigh_modify")
         self.assertIn("neigh_modify one", diag["suggested_fix"])
 
+    def test_unrecognized_style_names_its_command(self):
+        diag = self.analyzer.analyze("ERROR: Unrecognized fix style 'nvtt' (src/modify.cpp:907)")
+        self.assertEqual(diag["identified_command"], "fix")
+        self.assertIn("lmp -help", diag["suggested_fix"])
+        diag = self.analyzer.analyze("ERROR: Unrecognized pair style 'lj_cut' (src/force.cpp:275)")
+        self.assertEqual(diag["identified_command"], "pair_style")
+        # A style from a package left out of the build still gets the package advice.
+        diag = self.analyzer.analyze("ERROR: Unrecognized pair style 'reaxff' is part of the REAXFF "
+                                     "package which is not enabled in this LAMMPS binary.")
+        self.assertEqual(diag["identified_command"], "package")
+
     def test_fallback_names_the_command_in_longer_messages(self):
         diag = self.analyzer.analyze("ERROR: Illegal compute msd command (src/compute_msd.cpp:41)")
         self.assertEqual(diag["identified_command"], "compute")

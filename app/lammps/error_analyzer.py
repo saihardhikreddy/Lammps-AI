@@ -115,6 +115,22 @@ pair_coeff      * * 1.0 1.0"""
 neigh_modify    delay 0 every 1 check yes one 10000 page 100000"""
     },
     {
+        # e.g. "Unrecognized fix style 'nvtt' (src/modify.cpp:907)": a typo, or a style that no
+        # LAMMPS version has. The "is part of the ... package" form is matched above. It used to
+        # fall through to "consult the documentation for 'command'".
+        "pattern": r"unrecognized \w+ style",
+        "command": "style",
+        "cause": "LAMMPS does not know the style name given to a command: it is mistyped, or it does not exist in any package.",
+        "scientific_reason": "Styles are looked up by exact name. LAMMPS names them in lower case with '/' for variants (lj/cut/coul/long, nvt, msd), so 'NVT', 'lj_cut' or 'nvtt' are all unknown.",
+        "suggested_fix": "1. Check the quoted style name in the error for typos, case and '/' versus '_'.\n2. Run 'lmp -help' to list every style this binary has, grouped by command.\n3. Look the style up in the LAMMPS manual page of that command.",
+        "patch_example": """# wrong
+fix             1 all nvtt temp 300 300 0.1
+pair_style      lj_cut 2.5
+# right
+fix             1 all nvt temp 300 300 0.1
+pair_style      lj/cut 2.5"""
+    },
+    {
         "pattern": r"non-numeric.*atom.*coords|\bnan\b",
         "command": "minimize",
         "cause": "Atom coordinates became NaN (Not a Number) or Infinite.",
@@ -141,6 +157,12 @@ class ErrorAnalyzer:
 
         if matched_entry:
             cmd = matched_entry["command"]
+            style = re.search(r"unrecognized (\w+) style '([^']*)'", error_text, re.IGNORECASE)
+            if cmd == "style" and style:
+                # pair, bond, angle, dihedral, improper, kspace and atom are set with <kind>_style;
+                # fix and compute take the style as an argument.
+                kind = style.group(1).lower()
+                cmd = kind if kind in ("fix", "compute", "dump", "region", "minimize") else f"{kind}_style"
             cause = matched_entry["cause"]
             reason = matched_entry["scientific_reason"]
             fix = matched_entry["suggested_fix"]
